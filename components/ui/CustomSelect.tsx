@@ -44,7 +44,19 @@ export default function CustomSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [isMobile, setIsMobile] = useState(false);
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
+  const [dropdownPos, setDropdownPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    placement: "down" | "up";
+  }>({
+    left: 0,
+    width: 0,
+    maxHeight: 320,
+    placement: "down",
+  });
   const wrapperRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -59,36 +71,66 @@ export default function CustomSelect({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Calculate dropdown positioning relative to trigger
+  // Calculate dropdown positioning relative to trigger with smart upward flipping
   const updatePosition = () => {
     if (wrapperRef.current && !isMobile) {
       const rect = wrapperRef.current.getBoundingClientRect();
-      const minW = Math.max(rect.width, size === "sm" ? 170 : 220);
+
+      // If the trigger has scrolled completely offscreen, close it
+      if (rect.bottom < -40 || rect.top > window.innerHeight + 40) {
+        setOpen(false);
+        return;
+      }
+
+      // Ensure minimum comfortable width for names and search
+      const minW = Math.max(rect.width, size === "sm" ? 220 : 250);
       let left = rect.left;
       if (left + minW > window.innerWidth - 12) {
-        left = window.innerWidth - minW - 12;
+        const rightAligned = rect.right - minW;
+        left = rightAligned >= 12 ? rightAligned : window.innerWidth - minW - 12;
       }
+      left = Math.max(12, left);
+
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      // Open upwards if not enough space below AND there is more room above
+      const openUpward = spaceBelow < 260 && spaceAbove > spaceBelow;
+      const availableSpace = openUpward ? spaceAbove : spaceBelow;
+      const maxHeight = Math.min(320, Math.max(140, availableSpace));
+
       setDropdownPos({
         top: rect.bottom + 6,
-        left: Math.max(12, left),
+        bottom: window.innerHeight - rect.top + 6,
+        left,
         width: minW,
+        maxHeight,
+        placement: openUpward ? "up" : "down",
       });
     }
+  };
+
+  const toggleOpen = () => {
+    if (disabled) return;
+    if (!open) {
+      updatePosition();
+    }
+    setOpen((prev) => !prev);
   };
 
   useEffect(() => {
     if (open) {
       updatePosition();
-      window.addEventListener("scroll", updatePosition, true);
-      window.addEventListener("resize", updatePosition);
+      const handleScrollOrResize = () => updatePosition();
+      window.addEventListener("scroll", handleScrollOrResize, true);
+      window.addEventListener("resize", handleScrollOrResize);
       return () => {
-        window.removeEventListener("scroll", updatePosition, true);
-        window.removeEventListener("resize", updatePosition);
+        window.removeEventListener("scroll", handleScrollOrResize, true);
+        window.removeEventListener("resize", handleScrollOrResize);
       };
     }
   }, [open, isMobile]);
 
-  // Handle outside click & escape key
+  // Handle outside click, touch & escape key
   useEffect(() => {
     if (!open) return;
 
@@ -98,7 +140,7 @@ export default function CustomSelect({
       }
     };
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
       if (
         wrapperRef.current &&
@@ -112,13 +154,12 @@ export default function CustomSelect({
 
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleClickOutside);
-
-    // CRITICAL: NEVER auto-focus searchInputRef on open so the on-screen keyboard
-    // is never triggered unintentionally on mobile devices.
+    document.addEventListener("touchstart", handleClickOutside);
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
     };
   }, [open]);
 
@@ -154,7 +195,7 @@ export default function CustomSelect({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={toggleOpen}
         className={`${styles.trigger} ${size === "sm" ? styles.triggerSm : ""} ${open ? styles.triggerActive : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -177,13 +218,17 @@ export default function CustomSelect({
 
           <div
             ref={dropdownRef}
-            className={`${styles.dropdown} ${isMobile ? styles.dropdownMobile : ""}`}
+            className={`${styles.dropdown} ${size === "sm" ? styles.dropdownSm : ""} ${dropdownPos.placement === "up" ? styles.dropdownUp : ""} ${isMobile ? styles.dropdownMobile : ""}`}
             style={!isMobile ? {
               position: "fixed",
-              top: dropdownPos.top,
               left: dropdownPos.left,
+              right: "auto",
               width: dropdownPos.width,
+              maxHeight: dropdownPos.maxHeight,
               zIndex: 99999,
+              ...(dropdownPos.placement === "up"
+                ? { bottom: dropdownPos.bottom, top: "auto" }
+                : { top: dropdownPos.top, bottom: "auto" }),
             } : { zIndex: 99999 }}
             role="listbox"
           >
@@ -202,6 +247,8 @@ export default function CustomSelect({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className={styles.searchInput}
+                    autoComplete="off"
+                    spellCheck={false}
                   />
                   {search && (
                     <button
@@ -231,7 +278,7 @@ export default function CustomSelect({
                       role="option"
                       aria-selected={isSelected}
                       onClick={() => handleSelect(opt.value)}
-                      className={`${styles.optionItem} ${isSelected ? styles.optionItemActive : ""}`}
+                      className={`${styles.optionItem} ${size === "sm" ? styles.optionItemSm : ""} ${isSelected ? styles.optionItemActive : ""}`}
                     >
                       <div className={styles.optionContent}>
                         <span className={styles.optionLabel}>{opt.label}</span>

@@ -109,10 +109,7 @@
 
 /* Desktop dropdown */
 .dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
+  position: fixed;
   background: var(--surface-solid);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -123,6 +120,21 @@
   flex-direction: column;
   max-height: 320px;
   animation: slideDown 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dropdownUp {
+  animation: slideUpDropdown 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+@keyframes slideUpDropdown {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 :global(html[data-theme="light"]) .dropdown {
@@ -157,9 +169,14 @@
 }
 
 .searchHeader {
-  padding: 12px 16px 14px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--ux-line, rgba(255, 255, 255, 0.08));
   background: transparent;
+  flex-shrink: 0;
+}
+
+.dropdownSm .searchHeader {
+  padding: 8px 10px;
 }
 
 :global(html[data-theme="light"]) .searchHeader {
@@ -169,14 +186,20 @@
 .searchBoxWrapper {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 14px;
+  padding: 8px 12px;
   background: color-mix(in srgb, var(--cream) 4%, var(--bg-deep, #0f131a));
   border: 1px solid var(--ux-line, rgba(255, 255, 255, 0.12));
-  border-radius: 14px;
+  border-radius: 12px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
+}
+
+.dropdownSm .searchBoxWrapper {
+  padding: 6px 10px;
+  border-radius: 10px;
+  gap: 8px;
 }
 
 :global(html[data-theme="light"]) .searchBoxWrapper {
@@ -211,9 +234,13 @@
   margin: 0 !important;
   color: var(--cream, #fff) !important;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   width: 100%;
   line-height: 1.5;
+}
+
+.dropdownSm .searchInput {
+  font-size: 12.5px !important;
 }
 
 :global(html[data-theme="light"]) .searchInput {
@@ -244,31 +271,55 @@
 }
 
 .optionsList {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 10px 12px 24px;
+  padding: 6px 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.optionsList::-webkit-scrollbar {
+  width: 6px;
+}
+.optionsList::-webkit-scrollbar-track {
+  background: transparent;
+}
+.optionsList::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.2);
+  border-radius: 3px;
+}
+.optionsList::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.4);
 }
 
 .optionItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 9px 12px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 9px;
   color: var(--cream);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: all 0.15s ease;
   width: 100%;
   box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.optionItemSm {
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+  border-radius: 8px !important;
 }
 
 :global(html[data-theme="light"]) .optionItem {
