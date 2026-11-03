@@ -3,7 +3,7 @@ export interface InviteFormData {
   phone: string; email: string; pays: string; address: string;
   arrivalDate: string; event: string; aps: boolean | null;
   localChurch: boolean | null; autreEglise: string; aEteInvite: boolean | null;
-  parQui: string; baptemeEau: boolean | null; interetFormation: boolean | null;
+  origineInvitation: string; parQui: string; baptemeEau: boolean | null; interetFormation: boolean | null;
   interetCDM: boolean | null; interetBapteme: boolean | null; commentaire: string;
 }
 
@@ -13,12 +13,12 @@ export function emptyInvite(now = new Date()): InviteFormData {
     pays: "Belgique", address: "",
     arrivalDate: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
     event: "Culte", aps: null, localChurch: null, autreEglise: "", aEteInvite: null,
-    parQui: "", baptemeEau: null, interetFormation: null, interetCDM: null, interetBapteme: null, commentaire: "",
+    origineInvitation: "", parQui: "", baptemeEau: null, interetFormation: null, interetCDM: null, interetBapteme: null, commentaire: "",
   };
 }
 
 export type FormField = keyof InviteFormData | "church";
-export type FormIssue = { field: FormField; message: "requiredError" | "answerError" | "emailError" };
+export type FormIssue = { field: FormField; message: "requiredError" | "answerError" | "emailError" | "originError" };
 
 export function validateInvite(data: InviteFormData, churchId: string): FormIssue | null {
   if (!churchId) return { field: "church", message: "requiredError" };
@@ -26,7 +26,8 @@ export function validateInvite(data: InviteFormData, churchId: string): FormIssu
     if (!data[field].trim()) return { field, message: "requiredError" };
   }
   if (data.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) return { field: "email", message: "emailError" };
-  if (data.aEteInvite === null) return { field: "aEteInvite", message: "answerError" };
+  if (!data.origineInvitation) return { field: "origineInvitation", message: "originError" };
+  if (data.origineInvitation === "Connaissance" && !data.parQui.trim()) return { field: "parQui", message: "requiredError" };
   if (data.aps === null) return { field: "aps", message: "answerError" };
   if (data.localChurch === null) return { field: "localChurch", message: "answerError" };
   if (data.localChurch && !data.autreEglise.trim()) return { field: "autreEglise", message: "requiredError" };
@@ -44,7 +45,8 @@ export function invitePayload(data: InviteFormData, churchId: string) {
     address: data.address.trim() || null, pays: data.pays || "Belgique", arrival_date: data.arrivalDate,
     event: data.event, aps: data.aps === true, local_church: data.localChurch === true,
     autre_eglise: data.localChurch ? data.autreEglise.trim() || null : null,
-    a_ete_invite: data.aEteInvite === true, par_qui: data.aEteInvite ? data.parQui.trim() : null,
+    origine_invitation: data.origineInvitation || null,
+    a_ete_invite: data.origineInvitation === "Connaissance", par_qui: data.origineInvitation === "Connaissance" ? data.parQui.trim() : null,
     bapteme_eau: data.baptemeEau === true, interet_formation: data.interetFormation === true,
     interet_cdm: data.interetCDM === true, interet_bapteme: data.baptemeEau === false && data.interetBapteme === true,
     commentaire: data.commentaire.trim() || null, church_id: churchId,
@@ -56,6 +58,6 @@ export function nextInvite(previous: InviteFormData, family: boolean): InviteFor
   const next = { ...emptyInvite(), arrivalDate: previous.arrivalDate, event: previous.event };
   return family ? {
     ...next, lastName: previous.lastName, pays: previous.pays, address: previous.address,
-    aEteInvite: previous.aEteInvite, parQui: previous.parQui,
+    aEteInvite: previous.origineInvitation === "Connaissance", origineInvitation: previous.origineInvitation, parQui: previous.parQui,
   } : next;
 }

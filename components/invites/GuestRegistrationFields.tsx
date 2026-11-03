@@ -10,7 +10,7 @@ import styles from "./GuestRegistrationFields.module.css";
 export interface GuestRegistrationValues {
   arrivalDate?: string; event?: string; civility?: string; firstName?: string; lastName?: string;
   phone?: string; email?: string; age?: string; etatCivil?: string; pays?: string; address?: string;
-  aEteInvite?: boolean; parQui?: string; aps?: boolean; localChurch?: boolean; autreEglise?: string;
+  aEteInvite?: boolean; origineInvitation?: string; parQui?: string; aps?: boolean; localChurch?: boolean; autreEglise?: string;
   baptemeEau?: boolean; interetFormation?: boolean; interetCDM?: boolean; interetBapteme?: boolean;
   souhaiteEtreContacte?: boolean; commentaire?: string;
 }
@@ -20,12 +20,13 @@ export function emptyGuestRegistration(): GuestRegistrationValues {
   return {
     arrivalDate: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
     event: "Culte", civility: "M.", firstName: "", lastName: "", phone: "", email: "",
-    pays: "Belgique", age: "26-30 ans", etatCivil: "Célibataire", address: "", commentaire: "",
+    pays: "Belgique", age: "26-30 ans", etatCivil: "Célibataire", address: "", commentaire: "", origineInvitation: "",
   };
 }
 
 const options = (values: string[]) => values.map(value => ({ value, label: value }));
 const ages = ["Moins de 18 ans", "18-25 ans", "26-30 ans", "31-35 ans", "36-40 ans", "41-45 ans", "46-50 ans", "Plus de 50 ans"];
+const invitationOrigins = ["Internet", "Connaissance", "Évangélisation", "TV"];
 
 function Section({ number, title, hint, icon, children }: { number: string; title: string; hint: string; icon: ReactNode; children: ReactNode }) {
   return <section className={styles.section}>
@@ -65,8 +66,17 @@ export default function GuestRegistrationFields({ value, onChange, onChooseCount
         <div className={styles.field}><label htmlFor={field("address")}>Adresse <small>Facultatif</small></label><input id={field("address")} autoComplete="street-address" value={value.address || ""} onChange={e => onChange({ address: e.target.value })} placeholder="Rue, numéro et ville" /></div>
       </div>
       <div className={styles.questions}>
-        {question("aEteInvite", "Un membre a-t-il invité cette personne ?")}
-        {value.aEteInvite && <div className={`${styles.field} ${styles.followup}`}><label htmlFor={field("parQui")}>Qui l’a invité(e) ?</label><input id={field("parQui")} value={value.parQui || ""} onChange={e => onChange({ parQui: e.target.value })} placeholder="Prénom et nom du membre" /></div>}
+        <div className={styles.field}>
+          <label>Comment cette personne a-t-elle connu l’église ? <span>*</span></label>
+          <CustomSelect ariaLabel="Origine de l’invitation" value={value.origineInvitation || ""} onChange={origineInvitation => onChange({
+            origineInvitation, aEteInvite: origineInvitation === "Connaissance",
+            parQui: origineInvitation === "Connaissance" ? value.parQui || "" : "",
+          })} placeholder="Choisir une réponse" searchable={false} options={options(invitationOrigins)} />
+        </div>
+        {value.origineInvitation === "Connaissance" && <div className={styles.field + " " + styles.followup}>
+          <label htmlFor={field("parQui")}>Nom de la connaissance <span>*</span></label>
+          <input id={field("parQui")} required value={value.parQui || ""} onChange={e => onChange({ parQui: e.target.value })} placeholder="Prénom et nom" />
+        </div>}
       </div>
     </Section>
     <Section number="03" title="Parcours et souhaits" hint="Posez chaque question et sélectionnez Oui ou Non." icon={<HeartHandshake size={19} />}>

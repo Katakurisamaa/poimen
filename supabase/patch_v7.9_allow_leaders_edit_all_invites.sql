@@ -13,6 +13,8 @@
 --    (qui ne peuvent modifier que les invités qui leur sont attribués).
 -- ==============================================================================
 
+ALTER TABLE public.invites ADD COLUMN IF NOT EXISTS origine_invitation TEXT;
+
 CREATE OR REPLACE FUNCTION public.check_unassigned_invite_modification()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -106,6 +108,7 @@ BEGIN
            (OLD.interet_evenement IS DISTINCT FROM NEW.interet_evenement) OR
            (OLD.interet_formation IS DISTINCT FROM NEW.interet_formation) OR
            (OLD.a_ete_invite IS DISTINCT FROM NEW.a_ete_invite) OR
+           (OLD.origine_invitation IS DISTINCT FROM NEW.origine_invitation) OR
            (OLD.par_qui IS DISTINCT FROM NEW.par_qui)
         THEN
           RAISE EXCEPTION 'Vous devez d''abord être assigné à cet invité pour pouvoir modifier ses données personnelles.';

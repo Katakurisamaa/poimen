@@ -11,6 +11,7 @@ CREATE TABLE invites (
   address TEXT,
   arrival_date DATE NOT NULL DEFAULT CURRENT_DATE,
   event TEXT DEFAULT 'Culte',
+  origine_invitation TEXT,
   aps BOOLEAN DEFAULT false,
   local_church BOOLEAN DEFAULT false,
   responsible TEXT DEFAULT 'Non assigné',

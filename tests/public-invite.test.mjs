@@ -11,15 +11,16 @@ function load(relativePath) {
   vm.runInNewContext(code, { module, exports: module.exports, Date });
   return module.exports;
 }
-const { inviteCopy, localizedOptions, eventValues, ageValues, civilityValues } = load('../app/public-invite/translations.ts');
+const { inviteCopy, localizedOptions, eventValues, ageValues, civilityValues, invitationOriginValues } = load('../app/public-invite/translations.ts');
 const { emptyInvite, invitePayload, nextInvite, validateInvite } = load('../app/public-invite/form-data.ts');
-const valid = () => ({ ...emptyInvite(), firstName: 'Alex', lastName: 'Example', phone: '+32 470 00 00 00', aEteInvite: false, aps: false, localChurch: false, baptemeEau: true, interetFormation: false, interetCDM: false });
+const valid = () => ({ ...emptyInvite(), firstName: 'Alex', lastName: 'Example', phone: '+32 470 00 00 00', origineInvitation: 'Internet', aEteInvite: false, aps: false, localChurch: false, baptemeEau: true, interetFormation: false, interetCDM: false });
 
 test('all three form languages preserve French values in the integration payload', () => {
   for (const locale of ['fr', 'en', 'nl']) {
     const copy = inviteCopy[locale];
     for (const [field, values, labels, stored] of [
       ['event', eventValues, copy.events, 'event'], ['age', ageValues, copy.ages, 'age'], ['civility', civilityValues, copy.civilities, 'civility'],
+      ['origineInvitation', invitationOriginValues, copy.origins, 'origine_invitation'],
     ]) {
       const options = localizedOptions(values, labels);
       assert.equal(options.length, values.length);
@@ -44,9 +45,11 @@ test('saving preserves free text and names without translating or mixing display
 test('both saving actions can share validation: no missing church, email typo or unanswered question', () => {
   assert.equal(validateInvite(valid(), 'church-id'), null);
   assert.equal(validateInvite(valid(), '').field, 'church');
+  assert.equal(validateInvite({ ...valid(), origineInvitation: '' }, 'church-id').message, 'originError');
+  assert.equal(validateInvite({ ...valid(), origineInvitation: 'Connaissance', parQui: ' ' }, 'church-id').field, 'parQui');
   assert.equal(validateInvite({ ...valid(), firstName: '   ' }, 'church-id').field, 'firstName');
   assert.equal(validateInvite({ ...valid(), email: 'broken@' }, 'church-id').message, 'emailError');
-  for (const field of ['aEteInvite', 'aps', 'localChurch', 'baptemeEau', 'interetFormation', 'interetCDM']) {
+  for (const field of ['aps', 'localChurch', 'baptemeEau', 'interetFormation', 'interetCDM']) {
     assert.equal(validateInvite({ ...valid(), [field]: null }, 'church-id').field, field);
   }
   assert.equal(validateInvite({ ...valid(), baptemeEau: false, interetBapteme: null }, 'church-id').field, 'interetBapteme');
@@ -61,12 +64,13 @@ test('hidden conditional answers are excluded, including obsolete baptism intere
 });
 
 test('adding a relative keeps shared details and resets personal answers', () => {
-  const previous = { ...valid(), address: 'Example street', email: 'alex@example.com', commentaire: 'Private request', aEteInvite: true, parQui: 'Sam', pays: 'France' };
+  const previous = { ...valid(), address: 'Example street', email: 'alex@example.com', commentaire: 'Private request', origineInvitation: 'Connaissance', aEteInvite: true, parQui: 'Sam', pays: 'France' };
   const family = nextInvite(previous, true);
   assert.equal(family.lastName, previous.lastName);
   assert.equal(family.pays, 'France');
   assert.equal(family.address, previous.address);
   assert.equal(family.parQui, 'Sam');
+  assert.equal(family.origineInvitation, 'Connaissance');
   assert.equal(family.firstName, '');
   assert.equal(family.email, '');
   assert.equal(family.commentaire, '');

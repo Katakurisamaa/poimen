@@ -16,3 +16,5 @@ ALTER TABLE invites ADD COLUMN IF NOT EXISTS interet_formation BOOLEAN DEFAULT f
 
 -- Force schema cache reload
 NOTIFY pgrst, 'reload schema';
+
+ALTER TABLE invites ADD COLUMN IF NOT EXISTS origine_invitation TEXT;

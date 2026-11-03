@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS invites (
   age TEXT NOT NULL,
   phone TEXT,
   status TEXT,
+  origine_invitation TEXT,
   attendance JSONB DEFAULT '{}',
   archived BOOLEAN DEFAULT false,
   created_at TIMESTAMPTZ DEFAULT now()

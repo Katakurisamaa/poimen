@@ -22,6 +22,7 @@ export interface GuestFullProfile {
   localChurch?: boolean | null;
   autreEglise?: string;
   aEteInvite?: boolean | null;
+  origineInvitation?: string;
   parQui?: string;
   souhaiteEtreContacte?: boolean | null;
   baptemeEau?: boolean | null;
@@ -108,7 +109,8 @@ export default function GuestArrivalDetailsModal({ isOpen, onClose, guest }: Pro
               ["Tranche d’âge", age ? /ans$/i.test(age) ? age : `${age} ans` : undefined],
               ["État civil", guest.etatCivil], ["Téléphone", guest.phone], ["E-mail", guest.email],
               ["Pays de résidence", guest.pays], ["Adresse", guest.address],
-              ["Invité(e) par un membre", guest.aEteInvite], ["Par qui", guest.aEteInvite ? guest.parQui : undefined],
+              ["Origine de l’invitation", guest.origineInvitation || (guest.aEteInvite ? "Connaissance" : undefined)],
+              ["Nom de la connaissance", guest.origineInvitation === "Connaissance" || (!guest.origineInvitation && guest.aEteInvite) ? guest.parQui : undefined],
             ]} />
           </section>
           <section className={styles.section}>

@@ -84,6 +84,7 @@ interface Guest {
   interetEvenement: boolean;
   interetFormation: boolean;
   aEteInvite: boolean;
+  origineInvitation?: string;
   parQui: string;
   interetCDM: boolean;
   integreCDM: boolean;
@@ -206,6 +207,7 @@ function mapDbGuestToGuest(g: any): Guest {
     interetEvenement: g.interet_evenement || false,
     interetFormation: g.interet_formation || false,
     aEteInvite: g.a_ete_invite || false,
+    origineInvitation: g.origine_invitation || g.commentaire?.match(/\[Origine invitation:\s*([^\]]+)\]/i)?.[1]?.trim() || "",
     parQui: g.par_qui || "",
     interetCDM: isFreshUnassigned ? false : Boolean(g.interet_cdm),
     integreCDM: isFreshUnassigned ? false : Boolean(g.integre_cdm),
@@ -880,7 +882,8 @@ function InvitesPage() {
   const handleSaveGuest = async (e: React.FormEvent) => {
     e.preventDefault();
     const unanswered = (["aEteInvite", "aps", "localChurch", "baptemeEau", "interetFormation", "interetCDM", "souhaiteEtreContacte", ...(newGuest.baptemeEau === false ? ["interetBapteme" as const] : [])] as const).some(field => typeof newGuest[field] !== "boolean");
-    if (unanswered) { setFormError("Choisissez Oui ou Non pour chaque question du formulaire."); return; }
+    if (unanswered) { setFormError("Complétez les réponses obligatoires du formulaire."); return; }
+    if (newGuest.origineInvitation === "Connaissance" && !newGuest.parQui?.trim()) { setFormError("Indiquez le nom de la connaissance qui a invité cette personne."); return; }
     if (saveLock.current) return;
     saveLock.current = true;
     setIsSaving(true);
@@ -906,8 +909,9 @@ function InvitesPage() {
       local_church: newGuest.localChurch,
       autre_eglise: newGuest.localChurch ? (newGuest.autreEglise?.trim() || null) : null,
       responsible: newGuest.responsible,
-      a_ete_invite: newGuest.aEteInvite,
-      par_qui: newGuest.aEteInvite ? newGuest.parQui : null,
+      origine_invitation: newGuest.origineInvitation || null,
+      a_ete_invite: newGuest.origineInvitation ? newGuest.origineInvitation === "Connaissance" : newGuest.aEteInvite,
+      par_qui: newGuest.origineInvitation === "Connaissance" || (!newGuest.origineInvitation && newGuest.aEteInvite) ? newGuest.parQui : null,
       commentaire: newGuest.commentaire,
       famille_disciple: editingGuestId ? (newGuest.famille_disciple || "AUCUNE") : "AUCUNE",
       etat_civil: newGuest.etatCivil || "Célibataire",
@@ -1054,6 +1058,7 @@ function InvitesPage() {
       autreEglise: "",
       responsible: "Non assigné",
       aEteInvite: undefined,
+      origineInvitation: "",
       parQui: "",
       baptemeEau: undefined,
       piliers1: false,
@@ -1347,6 +1352,7 @@ function InvitesPage() {
       assigned_to: guest.assigned_to || null,
       created_by: guest.created_by || null,
       aEteInvite: guest.aEteInvite,
+      origineInvitation: guest.origineInvitation || (guest.aEteInvite ? "Connaissance" : ""),
       parQui: guest.parQui,
       baptemeEau: guest.baptemeEau,
       piliers1: guest.piliers1 ?? false,

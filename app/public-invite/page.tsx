@@ -7,7 +7,7 @@ import YesNoField from "@/components/ui/YesNoField";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import { COUNTRIES } from "@/components/ui/CountryPickerModal";
-import { inviteCopy, languageNames, localizedOptions, eventValues, civilityValues, ageValues, type InviteLocale } from "./translations";
+import { inviteCopy, languageNames, localizedOptions, eventValues, invitationOriginValues, civilityValues, ageValues, type InviteLocale } from "./translations";
 import { emptyInvite, invitePayload, nextInvite, validateInvite, type InviteFormData, type FormField, type FormIssue } from "./form-data";
 import styles from "./PublicInvite.module.css";
 
@@ -141,10 +141,10 @@ export default function PublicInvitePage() {
       const { error } = await supabase.from("invites").insert(payload);
       if (error) {
         const columnError = error.code === "42703" || error.code === "PGRST204";
-        if (!columnError || !/autre_eglise|pays/.test(error.message)) throw error;
+        if (!columnError || !/autre_eglise|pays|origine_invitation/.test(error.message)) throw error;
         // Support installations whose optional columns have not been migrated yet.
-        const { autre_eglise, pays, ...fallback } = payload;
-        const notes = [pays !== "Belgique" ? `[Pays de résidence : ${pays}]` : "", autre_eglise ? `[Église d'origine : ${autre_eglise}]` : ""].filter(Boolean);
+        const { autre_eglise, pays, origine_invitation, ...fallback } = payload;
+        const notes = [pays !== "Belgique" ? "[Pays de résidence : " + pays + "]" : "", autre_eglise ? "[Église d'origine : " + autre_eglise + "]" : "", origine_invitation ? "[Origine invitation : " + origine_invitation + "]" : ""].filter(Boolean);
         const { error: retryError } = await supabase.from("invites").insert({ ...fallback, commentaire: [...notes, fallback.commentaire].filter(Boolean).join(" ") || null });
         if (retryError) throw retryError;
       }
@@ -214,8 +214,8 @@ export default function PublicInvitePage() {
               <Field id="pays" label={t.country} required><CustomSelect value={formData.pays} onChange={value => update("pays", value)} ariaLabel={t.country} placeholder={t.select} options={countryOptions} messages={selectText} searchable /></Field>
             </div>
             <Field id="address" label={t.address} optional={t.optional}><input {...inputProps("address")} autoComplete="street-address" value={formData.address} onChange={event => update("address", event.target.value)} placeholder={t.addressPlaceholder} /></Field>
-            <Question id="aEteInvite" label={t.invited} value={formData.aEteInvite} onChange={value => update("aEteInvite", value)} yes={t.yes} no={t.no} error={fieldError("aEteInvite")} />
-            {formData.aEteInvite && <Field id="parQui" label={t.inviter}><input {...inputProps("parQui")} value={formData.parQui} onChange={event => update("parQui", event.target.value)} placeholder={t.inviterPlaceholder} /></Field>}
+            <Field id="origineInvitation" label={t.origin} required error={fieldError("origineInvitation")}><CustomSelect value={formData.origineInvitation} onChange={value => update("origineInvitation", value)} ariaLabel={t.origin} placeholder={t.select} options={localizedOptions(invitationOriginValues, t.origins)} searchable={false} /></Field>
+            {formData.origineInvitation === "Connaissance" && <Field id="parQui" label={t.inviter} required error={fieldError("parQui")}><input {...inputProps("parQui")} required value={formData.parQui} onChange={event => update("parQui", event.target.value)} placeholder={t.inviterPlaceholder} /></Field>}
           </fieldset>
           <fieldset className={styles.section} disabled={submitting}>
             <legend><span>03</span>{t.journey}</legend><p className={styles.sectionHint}>{t.journeyHint}</p>
