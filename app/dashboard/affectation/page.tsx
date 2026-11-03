@@ -19,6 +19,7 @@ import {
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
+import { FAMILY_SERVICE_FAMILIES } from "@/lib/family-service-families";
 import { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
@@ -27,6 +28,7 @@ import FamilyAssignment from "@/components/experience/FamilyAssignment";
 import IntegrationOverview from "@/components/experience/IntegrationOverview";
 import PeopleListToolbar from "@/components/experience/PeopleListToolbar";
 import styles from "./Affectation.module.css";
+import shareStyles from "./AssignmentSharing.module.css";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import GuestRegistrationFields, { emptyGuestRegistration } from "@/components/invites/GuestRegistrationFields";
 import formStyles from "@/components/invites/GuestRegistrationFields.module.css";
@@ -76,6 +78,12 @@ const getLocalDateKey = (date: Date) => [
   String(date.getMonth() + 1).padStart(2, "0"),
   String(date.getDate()).padStart(2, "0")
 ].join("-");
+
+const getDefaultServiceSundayDate = () => {
+  const sunday = new Date();
+  sunday.setDate(sunday.getDate() - sunday.getDay());
+  return getLocalDateKey(sunday);
+};
 
 const getDefaultAssignmentShareStartDate = () => {
   const today = new Date();
@@ -298,6 +306,7 @@ function AffectationPage() {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [currentView, setCurrentView] = useState<ViewTab>('my_souls');
   const [assignmentShareMode, setAssignmentShareMode] = useState<"date" | "range">("date");
+  const [shareAudience, setShareAudience] = useState<"counselors" | "family">("counselors");
   const [assignmentShareArrivalDate, setAssignmentShareArrivalDate] = useState("");
   const [assignmentShareStartDate, setAssignmentShareStartDate] = useState(getDefaultAssignmentShareStartDate);
   const [assignmentShareEndDate, setAssignmentShareEndDate] = useState(() => getLocalDateKey(new Date()));
@@ -305,6 +314,13 @@ function AffectationPage() {
   const [assignmentShareExpiresAt, setAssignmentShareExpiresAt] = useState("");
   const [assignmentShareError, setAssignmentShareError] = useState("");
   const [isCreatingAssignmentShare, setIsCreatingAssignmentShare] = useState(false);
+  const [familyServiceShareDate, setFamilyServiceShareDate] = useState(getDefaultServiceSundayDate);
+  const [familyServiceShareFamilyName, setFamilyServiceShareFamilyName] = useState("");
+  const [familyServiceShareUrl, setFamilyServiceShareUrl] = useState("");
+  const [familyServiceShareExpiresAt, setFamilyServiceShareExpiresAt] = useState("");
+  const [familyServiceShareError, setFamilyServiceShareError] = useState("");
+  const [isCreatingFamilyServiceShare, setIsCreatingFamilyServiceShare] = useState(false);
+  const [familyServiceHiddenGuestIds, setFamilyServiceHiddenGuestIds] = useState<string[]>([]);
   const assignmentShareFromDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareStartDate;
   const assignmentShareThroughDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareEndDate;
   const navSwitcherRef = useRef<HTMLDivElement>(null);
@@ -337,7 +353,7 @@ function AffectationPage() {
     },
     assignments: {
       title: "Affectations",
-      subtitle: "Consultez les affectations par période d’arrivée et partagez-les avec les conseillers."
+      subtitle: "Consultez les affectations et partagez les fiches avec les conseillers ou la famille de service."
     },
     reminders: {
       title: "Relances WhatsApp",
@@ -641,6 +657,58 @@ function AffectationPage() {
       setIsCreatingAssignmentShare(false);
     }
   };
+
+  const handleCreateFamilyServiceShare = async () => {
+    if (!churchId || !familyServiceShareFamilyName || !familyServiceShareDate || isCreatingFamilyServiceShare) return;
+    setIsCreatingFamilyServiceShare(true);
+    setFamilyServiceShareUrl("");
+    setFamilyServiceShareExpiresAt("");
+    setFamilyServiceShareError("");
+    try {
+      const randomBytes = crypto.getRandomValues(new Uint8Array(16));
+      const binaryToken = Array.from(randomBytes, byte => String.fromCharCode(byte)).join("");
+      const token = btoa(binaryToken).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      const hashHex = async (value: string) => {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+        return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      };
+      const rpcToken = await hashHex(token);
+      const tokenHash = await hashHex(rpcToken);
+      const { data, error } = await supabase.rpc("create_family_service_share_link", {
+        p_church_id: churchId,
+        p_family_name: familyServiceShareFamilyName,
+        p_arrival_date: familyServiceShareDate,
+        p_hidden_guest_ids: familyServiceHiddenGuestIds,
+        p_token_hash: tokenHash
+      });
+      if (error) throw error;
+
+      const result = (Array.isArray(data) ? data[0] : data) as { expires_at?: string } | null;
+      const shareUrl = `${new URL("/f", window.location.origin).toString()}#${token}`;
+      setFamilyServiceShareUrl(shareUrl);
+      setFamilyServiceShareExpiresAt(result?.expires_at || "");
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        notify("Lien créé et copié. Il reste valable 30 jours.");
+      } catch {
+        notify("Lien créé. Copiez-le depuis le champ affiché ; il reste valable 30 jours.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error || "Erreur inconnue");
+      const isMissingMigration = /PGRST202|schema cache|create_family_service_share_link.*(not found|does not exist)|function.*not exist/i.test(message);
+      const isUnauthorized = /not allowed|permission denied|authentication required/i.test(message);
+      const friendlyMessage = isMissingMigration
+        ? "Le partage des familles de service n’est pas encore installé sur Supabase. Appliquez les migrations 202611030005 et 202611030006 dans l’ordre, puis rechargez la page."
+        : isUnauthorized
+          ? "Votre compte n’a pas les droits nécessaires pour partager les fiches de cette église."
+          : `Impossible de créer le lien : ${message}`;
+      setFamilyServiceShareError(friendlyMessage);
+      notify(friendlyMessage);
+    } finally {
+      setIsCreatingFamilyServiceShare(false);
+    }
+  };
+
   const [activeBergeries, setActiveBergeries] = useState<{ id: string; name: string }[]>([]);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferringGuest, setTransferringGuest] = useState<Guest | null>(null);
@@ -2082,6 +2150,40 @@ function AffectationPage() {
     ].join("\n");
   }, [assignmentShareUrl, assignmentShareFromDate, assignmentShareThroughDate, assignmentShareGuests.length, assignmentShareCounselorCounts]);
 
+  const familyServiceDateGuests = useMemo(
+    () => guests
+      .filter(guest => !guest.archived && guest.arrivalDate === familyServiceShareDate)
+      .sort((a, b) => (a.lastName || "").localeCompare(b.lastName || "", "fr") || (a.firstName || "").localeCompare(b.firstName || "", "fr")),
+    [guests, familyServiceShareDate]
+  );
+  const familyServiceVisibleGuests = useMemo(
+    () => familyServiceDateGuests.filter(guest => !familyServiceHiddenGuestIds.includes(guest.id)),
+    [familyServiceDateGuests, familyServiceHiddenGuestIds]
+  );
+  const selectedServiceFamily = familyServiceShareFamilyName;
+  const familyServiceShareMessage = useMemo(() => {
+    if (!familyServiceShareUrl || !selectedServiceFamily) return "";
+    const count = familyServiceVisibleGuests.length.toLocaleString("fr-FR");
+    const countLabel = familyServiceVisibleGuests.length > 1 ? "personnes" : "personne";
+    const expirySentence = familyServiceShareExpiresAt
+      ? `Le lien est valable jusqu’au ${new Date(familyServiceShareExpiresAt).toLocaleDateString("fr-BE")}.`
+      : "Le lien reste valable 30 jours.";
+    return [
+      "Bonjour à toute la famille,",
+      "",
+      `Famille de service : ${selectedServiceFamily}.`,
+      `Voici le lien des invités accueillis le dimanche ${formatMessageDate(familyServiceShareDate)}, pendant votre service.`,
+      `${count} ${countLabel} ${familyServiceVisibleGuests.length > 1 ? "ont été reçues" : "a été reçue"}.`,
+      "",
+      "Vous pourrez consulter les informations renseignées sur leurs fiches, puis préparer le compte rendu du call center et le télécharger en PDF depuis la page.",
+      familyServiceShareUrl,
+      "",
+      expirySentence,
+      "",
+      "Ministère de l’Intégration"
+    ].join("\n");
+  }, [familyServiceShareUrl, selectedServiceFamily, familyServiceVisibleGuests.length, familyServiceShareDate, familyServiceShareExpiresAt]);
+
   const reminderBulkCounselor = selectedCounselorObj || (!isIntegrationLeader && !canDispatchAll
     ? counselors.find(counselor => counselor.id === userId) || null
     : null);
@@ -2548,19 +2650,30 @@ function AffectationPage() {
       )}
 
       {currentView === 'assignments' ? (
-        <section style={{ display: "grid", gap: 16 }} aria-label="Affectations partagées">
-          <div className="glass" style={{ padding: "20px", display: "grid", gap: 18 }}>
-            <div style={{ maxWidth: 720 }}>
-              <strong style={{ display: "block", color: "var(--cream)", fontSize: 16 }}>Partager les affectations</strong>
-              <p style={{ margin: "5px 0 0", color: "var(--cream-dim)", fontSize: 12, lineHeight: 1.5 }}>
-                Choisissez une date ou une période, puis partagez le lien avec le groupe WhatsApp.
-              </p>
-            </div>
+        <section className={shareStyles.workspace} aria-label="Affectations partagées">
+          <div className={shareStyles.audiencePicker} role="group" aria-label="Destinataires du partage">
+            <button type="button" aria-pressed={shareAudience === "counselors"} onClick={() => setShareAudience("counselors")} className={`${shareStyles.audienceOption} ${shareAudience === "counselors" ? shareStyles.selectedAudience : ""}`}>
+              <span className={shareStyles.audienceIcon}><UserCheck size={21} /></span>
+              <span><strong>Conseillers</strong><small>Affectations individuelles</small></span>
+              <span className={shareStyles.selectionDot} aria-hidden="true" />
+            </button>
+            {canViewCr && <button type="button" aria-pressed={shareAudience === "family"} onClick={() => setShareAudience("family")} className={`${shareStyles.audienceOption} ${shareAudience === "family" ? shareStyles.selectedAudience : ""}`}>
+              <span className={shareStyles.audienceIcon}><Users size={21} /></span>
+              <span><strong>Famille de service</strong><small>Fiches d’accueil et compte rendu</small></span>
+              <span className={shareStyles.selectionDot} aria-hidden="true" />
+            </button>}
+          </div>
+          {shareAudience === "counselors" && <div className={shareStyles.shareCard}>
+            <header className={shareStyles.cardHeader}>
+              <div><span className={shareStyles.eyebrow}>PARTAGE AUX CONSEILLERS</span><h3>Préparer les affectations</h3>
+              <p>Choisissez les arrivées à partager. Chaque conseiller retrouvera ses fiches depuis le lien.</p></div>
+              <span className={shareStyles.tag}><Share2 size={13} /> WhatsApp</span>
+            </header>
 
-            <div style={{ display: "flex", alignItems: "end", gap: 10, flexWrap: "wrap" }}>
-              <div role="group" aria-label="Type de filtre" style={{ display: "grid", gap: 6 }}>
+            <div className={shareStyles.controls}>
+              <div role="group" aria-label="Type de filtre" className={shareStyles.field}>
                 <span style={{ color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>AFFICHER</span>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div className={shareStyles.dateModes}>
                   <button type="button" className={assignmentShareMode === "date" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "date"} onClick={() => {
                     setAssignmentShareMode("date");
                     setAssignmentShareUrl("");
@@ -2576,7 +2689,7 @@ function AffectationPage() {
                 </div>
               </div>
               {assignmentShareMode === "date" ? (
-                <div role="group" aria-label="Date d’arrivée à partager" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+                <div role="group" aria-label="Date d’arrivée à partager" className={shareStyles.field}>
                   <span>DATE D’ARRIVÉE</span>
                   <CustomDatePicker
                     value={assignmentShareArrivalDate}
@@ -2588,12 +2701,12 @@ function AffectationPage() {
                     }}
                     placeholder="Choisir une date"
                     ariaLabel="Date d’arrivée à partager"
-                    style={{ width: 220 }}
+                    style={{ width: "100%" }}
                   />
                 </div>
               ) : (
                 <>
-                  <div role="group" aria-label="Début de la période à partager" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+                  <div role="group" aria-label="Début de la période à partager" className={shareStyles.field}>
                     <span>DU</span>
                     <CustomDatePicker
                       value={assignmentShareStartDate}
@@ -2605,10 +2718,10 @@ function AffectationPage() {
                       }}
                       placeholder="Date de début"
                       ariaLabel="Début de la période d’arrivée à partager"
-                      style={{ width: 205 }}
+                      style={{ width: "100%" }}
                     />
                   </div>
-                  <div role="group" aria-label="Fin de la période à partager" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+                  <div role="group" aria-label="Fin de la période à partager" className={shareStyles.field}>
                     <span>AU</span>
                     <CustomDatePicker
                       value={assignmentShareEndDate}
@@ -2620,7 +2733,7 @@ function AffectationPage() {
                       }}
                       placeholder="Date de fin"
                       ariaLabel="Fin de la période d’arrivée à partager"
-                      style={{ width: 205 }}
+                      style={{ width: "100%" }}
                     />
                   </div>
                 </>
@@ -2630,7 +2743,7 @@ function AffectationPage() {
                 className="btn btn-primary"
                 onClick={handleCreateAssignmentShare}
                 disabled={!churchId || loading || !assignmentShareFromDate || !assignmentShareThroughDate || assignmentShareFromDate > assignmentShareThroughDate || isCreatingAssignmentShare}
-                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 42 }}
+                data-share-action="create"
               >
                 {isCreatingAssignmentShare || loading ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
                 {isCreatingAssignmentShare ? "Création du lien…" : loading ? "Chargement des affectations…" : "Créer et copier le lien"}
@@ -2644,13 +2757,13 @@ function AffectationPage() {
             )}
 
             {assignmentShareFromDate && assignmentShareThroughDate && (
-              <div style={{ display: "grid", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+              <div className={shareStyles.linkResult}>
                 <strong style={{ color: "var(--cream)", fontSize: 13 }}>
                   {loading ? "Chargement des affectations…" : `${assignmentShareGuests.length} personne${assignmentShareGuests.length === 1 ? "" : "s"} à contacter`}
                 </strong>
                 {assignmentShareUrl && (
                   <div style={{ display: "grid", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <div className={shareStyles.copyRow}>
                       <input id="assignment-share-url" value={assignmentShareUrl} readOnly onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }} />
                       <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
                         try { await navigator.clipboard.writeText(assignmentShareUrl); notify("Lien copié."); }
@@ -2662,8 +2775,8 @@ function AffectationPage() {
                     <span style={{ color: "var(--cream-dim)", fontSize: 10 }}>
                       Expire le {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
                     </span>
-                    <details style={{ borderTop: "1px solid var(--border)", paddingTop: 9 }}>
-                      <summary style={{ width: "fit-content", color: "var(--cream-dim)", fontSize: 12, fontWeight: 650, cursor: "pointer" }}>Message WhatsApp prêt à partager</summary>
+                    <details className={shareStyles.disclosure}>
+                      <summary >Message WhatsApp prêt à partager</summary>
                       <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                         <textarea id="assignment-share-whatsapp-message" aria-label="Message WhatsApp à partager" value={assignmentShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -2685,8 +2798,153 @@ function AffectationPage() {
                 )}
               </div>
             )}
-          </div>
+          </div>}
+          {canViewCr && shareAudience === "family" && (
+            <div className={shareStyles.shareCard} aria-label="Partager les invités avec la famille de service">
+              <header className={shareStyles.cardHeader}>
+                <div><span className={shareStyles.eyebrow}>PARTAGE À LA FAMILLE</span><h3>Préparer le service du dimanche</h3>
+                <p>Choisissez la famille et les fiches à lui transmettre. Le compte rendu sera accessible depuis le lien.</p></div>
+                <span className={shareStyles.tag}><FileText size={13} /> CR inclus</span>
+              </header>
 
+              <div className={shareStyles.controls}>
+                <div className={shareStyles.field}>
+                  <span>DIMANCHE D’ARRIVÉE</span>
+                  <CustomDatePicker
+                    value={familyServiceShareDate}
+                    disabled={isCreatingFamilyServiceShare}
+                    onChange={date => {
+                      setFamilyServiceShareDate(date);
+                      setFamilyServiceHiddenGuestIds([]);
+                      setFamilyServiceShareUrl("");
+                      setFamilyServiceShareExpiresAt("");
+                      setFamilyServiceShareError("");
+                    }}
+                    placeholder="Choisir un dimanche"
+                    ariaLabel="Date d’arrivée des invités de la famille de service"
+                    style={{ width: "100%" }}
+                  />
+                </div>
+                <div className={shareStyles.field}>
+                  <span>FAMILLE PRÉSENTE À L’INTÉGRATION</span>
+                  <CustomSelect
+                    value={familyServiceShareFamilyName}
+                    disabled={isCreatingFamilyServiceShare}
+                    onChange={familyName => {
+                      setFamilyServiceShareFamilyName(familyName);
+                      setFamilyServiceHiddenGuestIds([]);
+                      setFamilyServiceShareUrl("");
+                      setFamilyServiceShareExpiresAt("");
+                      setFamilyServiceShareError("");
+                    }}
+                    placeholder="Choisir une famille"
+                    ariaLabel="Choisir la famille de disciples de service"
+                    searchable={FAMILY_SERVICE_FAMILIES.length >= 6}
+                    options={FAMILY_SERVICE_FAMILIES.map(family => ({ value: family, label: family }))}
+                    style={{ width: "100%" }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleCreateFamilyServiceShare}
+                  disabled={!churchId || !familyServiceShareDate || !familyServiceShareFamilyName || loading || isCreatingFamilyServiceShare}
+                  data-share-action="create"
+                >
+                  {isCreatingFamilyServiceShare ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
+                  {isCreatingFamilyServiceShare ? "Création du lien…" : "Créer et copier le lien"}
+                </button>
+              </div>
+
+              <span style={{ color: "var(--cream-dim)", fontSize: 11 }}>
+                {loading ? "Chargement des invités…" : `${familyServiceVisibleGuests.length} invité${familyServiceVisibleGuests.length === 1 ? "" : "s"} visible${familyServiceVisibleGuests.length === 1 ? "" : "s"}${familyServiceHiddenGuestIds.length ? ` · ${familyServiceHiddenGuestIds.length} masqué${familyServiceHiddenGuestIds.length === 1 ? "" : "s"} à la famille` : ""} à cette date.`}
+              </span>
+
+              <details className={shareStyles.disclosure}>
+                <summary >
+                  Masquer des invités à la famille
+                </summary>
+                {familyServiceDateGuests.length === 0 ? (
+                  <p style={{ color: "var(--muted)", fontSize: 11, margin: "10px 0 0" }}>Aucune fiche n’est enregistrée pour cette date.</p>
+                ) : (
+                  <div className={shareStyles.guestChoices}>
+                    {familyServiceDateGuests.map(guest => {
+                      const isHiddenFromFamily = familyServiceHiddenGuestIds.includes(guest.id);
+                      return (
+                        <label key={guest.id} className={shareStyles.guestChoice}>
+                          <input
+                            type="checkbox"
+                            checked={isHiddenFromFamily}
+                            disabled={isCreatingFamilyServiceShare || Boolean(familyServiceShareUrl)}
+                            onChange={event => {
+                              setFamilyServiceShareUrl("");
+                              setFamilyServiceShareExpiresAt("");
+                              setFamilyServiceHiddenGuestIds(current => event.target.checked
+                                ? [...current, guest.id]
+                                : current.filter(id => id !== guest.id));
+                            }}
+                          />
+                          <span>{guest.firstName} {guest.lastName}</span>
+                          {isHiddenFromFamily && <span style={{ color: "var(--muted)", fontSize: 10 }}>masqué</span>}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+                <p style={{ color: "var(--muted)", fontSize: 10, lineHeight: 1.45, margin: "8px 0 0" }}>
+                  Les invités cochés restent visibles dans Poimén et pour l’équipe d’intégration, mais sont retirés de ce lien familial.
+                </p>
+              </details>
+
+              {familyServiceShareError && (
+                <div role="alert" style={{ padding: "11px 13px", border: "1px solid rgba(239, 107, 107, 0.35)", borderRadius: 10, background: "rgba(239, 107, 107, 0.08)", color: "var(--cream)", fontSize: 12, lineHeight: 1.55 }}>
+                  {familyServiceShareError}
+                </div>
+              )}
+
+              {familyServiceShareUrl && (
+                <div className={shareStyles.linkResult}>
+                  <strong style={{ color: "var(--cream)", fontSize: 13 }}>
+                    Lien pour {selectedServiceFamily || "la famille"} · {formatMessageDate(familyServiceShareDate)}
+                  </strong>
+                  <div className={shareStyles.copyRow}>
+                    <input id="family-service-share-url" value={familyServiceShareUrl} readOnly onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }} />
+                    <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
+                      try { await navigator.clipboard.writeText(familyServiceShareUrl); notify("Lien copié."); }
+                      catch { notify("Sélectionnez le lien pour le copier."); }
+                    }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <Copy size={14} /> Copier
+                    </button>
+                  </div>
+                  <span style={{ color: "var(--cream-dim)", fontSize: 10 }}>
+                    Expire le {familyServiceShareExpiresAt ? new Date(familyServiceShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
+                  </span>
+                  <details className={shareStyles.disclosure}>
+                    <summary >Message WhatsApp prêt à partager</summary>
+                    <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                      <textarea id="family-service-share-whatsapp-message" aria-label="Message WhatsApp pour la famille de service" value={familyServiceShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
+                          try { await navigator.clipboard.writeText(familyServiceShareMessage); notify("Message WhatsApp copié."); }
+                          catch { notify("Sélectionnez le message pour le copier."); }
+                        }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <Copy size={14} /> Copier le message
+                        </button>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+                          window.open(`https://wa.me/?text=${encodeURIComponent(familyServiceShareMessage)}`, "_blank", "noopener,noreferrer");
+                        }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <Share2 size={14} /> Préparer dans WhatsApp
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              )}
+            </div>
+          )}
+
+          {shareAudience === "counselors" && <div className={shareStyles.preview}>
+          <header className={shareStyles.previewHeader}><h3>Aperçu des affectations</h3><span>{assignmentShareGuests.length} personne{assignmentShareGuests.length === 1 ? "" : "s"}</span></header>
           {!assignmentShareFromDate || !assignmentShareThroughDate ? (
             <div className="people-empty" style={{ padding: "32px 16px" }}>
               <Calendar size={26} />
@@ -2716,6 +2974,7 @@ function AffectationPage() {
               onOpenVoirPlus={setSelectedArrivalGuest}
             />
           )}
+          </div>}
         </section>
       ) : currentView === 'reminders' ? (
         <section style={{ display: "grid", gap: 14 }} aria-label="Relances WhatsApp">

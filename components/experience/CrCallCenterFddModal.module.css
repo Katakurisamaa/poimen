@@ -221,6 +221,17 @@
   transform: translateY(-1px);
 }
 
+.dateTriggerLocked,
+.dateTriggerLocked:hover {
+  cursor: default;
+  transform: none;
+}
+
+.readOnlyCountInput {
+  cursor: default;
+  opacity: .88;
+}
+
 .dateTriggerTop {
   display: flex;
   align-items: center;
@@ -478,6 +489,8 @@
 /* ── Seamless Editable Inputs matching identical identity ── */
 .cellInput {
   width: 76px;
+  max-width: 100%;
+  min-width: 0;
   height: 30px;
   text-align: center;
   font-weight: 700;
@@ -508,6 +521,8 @@
 
 .groupTotalInput {
   width: 72px;
+  max-width: 100%;
+  min-width: 0;
   height: 32px;
   text-align: center;
   font-weight: 800;
@@ -710,23 +725,30 @@
   .overlay { padding: 0; }
   .modal { height: 100dvh; width: 100%; border-radius: 0; border: 0; }
   .toolbar { position: relative; gap: 14px; padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); }
-  .heading { padding-right: 45px; }
+  .heading { padding-right: 45px; width: 100%; }
   .heading h2 { font-size: 16px; }
   .heading .icon { width: 36px; height: 36px; }
   .eyebrow { font-size: 9px; }
-  .actions { width: 100%; gap: 8px; }
-  .actions .primary, .actions .secondary { flex: 1; font-size: 12px; padding: 10px 7px; }
-  .close { position: absolute; right: 12px; top: 14px; }
+  .actions { width: 100%; gap: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .actions .primary, .actions .secondary { min-width: 0; font-size: 12px; padding: 10px 7px; white-space: normal; line-height: 1.4; }
+  .close { position: absolute; right: 12px; top: max(14px, env(safe-area-inset-top)); }
   .workspace { display: block; overflow-y: auto; }
   .settings { overflow: visible; padding: 20px; border-right: 0; border-bottom: 1px solid var(--cr-line); }
   .settings > .eyebrow { display: none; }
   .settings h3 { margin-top: 4px; }
   :global(html[data-theme]) .modal .field :is(input, select, textarea) { font-size: 16px; }
   .preview { overflow: visible; padding: 18px 12px max(28px, env(safe-area-inset-bottom)); }
-  .sheet { padding: 22px 14px; }
+  .preview .sheet { width: 100%; min-width: 0; padding: 20px 10px; }
   :global(html[data-theme]) .modal .reportHeader h1 { font-size: 26px; }
-  :global(html[data-theme]) .modal .reportGroup h2 { grid-template-columns: 18px minmax(0, 1fr) 40px; padding: 10px; font-size: 12px; gap: 6px; }
-  .reportGroup dl > div { grid-template-columns: minmax(0, 1fr) 62px; }
-  .reportGroup dt { padding-left: 10px; }
+  :global(html[data-theme]) .modal .preview .reportGroup h2 { grid-template-columns: minmax(0, 1fr) 64px; padding: 10px 8px; font-size: 13px; gap: 8px; }
+  .preview .groupNumber { display: none; }
+  .preview .reportGroup dl > div { grid-template-columns: minmax(0, 1fr) 64px; }
+  .preview .reportGroup dt { min-width: 0; padding: 10px 8px; overflow-wrap: anywhere; }
+  .preview .reportGroup dd { min-width: 0; padding: 6px; }
+  .preview .cellInput, .preview .groupTotalInput { width: 100%; min-width: 0; height: 44px; font-size: 16px; }
+  .preview .reportHeader > div { min-width: 0; }
+  .preview .observations textarea { min-width: 0; font-size: 16px; }
+  .quickActions { flex-wrap: wrap; }
+  .quickBtn { min-width: 0; white-space: normal; }
   .reportGroup h2 strong { font-size: 19px; }
 }

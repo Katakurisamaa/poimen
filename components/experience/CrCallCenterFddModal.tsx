@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { 
   X, CalendarDays, Copy, Check, FileText, Download, 
@@ -39,6 +39,7 @@ export interface FddCallCenterState {
   aboutis_inscrit_pcnc: number;
   aboutis_souhaite_cdm: number;
   aboutis_integre_cdm: number;
+  aboutis_integre_famille: number;
   aboutis_souhait_suivi: number;
   aboutis_aps: number;
   aboutis_12_piliers: number;
@@ -97,10 +98,16 @@ const getDefaultState = (dateStr: string): FddCallCenterState => ({
   aboutis_inscrit_pcnc: 0,
   aboutis_souhaite_cdm: 0,
   aboutis_integre_cdm: 0,
+  aboutis_integre_famille: 0,
   aboutis_souhait_suivi: 0,
   aboutis_aps: 0,
   aboutis_12_piliers: 0,
 });
+
+export type FddCallCenterPrefilledCounts = Pick<
+  FddCallCenterState,
+  "totalRecues" | "recues_coordonnees" | "recues_avec_eglise" | "recues_sans_eglise" | "aboutis_integre_famille"
+>;
 
 interface Props {
   isOpen: boolean;
@@ -108,6 +115,9 @@ interface Props {
   churchName?: string;
   familyName?: string;
   familyId?: string;
+  initialDate?: string;
+  lockDate?: boolean;
+  prefilledCounts?: FddCallCenterPrefilledCounts;
 }
 
 export default function CrCallCenterFddModal({
@@ -116,9 +126,12 @@ export default function CrCallCenterFddModal({
   churchName = "CHARLEROI",
   familyName = "Famille de disciples",
   familyId = "",
+  initialDate,
+  lockDate = false,
+  prefilledCounts,
 }: Props) {
   const { notify, confirm } = useFeedback();
-  const [selectedDate, setSelectedDate] = useState(getInitialSundayDate());
+  const [selectedDate, setSelectedDate] = useState(initialDate || getInitialSundayDate());
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [reportState, setReportState] = useState<FddCallCenterState>(() => getDefaultState(getInitialSundayDate()));
   const [copied, setCopied] = useState(false);
@@ -129,15 +142,26 @@ export default function CrCallCenterFddModal({
   const exportSheetRef = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => {
+    if (isOpen && initialDate && selectedDate !== initialDate) {
+      setSelectedDate(initialDate);
+    }
+  }, [isOpen, initialDate, selectedDate]);
+
   // Normalize church and family names
   const church = (churchName || "CHARLEROI").replace(/^ICC\s+/i, "").trim() || "CHARLEROI";
   const family = familyName || "Famille de disciples";
+  const familyLabel = /^famille(?:\s|$)/i.test(family.trim()) ? family.trim() : `Famille de disciples ${family.trim()}`;
 
   // Storage key
   const storageKey = useMemo(() => {
     const fid = familyId || "default";
     return `poimen_fdd_cr_callcenter_${fid}_${selectedDate}`;
   }, [familyId, selectedDate]);
+
+  const applyPrefilledCounts = useCallback((state: FddCallCenterState): FddCallCenterState => prefilledCounts
+    ? { ...state, ...prefilledCounts, manualTotalRecues: true }
+    : state, [prefilledCounts]);
 
   // Load from localStorage when modal opens or date changes
   useEffect(() => {
@@ -146,14 +170,14 @@ export default function CrCallCenterFddModal({
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
-        setReportState(parsed);
+        setReportState(applyPrefilledCounts({ ...getDefaultState(selectedDate), ...parsed }));
       } else {
-        setReportState(getDefaultState(selectedDate));
+        setReportState(applyPrefilledCounts(getDefaultState(selectedDate)));
       }
     } catch {
-      setReportState(getDefaultState(selectedDate));
+      setReportState(applyPrefilledCounts(getDefaultState(selectedDate)));
     }
-  }, [isOpen, storageKey, selectedDate]);
+  }, [isOpen, storageKey, selectedDate, applyPrefilledCounts]);
 
   // Handle focus & body overflow
   useEffect(() => {
@@ -187,6 +211,7 @@ export default function CrCallCenterFddModal({
     reportState.aboutis_inscrit_pcnc +
     reportState.aboutis_souhaite_cdm +
     reportState.aboutis_integre_cdm +
+    reportState.aboutis_integre_famille +
     reportState.aboutis_souhait_suivi +
     reportState.aboutis_aps +
     reportState.aboutis_12_piliers;
@@ -195,7 +220,7 @@ export default function CrCallCenterFddModal({
   // Quick field updater with automatic draft save
   const updateField = (key: keyof FddCallCenterState, value: any) => {
     setReportState(prev => {
-      const next = { ...prev, [key]: value };
+      const next = applyPrefilledCounts({ ...prev, [key]: value });
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
       } catch {}
@@ -211,7 +236,7 @@ export default function CrCallCenterFddModal({
   // Recalculate all totals from items
   const handleRecalculateTotals = () => {
     setReportState(prev => {
-      const next: FddCallCenterState = {
+      const next = applyPrefilledCounts({
         ...prev,
         totalRecues: autoTotalRecues,
         manualTotalRecues: false,
@@ -219,7 +244,7 @@ export default function CrCallCenterFddModal({
         manualTotalContactees: false,
         totalAboutis: autoTotalAboutis,
         manualTotalAboutis: false,
-      };
+      });
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
       } catch {}
@@ -231,7 +256,9 @@ export default function CrCallCenterFddModal({
   // Reset to zero
   const handleReset = async () => {
     const ok = await confirm(
-      "Voulez-vous remettre toutes les valeurs de ce compte rendu à zéro ?",
+      prefilledCounts
+        ? "Voulez-vous remettre les champs modifiables à zéro ? Les chiffres calculés depuis les fiches resteront inchangés."
+        : "Voulez-vous remettre toutes les valeurs de ce compte rendu à zéro ?",
       {
         title: "Réinitialiser les chiffres ?",
         confirmLabel: "Réinitialiser",
@@ -239,7 +266,7 @@ export default function CrCallCenterFddModal({
       }
     );
     if (!ok) return;
-    const fresh = getDefaultState(selectedDate);
+    const fresh = applyPrefilledCounts(getDefaultState(selectedDate));
     setReportState(fresh);
     try {
       localStorage.setItem(storageKey, JSON.stringify(fresh));
@@ -286,6 +313,7 @@ export default function CrCallCenterFddModal({
         { key: "aboutis_inscrit_pcnc", label: "Inscrit au PCNC", value: reportState.aboutis_inscrit_pcnc },
         { key: "aboutis_souhaite_cdm", label: "Souhaite intégrer une cellule de maison", value: reportState.aboutis_souhaite_cdm },
         { key: "aboutis_integre_cdm", label: "Cellule de maison ok", value: reportState.aboutis_integre_cdm },
+        { key: "aboutis_integre_famille", label: "Ont intégré la famille", value: reportState.aboutis_integre_famille },
         { key: "aboutis_souhait_suivi", label: "Souhait suivi", value: reportState.aboutis_souhait_suivi },
         { key: "aboutis_aps", label: "APS", value: reportState.aboutis_aps },
         { key: "aboutis_12_piliers", label: "Inscrit au groupe des 12 piliers", value: reportState.aboutis_12_piliers },
@@ -428,20 +456,20 @@ export default function CrCallCenterFddModal({
 
             {/* Custom Date Trigger Card (Identical to CrCallCenterModal) */}
             <div
-              className={styles.dateTriggerCard}
-              onClick={() => setIsEditingDate(!isEditingDate)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsEditingDate(!isEditingDate); } }}
-              aria-label="Modifier la date du rapport"
+              className={`${styles.dateTriggerCard} ${lockDate ? styles.dateTriggerLocked : ""}`}
+              onClick={() => { if (!lockDate) setIsEditingDate(!isEditingDate); }}
+              role={lockDate ? undefined : "button"}
+              tabIndex={lockDate ? undefined : 0}
+              onKeyDown={e => { if (!lockDate && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setIsEditingDate(!isEditingDate); } }}
+              aria-label={lockDate ? "Date du rapport" : "Modifier la date du rapport"}
             >
               <div className={styles.dateTriggerTop}>
                 <span className={styles.dateTriggerBadge}>
                   Un dimanche
                 </span>
-                <span className={styles.dateTriggerAction}>
+                {!lockDate && <span className={styles.dateTriggerAction}>
                   <Edit3 size={13} /> Modifier
-                </span>
+                </span>}
               </div>
               <div className={styles.dateTriggerValue}>
                 {reportState.period}
@@ -453,7 +481,7 @@ export default function CrCallCenterFddModal({
             </div>
 
             {/* Date selector pop-down when clicking the card */}
-            {isEditingDate && (
+            {isEditingDate && !lockDate && (
               <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "var(--cr-input)", border: "1px solid var(--cr-line)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                   <button 
@@ -508,7 +536,7 @@ export default function CrCallCenterFddModal({
                 placeholder="Ajoutez vos observations ou commentaires sur le call center…" 
               />
             </label>
-            <p className={styles.hint}>Modifiez les chiffres directement dans le document ci-contre.</p>
+            <p className={styles.hint}>{prefilledCounts ? "Les chiffres de réception et d’intégration sont calculés depuis les fiches visibles. Complétez les autres champs dans le document ci-contre." : "Modifiez les chiffres directement dans le document ci-contre."}</p>
 
             <div className={styles.quickActions}>
               <button type="button" className={styles.quickBtn} onClick={handleRecalculateTotals} title="Recalculer les totaux automatiquement">
@@ -536,7 +564,7 @@ export default function CrCallCenterFddModal({
               <header className={styles.reportHeader}>
                 <div>
                   <span className={styles.reportKicker}>
-                    ICC {church} · FAMILLE DE DISCIPLES {family.toUpperCase()}
+                    ICC {church} · {familyLabel.toUpperCase()}
                   </span>
                   <h1>Compte rendu<br /><em>Call center invités</em></h1>
                   <p>{reportState.period}</p>
@@ -552,10 +580,13 @@ export default function CrCallCenterFddModal({
                     <h2>
                       <span className={styles.groupNumber}>{String(index + 1).padStart(2, "0")}</span>
                       <span>{group.title}</span>
-                      <input 
-                        type="number"
-                        min={0}
+                        <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
                         value={group.value}
+                        readOnly={Boolean(prefilledCounts && group.key === "recues")}
                         onChange={e => {
                           const val = parseInt(e.target.value, 10);
                           const num = isNaN(val) ? 0 : Math.max(0, val);
@@ -570,8 +601,8 @@ export default function CrCallCenterFddModal({
                             updateField("manualTotalAboutis", true);
                           }
                         }}
-                        className={styles.groupTotalInput}
-                        title={`Total ${group.title} (cliquez pour modifier)`}
+                        className={`${styles.groupTotalInput} ${prefilledCounts && group.key === "recues" ? styles.readOnlyCountInput : ""}`}
+                        title={prefilledCounts && group.key === "recues" ? "Calculé depuis les fiches visibles, non modifiable" : `Total ${group.title} (cliquez pour modifier)`}
                         aria-label={`Total ${group.title}`}
                       />
                     </h2>
@@ -581,12 +612,30 @@ export default function CrCallCenterFddModal({
                           <dt>{row.label}</dt>
                           <dd>
                             <input 
-                              type="number"
-                              min={0}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              autoComplete="off"
                               value={row.value}
+                              readOnly={Boolean(prefilledCounts && (
+                                row.key === "recues_coordonnees"
+                                || row.key === "recues_avec_eglise"
+                                || row.key === "recues_sans_eglise"
+                                || row.key === "aboutis_integre_famille"
+                              ))}
                               onChange={e => updateNumber(row.key as keyof FddCallCenterState, e.target.value)}
-                              className={styles.cellInput}
-                              title={`Modifier : ${row.label}`}
+                              className={`${styles.cellInput} ${prefilledCounts && (
+                                row.key === "recues_coordonnees"
+                                || row.key === "recues_avec_eglise"
+                                || row.key === "recues_sans_eglise"
+                                || row.key === "aboutis_integre_famille"
+                              ) ? styles.readOnlyCountInput : ""}`}
+                              title={prefilledCounts && (
+                                row.key === "recues_coordonnees"
+                                || row.key === "recues_avec_eglise"
+                                || row.key === "recues_sans_eglise"
+                                || row.key === "aboutis_integre_famille"
+                              ) ? "Calculé depuis les fiches visibles, non modifiable" : `Modifier : ${row.label}`}
                               aria-label={row.label}
                             />
                           </dd>
@@ -633,7 +682,7 @@ export default function CrCallCenterFddModal({
             <header className={styles.reportHeader}>
               <div>
                 <span className={styles.reportKicker}>
-                  ICC {church} · FAMILLE DE DISCIPLES {family.toUpperCase()}
+                  ICC {church} · {familyLabel.toUpperCase()}
                 </span>
                 <h1>Compte rendu<br /><em>Call center invités</em></h1>
                 <p>{reportState.period}</p>
