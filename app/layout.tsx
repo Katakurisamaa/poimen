@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import ThemeToggle from "@/components/ThemeToggle";
 import PwaRegister from "@/components/PwaRegister";
+import { siteMetadataBase } from "@/lib/site-metadata";
 import "./globals.css";
 import "./design-system.css";
 
@@ -15,7 +16,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://poimen.app"),
+  metadataBase: siteMetadataBase,
   title: "Poimén — Gestion des Familles de Disciples",
   description:
     "Plateforme de suivi et gestion des Familles de Disciples pour les églises ICC.",
