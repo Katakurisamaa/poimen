@@ -258,7 +258,7 @@ export async function listIntegrationTeam(churchId: string) {
 
   const { data: allProfiles } = await supabase
     .from("profiles")
-    .select("id, email, display_name, created_at, role")
+    .select("id, email, display_name, created_at, role, phone")
     .eq("church_id", churchId)
     .eq("active", true);
 
@@ -327,6 +327,7 @@ export async function listIntegrationTeam(churchId: string) {
       contextId: context.id,
       email: context.email || profile?.email || "",
       name: context.display_name || profile?.display_name || context.email,
+      phone: profile?.phone || (context.metadata as any)?.phone || "",
       role: context.role === "integration_responsable" ? "Responsable" : context.role === "integration_second" ? "Second" : "Conseiller",
       roleKey: context.role,
       canDispatchAll: Boolean(context.metadata?.can_dispatch_all),
@@ -350,6 +351,7 @@ export async function listIntegrationTeam(churchId: string) {
         contextId: prof.id,
         email: prof.email || "",
         name: prof.display_name || prof.email || "Conseiller",
+        phone: prof.phone || "",
         role: role === "integration_responsable" ? "Responsable" : role === "integration_second" ? "Second" : "Conseiller",
         roleKey: role === "conseiller" ? "integration_conseiller" : role,
         canDispatchAll: false,
@@ -2647,7 +2649,7 @@ export async function updateGuestRecordAction(params: {
       "autre_eglise", "pays", "piliers_1", "piliers_2", "piliers_3", "piliers_4",
       "termine_12_piliers", "souhait_suivi", "rdv_pastoral", "ne_decroche_pas",
       "faux_numero", "statut_affectation", "motif_retrait", "retire_par", "retire_at",
-      "raison_echec", "departement_star"
+      "raison_echec", "departement_star", "prenom_hote_cdm"
     ];
     for (const c of optionalCols) {
       delete fallbackUpdates[c];

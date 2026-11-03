@@ -35,6 +35,14 @@ import ShareInviteModal from "@/components/invites/ShareInviteModal";
 import TriageListView from "@/components/experience/TriageListView";
 import GuestArrivalDetailsModal from "@/components/experience/GuestArrivalDetailsModal";
 import ArrivalDateFilterModal from "@/components/experience/ArrivalDateFilterModal";
+import CounselorNotificationWhatsAppModal from "@/components/experience/CounselorNotificationWhatsAppModal";
+import {
+  getReminderEligibility,
+  reminderHistoryKey,
+  toGuestNotificationTarget,
+  type GuestNotificationTarget
+} from "@/lib/counselor-whatsapp-notifications";
+import { useCounselorWhatsAppReminderLog } from "@/lib/use-counselor-whatsapp-reminder-log";
 
 
 interface Guest {
@@ -86,6 +94,10 @@ interface Guest {
   commentaireSuivi: string;
   archived: boolean;
   assigned_to?: string | null;
+  statutAffectation?: 'a_affecter' | 'en_attente_contact' | 'conserve' | 'sans_suite';
+  assignedAt?: string;
+  rawCommentaireSuivi?: string;
+  lastCallAttemptAt?: string;
   suiviTermine?: boolean;
   church_id?: string | null;
   bergerie_id?: string | null;
@@ -158,6 +170,15 @@ function mapDbGuestToGuest(g: any): Guest {
       || (g.commentaire?.match(/\[(?:Autre église|Église d'origine|AUTRE_EGLISE)\s*:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
     responsible: g.responsible,
     assigned_to: g.assigned_to,
+    assignedAt: g.assigned_at || undefined,
+    rawCommentaireSuivi: g.commentaire_suivi || "",
+    lastCallAttemptAt: g.commentaire_suivi?.match(/\[TENTATIVE:([^\]]+)\]/g)?.at(-1)?.slice(11, -1),
+    statutAffectation: (() => {
+      if (rawStatut === 'sans_suite') return 'sans_suite';
+      if (rawStatut === 'conserve') return 'conserve';
+      if (isAssigned) return 'en_attente_contact';
+      return 'a_affecter';
+    })() as Guest['statutAffectation'],
     suiviTermine,
     church_id: g.church_id,
     bergerie_id: g.bergerie_id,
@@ -328,6 +349,7 @@ function InvitesPage() {
       return s ? JSON.parse(s)?.id || null : null;
     } catch { return null; }
   });
+  const reminderLog = useCounselorWhatsAppReminderLog(churchId);
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState<Guest[]>([]);
   const personView = usePeopleView(guests);
@@ -338,7 +360,54 @@ function InvitesPage() {
     acknowledgeCreate();
   }, [createRequested, loading, canAddOrEditInvites, acknowledgeCreate]);
   const [responsibles, setResponsibles] = useState<string[]>(["Non assigné"]);
-  const [counselors, setCounselors] = useState<{ id: string; display_name: string; email: string }[]>([]);
+  const [counselors, setCounselors] = useState<{ id: string; display_name: string; email: string; phone?: string }[]>([]);
+  const [counselorWhatsAppState, setCounselorWhatsAppState] = useState<{
+    isOpen: boolean;
+    counselor: { id?: string; name: string; phone?: string; email?: string } | null;
+    guests: GuestNotificationTarget[];
+    initialType: "assignment" | "reminder";
+  }>({
+    isOpen: false,
+    counselor: null,
+    guests: [],
+    initialType: "assignment"
+  });
+
+  const handleOpenCounselorWhatsApp = (
+    guest: any,
+    counselor: { id: string; display_name: string; email: string; phone?: string },
+    type: "assignment" | "reminder"
+  ) => {
+    const target = toGuestNotificationTarget({
+      ...guest,
+      lastReminderSentAt: reminderLog.latestByGuestAndCounselor[reminderHistoryKey(guest.id, counselor.id)],
+      lastReminderSentBy: reminderLog.latestActorByGuestAndCounselor[reminderHistoryKey(guest.id, counselor.id)]
+    });
+    if (type === "reminder") {
+      const readiness = getReminderEligibility(target);
+      if (!readiness.eligible) {
+        notify(readiness.reason || "Ce rappel n'est pas encore disponible.");
+        return;
+      }
+    }
+    setCounselorWhatsAppState({
+      isOpen: true,
+      counselor: {
+        id: counselor.id,
+        name: counselor.display_name || counselor.email,
+        phone: counselor.phone || "",
+        email: counselor.email
+      },
+      guests: [target],
+      initialType: type
+    });
+  };
+
+  const handleRecordWhatsAppReminderSent = async (guestIds: string[], counselorId: string) => {
+    const result = await reminderLog.recordSent({ guestIds, counselorId, actorId: userId || "", actorName: userName || undefined });
+    if (!result.success) notify(`Le rappel n'a pas pu être inscrit dans l'historique : ${result.error}`);
+    return result;
+  };
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [selectedDetailGuest, setSelectedDetailGuest] = useState<Guest | null>(null);
   const [deletingGuest, setDeletingGuest] = useState<Guest | null>(null);
@@ -360,7 +429,13 @@ function InvitesPage() {
   const [linkCopied, setLinkCopied] = useState(false);
 
   const isIntegrationOrCounselor = useMemo(() => {
-    return userRoleClean.startsWith("integration_") || userRoleClean === "conseiller" || isConseiller;
+    return (
+      userRoleClean.startsWith("integration_") ||
+      userRoleClean === "conseiller" ||
+      isConseiller ||
+      userRoleClean === "admin" ||
+      userRoleClean === "super_admin"
+    );
   }, [userRoleClean, isConseiller]);
 
   const isIntegrationLeader = useMemo(() => {
@@ -511,7 +586,8 @@ function InvitesPage() {
         setCounselors(res.team.map((t: any) => ({
           id: t.id,
           display_name: t.name,
-          email: t.email
+          email: t.email,
+          phone: t.phone || ""
         })));
         const myEntry = res.team.find((t: any) => t.id === userId);
         if (myEntry && myEntry.canDispatchAll !== undefined) {
@@ -2112,6 +2188,11 @@ function InvitesPage() {
           onAssign={handleAssignCounselor}
           onOpenVoirPlus={(g) => setSelectedDetailGuest(g)}
           onEditGuest={(g) => openEditModal(g as Guest)}
+          onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
+          latestReminderByGuest={reminderLog.latestByGuestAndCounselor}
+          latestReminderActorByGuest={reminderLog.latestActorByGuestAndCounselor}
+          reminderHistoryLoading={reminderLog.loading}
+          reminderHistoryAvailable={reminderLog.available}
           onDeleteGuest={canDeleteInvites ? async (guestId) => {
             const guest = guests.find(g => g.id === guestId);
             if (!guest) return;
@@ -2121,7 +2202,7 @@ function InvitesPage() {
             await handlePermanentDeleteGuest(guestId);
             notify(`${guest.firstName} ${guest.lastName} a été supprimé(e) définitivement.`);
           } : undefined}
-          isLeader={userRoleClean === "integration_responsable" || userRoleClean === "integration_second" || userRoleClean === "super_admin"}
+          isLeader={userRoleClean === "integration_responsable" || userRoleClean === "integration_second" || userRoleClean === "super_admin" || userRoleClean === "admin" || canDispatchAll}
         />
       )}
 
@@ -2424,6 +2505,16 @@ function InvitesPage() {
       churchName={churchName || "CHARLEROI"}
     />
   )}
+
+  <CounselorNotificationWhatsAppModal
+    isOpen={counselorWhatsAppState.isOpen}
+    onClose={() => setCounselorWhatsAppState(prev => ({ ...prev, isOpen: false, counselor: null, guests: [] }))}
+    counselor={counselorWhatsAppState.counselor}
+    guests={counselorWhatsAppState.guests}
+    initialType={counselorWhatsAppState.initialType}
+    reminderHistoryAvailable={reminderLog.available}
+    onRecordReminderSent={handleRecordWhatsAppReminderSent}
+  />
 </div>
 );
 }

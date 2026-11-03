@@ -7,7 +7,7 @@ import {
   Calendar, CalendarDays, MapPin, Mail, Phone, User as UserIcon,
   ChevronDown, ChevronUp, MoreHorizontal, Loader2, ListChecks, BarChart3,
   LayoutGrid, Table as TableIcon, RotateCcw, Eye, FileText,
-  Clock, ShieldCheck, UserCheck, UserMinus, Users, MessageSquare
+  Clock, ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, Bell, Share2, Copy
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { 
@@ -39,6 +39,15 @@ import QualifyGuestModal from "@/components/experience/QualifyGuestModal";
 import RetireGuestModal, { type RetirePayload } from "@/components/experience/RetireGuestModal";
 import TriageListView from "@/components/experience/TriageListView";
 import CounselorCrWhatsAppModal from "@/components/experience/CounselorCrWhatsAppModal";
+import CounselorNotificationWhatsAppModal from "@/components/experience/CounselorNotificationWhatsAppModal";
+import {
+  formatReminderTimestamp,
+  getReminderEligibility,
+  reminderHistoryKey,
+  toGuestNotificationTarget,
+  type GuestNotificationTarget
+} from "@/lib/counselor-whatsapp-notifications";
+import { useCounselorWhatsAppReminderLog } from "@/lib/use-counselor-whatsapp-reminder-log";
 
 const formatDisplayDate = (d?: string) => {
   if (!d) return "—";
@@ -117,6 +126,9 @@ interface Guest {
   commentaireSuivi: string;
   archived?: boolean;
   assigned_to?: string | null;
+  assignedAt?: string;
+  rawCommentaireSuivi?: string;
+  lastCallAttemptAt?: string;
   church_id?: string | null;
   bergerie_id?: string | null;
   famille_disciple?: string;
@@ -195,7 +207,7 @@ function mapDbGuestToGuest(g: any): Guest {
     parQui: g.par_qui || "",
     interetCDM: isFreshUnassigned ? false : Boolean(g.interet_cdm),
     integreCDM: isFreshUnassigned ? false : Boolean(g.integre_cdm),
-    cdmHostFirstName: g.prenom_hote_cdm || "",
+    cdmHostFirstName: g.prenom_hote_cdm || (g.commentaire_suivi?.match(/\[HOTE_CDM:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
     prierePartage: isFreshUnassigned ? false : Boolean(g.priere_partage),
     dansFamilleDisciple: isFreshUnassigned ? false : Boolean(g.dans_famille_disciple),
     interetBapteme: g.interet_bapteme || false,
@@ -217,6 +229,9 @@ function mapDbGuestToGuest(g: any): Guest {
     neDecrochePas: isFreshUnassigned ? false : Boolean(g.ne_decroche_pas || /\[NE_DECROCHE_PAS\]/i.test(g.commentaire_suivi || "")),
     fauxNumero: isFreshUnassigned ? false : Boolean(g.faux_numero || /\[FAUX_NUMERO\]/i.test(g.commentaire_suivi || "")),
     assigned_to: g.assigned_to,
+    assignedAt: g.assigned_at || undefined,
+    rawCommentaireSuivi: g.commentaire_suivi || "",
+    lastCallAttemptAt: g.commentaire_suivi?.match(/\[TENTATIVE:([^\]]+)\]/g)?.at(-1)?.slice(11, -1),
     church_id: g.church_id,
     bergerie_id: g.bergerie_id,
     famille_disciple: g.famille_disciple || "AUCUNE",
@@ -239,7 +254,7 @@ function mapDbGuestToGuest(g: any): Guest {
   };
 }
 
-export type ViewTab = 'unassigned' | 'my_assignments' | 'my_souls' | 'all_souls' | 'completed' | 'retired' | 'stats';
+export type ViewTab = 'unassigned' | 'my_assignments' | 'my_souls' | 'all_souls' | 'assignments' | 'reminders' | 'completed' | 'retired' | 'stats';
 
 function AffectationPage() {
   const { notify, confirm } = useFeedback();
@@ -256,6 +271,11 @@ function AffectationPage() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [currentView, setCurrentView] = useState<ViewTab>('my_souls');
+  const [assignmentShareArrivalDate, setAssignmentShareArrivalDate] = useState("");
+  const [assignmentShareUrl, setAssignmentShareUrl] = useState("");
+  const [assignmentShareExpiresAt, setAssignmentShareExpiresAt] = useState("");
+  const [assignmentShareError, setAssignmentShareError] = useState("");
+  const [isCreatingAssignmentShare, setIsCreatingAssignmentShare] = useState(false);
   const navSwitcherRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -283,6 +303,14 @@ function AffectationPage() {
     all_souls: {
       title: "Suivi de l’équipe",
       subtitle: "Vue d’ensemble des âmes accompagnées par les conseillers de l’équipe."
+    },
+    assignments: {
+      title: "Affectations",
+      subtitle: "Consultez les affectations par date d’arrivée et partagez-les avec les conseillers."
+    },
+    reminders: {
+      title: "Relances WhatsApp",
+      subtitle: "Préparez les relances au moment opportun et consultez leur historique."
     },
     completed: {
       title: "Âmes fidélisées",
@@ -369,6 +397,7 @@ function AffectationPage() {
       return s ? JSON.parse(s)?.id || null : null;
     } catch { return null; }
   });
+  const reminderLog = useCounselorWhatsAppReminderLog(churchId);
   const [familyId, setFamilyId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     const ctx = getActiveContext();
@@ -393,11 +422,189 @@ function AffectationPage() {
     const info = getActiveUserInfo();
     return Boolean(info?.canDispatchAll || (info as any)?.metadata?.can_dispatch_all);
   });
-  const [counselors, setCounselors] = useState<{ id: string; display_name: string; email: string }[]>([]);
-const selectedCounselorObj = useMemo(() => {
+  const [counselors, setCounselors] = useState<{ id: string; display_name: string; email: string; phone?: string }[]>([]);
+  const selectedCounselorObj = useMemo(() => {
     if (selectedCounselorFilter === "all") return null;
     return counselors.find(c => c.id === selectedCounselorFilter) || null;
   }, [counselors, selectedCounselorFilter]);
+  const selectedCounselorReminderCount = useMemo(() => {
+    if (!selectedCounselorObj || reminderLog.loading) return 0;
+    return guests.filter(guest => guest.assigned_to === selectedCounselorObj.id || (
+      !guest.assigned_to && guest.responsible?.trim().toLowerCase() === selectedCounselorObj.display_name.trim().toLowerCase()
+    )).filter(guest =>
+      getReminderEligibility(toGuestNotificationTarget({
+        ...guest,
+        lastReminderSentAt: reminderLog.latestByGuestAndCounselor[reminderHistoryKey(guest.id, selectedCounselorObj.id)]
+      })).eligible
+    ).length;
+  }, [guests, selectedCounselorObj, reminderLog.latestByGuestAndCounselor, reminderLog.loading]);
+  const selectedCounselorAssignmentCount = useMemo(() => {
+    if (!selectedCounselorObj) return 0;
+    return guests.filter(guest => (
+      guest.assigned_to === selectedCounselorObj.id || (
+        !guest.assigned_to && guest.responsible?.trim().toLowerCase() === selectedCounselorObj.display_name.trim().toLowerCase()
+      )
+    ) && !guest.suiviTermine && !guest.appelAbouti && guest.statutAffectation !== "conserve" && guest.statutAffectation !== "sans_suite").length;
+  }, [guests, selectedCounselorObj]);
+
+  // WhatsApp message modal state. Its type is fixed by the action that opened it.
+  const [counselorWhatsAppState, setCounselorWhatsAppState] = useState<{
+    isOpen: boolean;
+    counselor: { id?: string; name: string; phone?: string; email?: string } | null;
+    guests: GuestNotificationTarget[];
+    initialType: "assignment" | "reminder";
+  }>({
+    isOpen: false,
+    counselor: null,
+    guests: [],
+    initialType: "assignment"
+  });
+
+  const handleOpenCounselorWhatsApp = (
+    guest: any,
+    counselor: { id: string; display_name: string; email: string; phone?: string },
+    type: "assignment" | "reminder"
+  ) => {
+    const target = toGuestNotificationTarget({
+      ...guest,
+      lastReminderSentAt: reminderLog.latestByGuestAndCounselor[reminderHistoryKey(guest.id, counselor.id)],
+      lastReminderSentBy: reminderLog.latestActorByGuestAndCounselor[reminderHistoryKey(guest.id, counselor.id)]
+    });
+    if (type === "reminder") {
+      if (!counselor.id) {
+        notify("Aucun profil conseiller associé à cette affectation : le rappel ne peut pas être suivi.");
+        return;
+      }
+      const readiness = getReminderEligibility(target);
+      if (!readiness.eligible) {
+        notify(readiness.reason || "Ce rappel n'est pas encore disponible.");
+        return;
+      }
+    }
+    setCounselorWhatsAppState({
+      isOpen: true,
+      counselor: {
+        id: counselor.id,
+        name: counselor.display_name || counselor.email,
+        phone: counselor.phone || "",
+        email: counselor.email
+      },
+      guests: [target],
+      initialType: type
+    });
+  };
+
+  const handleOpenBulkCounselorWhatsApp = (
+    counselor: { id: string; display_name: string; email: string; phone?: string },
+    type: "assignment" | "reminder" = "reminder"
+  ) => {
+    const assignedGuests = guests.filter(g => g.assigned_to === counselor.id || (
+      !g.assigned_to && g.responsible?.trim().toLowerCase() === counselor.display_name.trim().toLowerCase()
+    ));
+    const counselorGuests = type === "assignment"
+      ? assignedGuests.filter(g => !g.suiviTermine && !g.appelAbouti && g.statutAffectation !== "conserve" && g.statutAffectation !== "sans_suite")
+      : assignedGuests;
+
+    setCounselorWhatsAppState({
+      isOpen: true,
+      counselor: {
+        id: counselor.id,
+        name: counselor.display_name || counselor.email,
+        phone: counselor.phone || "",
+        email: counselor.email
+      },
+      guests: counselorGuests.map(g => toGuestNotificationTarget({
+        ...g,
+        lastReminderSentAt: reminderLog.latestByGuestAndCounselor[reminderHistoryKey(g.id, counselor.id)],
+        lastReminderSentBy: reminderLog.latestActorByGuestAndCounselor[reminderHistoryKey(g.id, counselor.id)]
+      })),
+      initialType: type
+    });
+  };
+
+  const handleRecordWhatsAppReminderSent = async (guestIds: string[], counselorId: string) => {
+    const result = await reminderLog.recordSent({ guestIds, counselorId, actorId: userId || "", actorName: userName || undefined });
+    if (!result.success) notify(`Le rappel n'a pas pu être inscrit dans l'historique : ${result.error}`);
+    return result;
+  };
+
+  const resolveGuestCounselor = (g: Guest) => {
+    if (g.assigned_to) {
+      const match = counselors.find(c => c.id === g.assigned_to);
+      if (match) return match;
+    }
+    if (g.responsible && g.responsible !== "Non assigné") {
+      const match = counselors.find(c =>
+        c.display_name && c.display_name.trim().toLowerCase() === g.responsible.trim().toLowerCase()
+      );
+      if (match) return match;
+      return {
+        id: g.assigned_to || "",
+        display_name: g.responsible,
+        email: "",
+        phone: ""
+      };
+    }
+    if (g.assigned_to) {
+      return {
+        id: g.assigned_to,
+        display_name: g.responsible && g.responsible !== "Non assigné" ? g.responsible : "Conseiller",
+        email: "",
+        phone: ""
+      };
+    }
+    return null;
+  };
+
+  const handleCreateAssignmentShare = async () => {
+    if (!churchId || !assignmentShareArrivalDate || isCreatingAssignmentShare) return;
+    setIsCreatingAssignmentShare(true);
+    setAssignmentShareUrl("");
+    setAssignmentShareExpiresAt("");
+    setAssignmentShareError("");
+    try {
+      const randomBytes = crypto.getRandomValues(new Uint8Array(16));
+      const binaryToken = Array.from(randomBytes, byte => String.fromCharCode(byte)).join("");
+      const token = btoa(binaryToken).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      const hashHex = async (value: string) => {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+        return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      };
+      // The database RPC expects a 64-character token; derive it from the compact link token.
+      const rpcToken = await hashHex(token);
+      const tokenHash = await hashHex(rpcToken);
+      const { data, error } = await supabase.rpc("create_assignment_share_link", {
+        p_church_id: churchId,
+        p_arrival_date: assignmentShareArrivalDate,
+        p_token_hash: tokenHash
+      });
+      if (error) throw error;
+
+      const result = (Array.isArray(data) ? data[0] : data) as { expires_at?: string } | null;
+      const shareUrl = `${new URL("/a", window.location.origin).toString()}#${token}`;
+      setAssignmentShareUrl(shareUrl);
+      setAssignmentShareExpiresAt(result?.expires_at || "");
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        notify("Lien créé et copié. Il reste valable 30 jours.");
+      } catch {
+        notify("Lien créé. Copiez-le depuis le champ affiché ; il reste valable 30 jours.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error || "Erreur inconnue");
+      const isMissingMigration = /PGRST202|schema cache|create_assignment_share_link.*(not found|does not exist)|function.*not exist/i.test(message);
+      const isUnauthorized = /not allowed|permission denied|authentication required/i.test(message);
+      const friendlyMessage = isMissingMigration
+        ? "La fonction de partage n’est pas encore installée sur Supabase. Appliquez la migration 202611030002_public_assignment_shares.sql, puis rechargez la page."
+        : isUnauthorized
+          ? "Votre compte n’a pas les droits nécessaires pour partager les affectations de cette église."
+          : `Impossible de créer le lien : ${message}`;
+      setAssignmentShareError(friendlyMessage);
+      notify(friendlyMessage);
+    } finally {
+      setIsCreatingAssignmentShare(false);
+    }
+  };
   const [activeBergeries, setActiveBergeries] = useState<{ id: string; name: string }[]>([]);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferringGuest, setTransferringGuest] = useState<Guest | null>(null);
@@ -446,7 +653,13 @@ const selectedCounselorObj = useMemo(() => {
   }, [isIntegrationLeader]);
 
   const isIntegrationOrCounselor = useMemo(() => {
-    return userRoleClean.startsWith("integration_") || userRoleClean === "conseiller" || isConseiller;
+    return (
+      userRoleClean.startsWith("integration_") ||
+      userRoleClean === "conseiller" ||
+      isConseiller ||
+      userRoleClean === "admin" ||
+      userRoleClean === "super_admin"
+    );
   }, [userRoleClean, isConseiller]);
 
   useEffect(() => {
@@ -467,6 +680,11 @@ const selectedCounselorObj = useMemo(() => {
               cId = JSON.parse(savedChurch).id;
             }
           } catch {}
+        }
+        if (!cId) {
+          supabase.from("churches").select("id").limit(1).maybeSingle().then(({ data }) => {
+            if (data?.id) setChurchId(data.id);
+          });
         }
         setChurchId(cId);
 
@@ -510,7 +728,8 @@ const selectedCounselorObj = useMemo(() => {
         setCounselors(res.team.map((t: any) => ({
           id: t.id,
           display_name: t.name,
-          email: t.email
+          email: t.email,
+          phone: t.phone || ""
         })));
         const myEntry = res.team.find((t: any) => t.id === userId);
         if (myEntry && myEntry.canDispatchAll !== undefined) {
@@ -860,20 +1079,46 @@ const selectedCounselorObj = useMemo(() => {
     setIsSavingCdmHost(true);
     setCdmHostError("");
     try {
+      let savedWithColumn = false;
       const actionRes = await updateGuestRecordAction({
         guestId,
         churchId: churchId || undefined,
         updates: { integre_cdm: true, prenom_hote_cdm: firstName }
       });
-      if (!actionRes.success) {
+      if (actionRes.success) {
+        savedWithColumn = true;
+      } else {
         const { data, error } = await supabase
           .from("invites")
           .update({ integre_cdm: true, prenom_hote_cdm: firstName })
           .eq("id", guestId)
           .select("id")
           .maybeSingle();
-        if (error) throw error;
-        if (!data) throw new Error("La fiche n’a pas confirmé l’enregistrement.");
+        if (!error && data) {
+          savedWithColumn = true;
+        }
+      }
+
+      // Si la colonne prenom_hote_cdm n'est pas encore appliquée dans Supabase, repli transparent
+      if (!savedWithColumn) {
+        const prevComment = guest.commentaireSuivi || "";
+        const cleanedComment = prevComment.replace(/\[HOTE_CDM:[^\]]*\]\s*/gi, "").trim();
+        const updatedComment = `[HOTE_CDM: ${firstName}] ${cleanedComment}`.trim();
+
+        const fallbackRes = await updateGuestRecordAction({
+          guestId,
+          churchId: churchId || undefined,
+          updates: { integre_cdm: true, commentaire_suivi: updatedComment }
+        });
+        if (!fallbackRes.success) {
+          const { data, error } = await supabase
+            .from("invites")
+            .update({ integre_cdm: true, commentaire_suivi: updatedComment })
+            .eq("id", guestId)
+            .select("id")
+            .maybeSingle();
+          if (error) throw error;
+        }
       }
 
       setGuests(prev => prev.map(current => current.id === guestId
@@ -888,11 +1133,8 @@ const selectedCounselorObj = useMemo(() => {
       }
     } catch (error) {
       const message = (error as { message?: string })?.message || "Erreur inconnue";
-      const notice = /prenom_hote_cdm|column/i.test(message)
-        ? "La colonne du prénom de l’hôte manque dans Supabase. Appliquez le patch SQL fourni, puis réessayez."
-        : `Impossible d’enregistrer l’intégration C.D.M : ${message}`;
-      setCdmHostError(notice);
-      notify(notice);
+      setCdmHostError(`Impossible d’enregistrer l’intégration C.D.M : ${message}`);
+      notify(`Impossible d’enregistrer l’intégration C.D.M : ${message}`);
     } finally {
       setIsSavingCdmHost(false);
     }
@@ -1648,23 +1890,6 @@ const selectedCounselorObj = useMemo(() => {
           commentaireSuivi: payload.commentaireSuivi || g.commentaireSuivi
         };
       }));
-      setCrWhatsAppGuest({
-        ...qualifyingGuest,
-        statutAffectation: 'conserve',
-        appelAbouti: true,
-        prevuRevenir: Boolean(payload.prevuRevenir),
-        estRevenuCulte: Boolean(payload.estRevenuCulte),
-        groupeWhatsapp: Boolean(payload.groupeWhatsapp),
-        interetFormation: Boolean(payload.interetFormation),
-        interetCDM: Boolean(payload.interetCDM),
-        piliers1: Boolean(payload.piliers1),
-        souhaitSuivi: Boolean(payload.souhaitSuivi),
-        rdvPastoral: Boolean(payload.rdvPastoral),
-        visiteDomicile: Boolean(payload.visiteDomicile),
-        aps: Boolean(payload.aps),
-        commentaireSuivi: payload.commentaireSuivi || qualifyingGuest.commentaireSuivi
-      });
-      setIsCrWhatsAppOpen(true);
     } else {
       notify("Erreur lors de la qualification : " + res.error);
     }
@@ -1698,7 +1923,14 @@ const selectedCounselorObj = useMemo(() => {
       // Exclude retired guests from active souls
       if (g.statutAffectation === 'sans_suite' && !((currentView === 'stats' || currentView === 'completed') && g.suiviTermine)) return false;
 
-      if (currentView === 'completed') {
+      if (currentView === 'reminders') {
+        const hasCounselor = Boolean(g.assigned_to || (g.responsible && g.responsible !== "Non assigné" && g.responsible.trim() !== ""));
+        if (!hasCounselor || g.suiviTermine || g.appelAbouti || g.statutAffectation === 'conserve') return false;
+        if (!isIntegrationLeader && !canDispatchAll) {
+          const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
+          if (!isAssignedToMe) return false;
+        }
+      } else if (currentView === 'completed') {
         if (!g.suiviTermine) return false;
       // In "Mes âmes" view (strictly the user's personally conserved / followed souls):
       } else if (currentView === 'my_souls') {
@@ -1719,23 +1951,23 @@ const selectedCounselorObj = useMemo(() => {
         }
       }
 
-      if (currentView !== "completed" && personView.filter === "contact" && (g.appelAbouti || g.fauxNumero || g.neDecrochePas || g.souhaiteEtreContacte === false)) return false;
-      if (currentView !== "completed" && personView.filter === "unassigned" && (userRole?.startsWith("integration_") ? !!g.assigned_to : !!g.responsible && g.responsible !== "Non assigné")) return false;
+      if (currentView !== "completed" && currentView !== "reminders" && personView.filter === "contact" && (g.appelAbouti || g.fauxNumero || g.neDecrochePas || g.souhaiteEtreContacte === false)) return false;
+      if (currentView !== "completed" && currentView !== "reminders" && personView.filter === "unassigned" && (userRole?.startsWith("integration_") ? !!g.assigned_to : !!g.responsible && g.responsible !== "Non assigné")) return false;
 
-      const matchesSearch = `${g.firstName} ${g.lastName}`.toLowerCase().includes(search.toLowerCase());
-      const matchesArrivalDates = arrivalDatesFilter.length === 0 || (Boolean(g.arrivalDate) && arrivalDatesFilter.includes(g.arrivalDate));
+      const matchesSearch = currentView === "reminders" || `${g.firstName} ${g.lastName}`.toLowerCase().includes(search.toLowerCase());
+      const matchesArrivalDates = currentView === "reminders" || arrivalDatesFilter.length === 0 || (Boolean(g.arrivalDate) && arrivalDatesFilter.includes(g.arrivalDate));
       const guestDate = new Date(g.arrivalDate);
       const guestMonth = guestDate.getMonth().toString();
       const guestYear = guestDate.getFullYear().toString();
-      const matchesMonth = arrivalMonth === "all" || guestMonth === arrivalMonth;
-      const matchesYear = arrivalYear === "all" || guestYear === arrivalYear;
+      const matchesMonth = currentView === "reminders" || arrivalMonth === "all" || guestMonth === arrivalMonth;
+      const matchesYear = currentView === "reminders" || arrivalYear === "all" || guestYear === arrivalYear;
       
-      const matchesLocalChurch = localChurchFilter === "all" || 
+      const matchesLocalChurch = currentView === "reminders" || localChurchFilter === "all" || 
         (localChurchFilter === "yes" && g.localChurch) || 
         (localChurchFilter === "no" && !g.localChurch);
 
       const guestFamily = (g.famille_disciple || "AUCUNE").trim();
-      const matchesFamily = familyFilter === "all" ||
+      const matchesFamily = currentView === "reminders" || familyFilter === "all" ||
         (familyFilter === "AUCUNE" ? (guestFamily === "AUCUNE" || !g.famille_disciple) : (guestFamily.toLowerCase() === familyFilter.toLowerCase()));
 
       const matchesCounselor = selectedCounselorFilter === "all" ||
@@ -1743,8 +1975,60 @@ const selectedCounselorObj = useMemo(() => {
         Boolean(selectedCounselorObj && g.responsible && g.responsible.toLowerCase() === selectedCounselorObj.display_name.toLowerCase());
 
       return matchesSearch && matchesArrivalDates && matchesMonth && matchesYear && matchesLocalChurch && matchesFamily && matchesCounselor;
-    }).sort(compareGuestsByArrivalDesc);
-  }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, selectedCounselorObj]);
+    }).sort((a, b) => {
+      if (currentView === "reminders") {
+        const lastReminderDate = (guest: Guest) => {
+          const counselor = resolveGuestCounselor(guest);
+          return counselor?.id
+            ? reminderLog.latestByGuestAndCounselor[reminderHistoryKey(guest.id, counselor.id)] || ""
+            : "";
+        };
+        return lastReminderDate(a).localeCompare(lastReminderDate(b)) || compareGuestsByArrivalDesc(a, b);
+      }
+      return compareGuestsByArrivalDesc(a, b);
+    });
+  }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, selectedCounselorObj, reminderLog.latestByGuestAndCounselor]);
+
+  const assignmentShareGuests = useMemo(() => {
+    if (!assignmentShareArrivalDate) return [];
+    return guests
+      .filter(guest => {
+        const hasCounselor = Boolean(guest.assigned_to || (guest.responsible && guest.responsible !== "Non assigné" && guest.responsible.trim()));
+        return hasCounselor && !guest.archived && guest.arrivalDate === assignmentShareArrivalDate;
+      })
+      .sort((a, b) => {
+        const counselorA = resolveGuestCounselor(a)?.display_name || a.responsible || "";
+        const counselorB = resolveGuestCounselor(b)?.display_name || b.responsible || "";
+        return counselorA.localeCompare(counselorB, "fr")
+          || (a.lastName || "").localeCompare(b.lastName || "", "fr")
+          || (a.firstName || "").localeCompare(b.firstName || "", "fr");
+      });
+  }, [guests, assignmentShareArrivalDate, counselors]);
+
+  const assignmentShareCounselorCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const guest of assignmentShareGuests) {
+      const counselor = resolveGuestCounselor(guest);
+      const name = counselor?.display_name || guest.responsible || "Conseiller";
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return [...counts.entries()].sort(([nameA], [nameB]) => nameA.localeCompare(nameB, "fr"));
+  }, [assignmentShareGuests, counselors]);
+
+  const reminderBulkCounselor = selectedCounselorObj || (!isIntegrationLeader && !canDispatchAll
+    ? counselors.find(counselor => counselor.id === userId) || null
+    : null);
+  const reminderBulkCount = reminderBulkCounselor
+    ? filtered.filter(guest => {
+        const counselor = resolveGuestCounselor(guest);
+        if (counselor?.id !== reminderBulkCounselor.id) return false;
+        const historyKey = reminderHistoryKey(guest.id, reminderBulkCounselor.id);
+        return getReminderEligibility(toGuestNotificationTarget({
+          ...guest,
+          lastReminderSentAt: reminderLog.latestByGuestAndCounselor[historyKey]
+        })).eligible;
+      }).length
+    : 0;
 
   const isAnyFilterActive = useMemo(() => {
     return search.trim() !== "" || arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all" || localChurchFilter !== "all" || familyFilter !== "all" || selectedCounselorFilter !== "all";
@@ -1939,6 +2223,21 @@ const selectedCounselorObj = useMemo(() => {
           </button>
         )}
 
+        {(isIntegrationLeader || canDispatchAll) && (
+          <button
+            type="button"
+            onClick={() => setCurrentView('assignments')}
+            aria-pressed={currentView === 'assignments'}
+            className={`invite-view-option ${currentView === 'assignments' ? 'active' : ''}`}
+          >
+            <span className="invite-view-icon"><Share2 size={18} /></span>
+            <span className="invite-view-copy">
+              <span className="invite-view-title"><span className="invite-view-label">Affectations</span></span>
+              <span className="invite-view-subtitle">Partager par date sur WhatsApp</span>
+            </span>
+          </button>
+        )}
+
         {/* Tab 2: Mes affectations (Conseillers & Leaders) */}
         <button
           type="button"
@@ -1953,6 +2252,21 @@ const selectedCounselorObj = useMemo(() => {
               {myPendingGuests.length > 0 && <span className="invite-view-count-badge danger">{myPendingGuests.length}</span>}
             </span>
             <span className="invite-view-subtitle">En attente de 1er contact</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentView('reminders')}
+          aria-pressed={currentView === 'reminders'}
+          className={`invite-view-option ${currentView === 'reminders' ? 'active' : ''}`}
+        >
+          <span className="invite-view-icon"><Bell size={18} /></span>
+          <span className="invite-view-copy">
+            <span className="invite-view-title">
+              <span className="invite-view-label">Relances</span>
+            </span>
+            <span className="invite-view-subtitle">Historique et préparation WhatsApp</span>
           </span>
         </button>
 
@@ -2166,7 +2480,159 @@ const selectedCounselorObj = useMemo(() => {
         </div>
       )}
 
-      {currentView === 'stats' ? (
+      {currentView === 'assignments' ? (
+        <section style={{ display: "grid", gap: 16 }} aria-label="Affectations partagées">
+          <div className="glass" style={{ padding: "20px", display: "grid", gap: 18 }}>
+            <div style={{ maxWidth: 720 }}>
+              <strong style={{ display: "block", color: "var(--cream)", fontSize: 16 }}>Partager les affectations d’une date</strong>
+              <p style={{ margin: "6px 0 0", color: "var(--cream-dim)", fontSize: 13, lineHeight: 1.6 }}>
+                Choisissez une date d’arrivée, puis créez un lien à envoyer dans le groupe WhatsApp des conseillers. Chaque conseiller choisira son nom pour consulter ses fiches, sans compte ni code.
+              </p>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "end", gap: 12, flexWrap: "wrap" }}>
+              <div role="group" aria-labelledby="assignment-share-date-label" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 11, fontWeight: 700, letterSpacing: "0.04em" }}>
+                <span id="assignment-share-date-label">DATE D’ARRIVÉE</span>
+                <CustomDatePicker
+                  value={assignmentShareArrivalDate}
+                  onChange={date => {
+                    setAssignmentShareArrivalDate(date);
+                    setAssignmentShareUrl("");
+                    setAssignmentShareExpiresAt("");
+                    setAssignmentShareError("");
+                  }}
+                  placeholder="Choisir une date d’arrivée"
+                  ariaLabel="Date d’arrivée à partager"
+                  style={{ width: 270 }}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleCreateAssignmentShare}
+                disabled={!churchId || !assignmentShareArrivalDate || isCreatingAssignmentShare}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 42 }}
+              >
+                {isCreatingAssignmentShare ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
+                {isCreatingAssignmentShare ? "Création du lien…" : "Créer et copier le lien"}
+              </button>
+            </div>
+
+            {assignmentShareError && (
+              <div role="alert" style={{ padding: "11px 13px", border: "1px solid rgba(239, 107, 107, 0.35)", borderRadius: 10, background: "rgba(239, 107, 107, 0.08)", color: "var(--cream)", fontSize: 12, lineHeight: 1.55 }}>
+                {assignmentShareError}
+              </div>
+            )}
+
+            {assignmentShareArrivalDate && (
+              <div style={{ display: "grid", gap: 12, borderTop: "1px solid var(--border)", paddingTop: 14 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <strong style={{ color: "var(--cream)", fontSize: 13 }}>
+                    {assignmentShareGuests.length} personne{assignmentShareGuests.length === 1 ? "" : "s"} affectée{assignmentShareGuests.length === 1 ? "" : "s"} le {formatDisplayDate(assignmentShareArrivalDate)}
+                  </strong>
+                  {assignmentShareCounselorCounts.length > 0 && (
+                    <span style={{ color: "var(--cream-dim)", fontSize: 12 }}>
+                      {assignmentShareCounselorCounts.map(([name, count]) => `${name} : ${count}`).join(" · ")}
+                    </span>
+                  )}
+                </div>
+                {assignmentShareUrl && (
+                  <div style={{ display: "grid", gap: 6 }}>
+                    <label htmlFor="assignment-share-url" style={{ color: "var(--muted)", fontSize: 11, fontWeight: 700 }}>LIEN À PARTAGER</label>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <input id="assignment-share-url" value={assignmentShareUrl} readOnly onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }} />
+                      <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
+                        try { await navigator.clipboard.writeText(assignmentShareUrl); notify("Lien copié."); }
+                        catch { notify("Sélectionnez le lien pour le copier."); }
+                      }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Copy size={14} /> Copier
+                      </button>
+                    </div>
+                    <span style={{ color: "var(--cream-dim)", fontSize: 11 }}>
+                      Ce lien reste valable jusqu’au {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {!assignmentShareArrivalDate ? (
+            <div className="people-empty" style={{ padding: "32px 16px" }}>
+              <Calendar size={26} />
+              <p>Choisissez une date pour voir les affectations correspondantes.</p>
+            </div>
+          ) : assignmentShareGuests.length === 0 ? (
+            <div className="people-empty" style={{ padding: "32px 16px" }}>
+              <Users size={26} />
+              <p>Aucune personne n’est affectée à cette date.</p>
+            </div>
+          ) : (
+            <TriageListView
+              key={`assignment-share-${assignmentShareArrivalDate}`}
+              mode="all_guests"
+              guests={assignmentShareGuests}
+              counselors={counselors}
+              onOpenVoirPlus={setSelectedArrivalGuest}
+            />
+          )}
+        </section>
+      ) : currentView === 'reminders' ? (
+        <section style={{ display: "grid", gap: 14 }} aria-label="Relances WhatsApp">
+          <div className="glass" style={{ padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
+            <div style={{ minWidth: 220, flex: "1 1 300px" }}>
+              <strong style={{ display: "block", color: "var(--cream)", fontSize: 15 }}>Relancer avec le bon rythme</strong>
+              <span style={{ display: "block", marginTop: 5, color: "var(--cream-dim)", fontSize: 12, lineHeight: 1.5 }}>
+                La dernière relance est affichée sur chaque fiche. La liste place d’abord les personnes jamais relancées, puis celles dont la dernière relance est la plus ancienne.
+              </span>
+            </div>
+            {(isIntegrationLeader || canDispatchAll) && (
+              <div role="group" aria-label="Filtrer par conseiller" style={{ display: "grid", gap: 5, minWidth: 190, color: "var(--muted)", fontSize: 11, fontWeight: 700 }}>
+                <span>CONSEILLER</span>
+                <CustomSelect
+                  size="sm"
+                  value={selectedCounselorFilter}
+                  onChange={setSelectedCounselorFilter}
+                  searchable={counselors.length >= 6}
+                  options={[
+                    { value: "all", label: "Tous les conseillers" },
+                    ...counselors.map(counselor => ({ value: counselor.id, label: counselor.display_name }))
+                  ]}
+                />
+              </div>
+            )}
+            {reminderBulkCounselor && (
+              <button
+                type="button"
+                className="btn btn-subtle btn-sm"
+                disabled={reminderLog.loading || !reminderLog.available || reminderBulkCount === 0}
+                onClick={() => handleOpenBulkCounselorWhatsApp(reminderBulkCounselor)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#25d366", borderColor: "rgba(37, 211, 102, 0.4)" }}
+                title="Préparer les relances pour ce conseiller"
+              >
+                <MessageSquare size={14} /> Préparer {reminderBulkCount} relance{reminderBulkCount > 1 ? "s" : ""}
+              </button>
+            )}
+          </div>
+          {!reminderLog.available && (
+            <div role="status" className="glass" style={{ padding: "11px 14px", color: "var(--orange)", fontSize: 12 }}>
+              L’historique des relances est indisponible pour le moment. Les dates précédentes ne peuvent pas être affichées.
+            </div>
+          )}
+          <TriageListView
+            key="reminders"
+            mode="reminders"
+            guests={filtered}
+            counselors={counselors}
+            onOpenVoirPlus={setSelectedArrivalGuest}
+            onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
+            latestReminderByGuest={reminderLog.latestByGuestAndCounselor}
+            latestReminderActorByGuest={reminderLog.latestActorByGuestAndCounselor}
+            reminderHistoryLoading={reminderLog.loading}
+            reminderHistoryAvailable={reminderLog.available}
+          />
+        </section>
+      ) : currentView === 'stats' ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <PeopleStatistics
             total={filtered.length}
@@ -2192,7 +2658,9 @@ const selectedCounselorObj = useMemo(() => {
                 borderRadius: "12px",
                 background: "rgba(212, 175, 55, 0.08)",
                 border: "1px solid rgba(212, 175, 55, 0.25)",
-                marginBottom: 16
+                marginBottom: 16,
+                flexWrap: "wrap",
+                gap: 12
               }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <Users size={18} style={{ color: "var(--gold)" }} />
@@ -2200,9 +2668,35 @@ const selectedCounselorObj = useMemo(() => {
                     Âmes suivies par {selectedCounselorObj?.display_name || "le conseiller"} ({filtered.length})
                   </span>
                 </div>
-                <span style={{ fontSize: 12, color: "var(--cream-dim)" }}>
-                  Informations de suivi détaillées &bull; Cliquez sur &laquo;&nbsp;Voir plus&nbsp;&raquo; pour inspecter
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  {selectedCounselorObj && (
+                      <button
+                        type="button"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "7px 14px",
+                          borderRadius: "8px",
+                          background: "rgba(37, 211, 102, 0.14)",
+                          border: "1px solid rgba(37, 211, 102, 0.4)",
+                          color: "#25d366",
+                          fontWeight: 700,
+                          fontSize: "12.5px",
+                          cursor: selectedCounselorReminderCount ? "pointer" : "not-allowed",
+                          opacity: selectedCounselorReminderCount ? 1 : 0.55
+                        }}
+                        disabled={selectedCounselorReminderCount === 0}
+                        onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "reminder")}
+                        title="Préparer les relances pour ce conseiller"
+                      >
+                        <MessageSquare size={14} /> Préparer {selectedCounselorReminderCount} relance{selectedCounselorReminderCount > 1 ? "s" : ""} WhatsApp
+                      </button>
+                  )}
+                  <span style={{ fontSize: 12, color: "var(--cream-dim)" }}>
+                    Informations de suivi détaillées &bull; Cliquez sur &laquo;&nbsp;Voir plus&nbsp;&raquo; pour inspecter
+                  </span>
+                </div>
               </div>
 
               {filtered.length === 0 ? (
@@ -2217,6 +2711,11 @@ const selectedCounselorObj = useMemo(() => {
                   counselors={counselors}
                   onAssign={handleAssignCounselor}
                   onOpenVoirPlus={setSelectedArrivalGuest}
+                  onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
+                  latestReminderByGuest={reminderLog.latestByGuestAndCounselor}
+                  latestReminderActorByGuest={reminderLog.latestActorByGuestAndCounselor}
+                  reminderHistoryLoading={reminderLog.loading}
+                  reminderHistoryAvailable={reminderLog.available}
                   isLeader={true}
                 />
               )}
@@ -2231,6 +2730,10 @@ const selectedCounselorObj = useMemo(() => {
           counselors={counselors}
           onAssign={handleAssignCounselor}
           onOpenVoirPlus={setSelectedArrivalGuest}
+          onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
+          latestReminderByGuest={reminderLog.latestByGuestAndCounselor}
+          latestReminderActorByGuest={reminderLog.latestActorByGuestAndCounselor}
+          reminderHistoryLoading={reminderLog.loading}
           isLeader={true}
         />
       ) : currentView === 'my_assignments' ? (
@@ -2242,6 +2745,11 @@ const selectedCounselorObj = useMemo(() => {
           onOpenConserver={setQualifyingGuest}
           onOpenRetirer={setRetiringGuest}
           onOpenVoirPlus={setSelectedArrivalGuest}
+          onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
+          latestReminderByGuest={reminderLog.latestByGuestAndCounselor}
+          latestReminderActorByGuest={reminderLog.latestActorByGuestAndCounselor}
+          reminderHistoryLoading={reminderLog.loading}
+          reminderHistoryAvailable={reminderLog.available}
         />
       ) : currentView === 'completed' ? (
         <section style={{ display: "grid", gap: 14 }} aria-label="Suivi des personnes fidélisées">
@@ -2380,6 +2888,7 @@ const selectedCounselorObj = useMemo(() => {
           counselors={counselors}
           onAssign={handleAssignCounselor}
           onOpenVoirPlus={setSelectedArrivalGuest}
+          onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
           isLeader={isIntegrationLeader || canDispatchAll}
         />
       ) : (
@@ -2509,7 +3018,7 @@ const selectedCounselorObj = useMemo(() => {
 
               {/* Conseiller Filter (for Leader & dispatch) */}
               {(isIntegrationLeader || canDispatchAll) && currentView === 'all_souls' && (
-                <div className={styles.filterChip} role="group" aria-label="Conseiller">
+                <div className={styles.filterChip} role="group" aria-label="Conseiller" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                   <span className={styles.filterLabel}>👤 Conseiller</span>
                   <CustomSelect
                     size="sm"
@@ -2521,6 +3030,42 @@ const selectedCounselorObj = useMemo(() => {
                       ...counselors.map(c => ({ value: c.id, label: c.display_name }))
                     ]}
                   />
+                  {selectedCounselorObj && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <button
+                        type="button"
+                        style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "6px 12px",
+                        borderRadius: "8px",
+                        background: "rgba(37, 211, 102, 0.15)",
+                        border: "1px solid rgba(37, 211, 102, 0.4)",
+                        color: "#25d366",
+                        fontWeight: 700,
+                        fontSize: "12px",
+                        cursor: selectedCounselorReminderCount ? "pointer" : "not-allowed",
+                        opacity: selectedCounselorReminderCount ? 1 : 0.55,
+                        marginLeft: 4
+                        }}
+                        disabled={selectedCounselorReminderCount === 0}
+                        onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "reminder")}
+                        title="Préparer les relances pour ce conseiller"
+                      >
+                        <MessageSquare size={13} /> {selectedCounselorReminderCount} rappel{selectedCounselorReminderCount > 1 ? "s" : ""} à préparer
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={selectedCounselorAssignmentCount === 0}
+                        onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "assignment")}
+                        title="Préparer un seul message pour annoncer les affectations en attente de premier contact"
+                      >
+                        <MessageSquare size={13} /> Annoncer {selectedCounselorAssignmentCount} affectation{selectedCounselorAssignmentCount > 1 ? "s" : ""}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2568,12 +3113,61 @@ const selectedCounselorObj = useMemo(() => {
                             </button>
                           )}
                         </div>
-                        <div className="affectation-card-meta">
-                          {guest.civility} · {guest.age ? (guest.age.includes("ans") ? guest.age : `${guest.age} ans`) : ""} · {isIntegrationOrCounselor ? (
-                            <>Conseiller: <span className="meta-highlight">{guest.assigned_to === userId ? (userName || "Moi") : (counselors.find(c => c.id === guest.assigned_to)?.display_name || "Non assigné")}</span></>
+                        <div className="affectation-card-meta" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                          <span>{guest.civility} · {guest.age ? (guest.age.includes("ans") ? guest.age : `${guest.age} ans`) : ""}</span>
+                          <span>·</span>
+                          {isIntegrationOrCounselor ? (
+                            <><span>Conseiller: <strong className="meta-highlight">{guest.assigned_to === userId ? (userName || "Moi") : (counselors.find(c => c.id === guest.assigned_to)?.display_name || guest.responsible || "Non assigné")}</strong></span></>
                           ) : (
-                            <>Responsable: <span className="meta-highlight">{guest.responsible}</span></>
+                            <><span>Responsable: <strong className="meta-highlight">{guest.responsible}</strong></span></>
                           )}
+                          {((isIntegrationLeader || canDispatchAll || isAuthorizedLeader) && (() => {
+                            if (reminderLog.loading) return null;
+                            const c = resolveGuestCounselor(guest);
+                            if (!c?.id) return null;
+                            const historyKey = reminderHistoryKey(guest.id, c.id);
+                            const lastReminderAt = reminderLog.latestByGuestAndCounselor[historyKey];
+                            const lastReminderActor = reminderLog.latestActorByGuestAndCounselor[historyKey];
+                            const readiness = getReminderEligibility(toGuestNotificationTarget({
+                              ...guest,
+                              lastReminderSentAt: lastReminderAt,
+                              lastReminderSentBy: lastReminderActor
+                            }));
+                            return (
+                              <>
+                                <span style={{ color: reminderLog.available && lastReminderAt ? "rgba(195, 235, 207, 0.78)" : "var(--muted)", fontSize: 10.5, marginLeft: 4 }}>
+                                  {!reminderLog.available ? "Historique indisponible" : lastReminderAt ? `Dernière relance : ${formatReminderTimestamp(lastReminderAt)}${lastReminderActor ? ` · ${lastReminderActor}` : ""}` : "Aucune relance enregistrée"}
+                                </span>
+                                {readiness.eligible && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenCounselorWhatsApp(guest, c, "reminder");
+                                    }}
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 5,
+                                      padding: "3px 8px",
+                                      borderRadius: "6px",
+                                      background: "rgba(37, 211, 102, 0.14)",
+                                      border: "1px solid rgba(37, 211, 102, 0.45)",
+                                      color: "#25d366",
+                                      fontWeight: 700,
+                                      fontSize: "11px",
+                                      cursor: "pointer",
+                                      marginLeft: 4
+                                    }}
+                                    title="Préparer une relance de suivi WhatsApp pour le conseiller"
+                                  >
+                                    <MessageSquare size={12} /> Préparer une relance
+                                  </button>
+                                )}
+                                {!readiness.eligible && <span title={readiness.reason} style={{ color: "var(--muted)", fontSize: 10.5 }}>{readiness.reason}</span>}
+                              </>
+                            );
+                          })())}
                         </div>
                       </div>
                     </div>
@@ -2688,6 +3282,48 @@ const selectedCounselorObj = useMemo(() => {
                             >
                               <MessageSquare size={14} /> CR WhatsApp
                             </button>
+
+                            {((isIntegrationLeader || canDispatchAll || isAuthorizedLeader) && (() => {
+                              if (reminderLog.loading) return null;
+                              const c = resolveGuestCounselor(guest);
+                              if (!c?.id) return null;
+                              const historyKey = reminderHistoryKey(guest.id, c.id);
+                              const lastReminderAt = reminderLog.latestByGuestAndCounselor[historyKey];
+                              const lastReminderActor = reminderLog.latestActorByGuestAndCounselor[historyKey];
+                              const readiness = getReminderEligibility(toGuestNotificationTarget({
+                                ...guest,
+                                lastReminderSentAt: lastReminderAt,
+                                lastReminderSentBy: lastReminderActor
+                              }));
+                              return (
+                                <>
+                                  <span style={{ color: reminderLog.available && lastReminderAt ? "rgba(195, 235, 207, 0.78)" : "var(--muted)", fontSize: 11 }}>
+                                    {!reminderLog.available ? "Historique indisponible" : lastReminderAt ? `Dernière relance : ${formatReminderTimestamp(lastReminderAt)}${lastReminderActor ? ` · ${lastReminderActor}` : ""}` : "Aucune relance enregistrée"}
+                                  </span>
+                                  {readiness.eligible ? (
+                                    <button
+                                      type="button"
+                                      className="btn btn-subtle btn-sm"
+                                      style={{
+                                        color: "#25d366",
+                                        borderColor: "rgba(37, 211, 102, 0.35)",
+                                        background: "rgba(37, 211, 102, 0.1)",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 6,
+                                        padding: "6px 12px",
+                                        fontSize: 12,
+                                        fontWeight: 600
+                                      }}
+                                      onClick={() => handleOpenCounselorWhatsApp(guest, c, "reminder")}
+                                      title="Préparer une relance de suivi WhatsApp pour le conseiller"
+                                    >
+                                      <MessageSquare size={14} /> Préparer une relance
+                                    </button>
+                                  ) : <span title={readiness.reason} style={{ color: "var(--muted)", fontSize: 11 }}>{readiness.reason}</span>}
+                                </>
+                              );
+                            })())}
 
                             {currentView === 'my_souls' ? (
                               <button 
@@ -3132,6 +3768,16 @@ const selectedCounselorObj = useMemo(() => {
         }}
         initialGuest={crWhatsAppGuest}
         counselorGuests={myPendingGuests.concat(guests.filter(g => g.assigned_to === userId))}
+      />
+
+      <CounselorNotificationWhatsAppModal
+        isOpen={counselorWhatsAppState.isOpen}
+        onClose={() => setCounselorWhatsAppState(prev => ({ ...prev, isOpen: false, counselor: null, guests: [] }))}
+        counselor={counselorWhatsAppState.counselor}
+        guests={counselorWhatsAppState.guests}
+        initialType={counselorWhatsAppState.initialType}
+        reminderHistoryAvailable={reminderLog.available}
+        onRecordReminderSent={handleRecordWhatsAppReminderSent}
       />
     </div>
   );

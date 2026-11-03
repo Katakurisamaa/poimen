@@ -3,21 +3,23 @@
 import { useMemo, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { 
-  Phone, Mail, Calendar, User, Eye, UserCheck, UserMinus, 
+  Phone, Mail, Calendar, User, Eye, UserCheck, UserMinus, Bell,
   AlertTriangle, CheckCircle2, ShieldCheck, Clock, UserPlus, PhoneCall,
   Home, Trash2, Search, X, MoreHorizontal, Edit3, MessageSquare
 } from "lucide-react";
 import CustomSelect from "@/components/ui/CustomSelect";
+import { formatNotificationDate, formatReminderTimestamp, getReminderEligibility, reminderHistoryKey, toGuestNotificationTarget } from "@/lib/counselor-whatsapp-notifications";
 import styles from "./TriageListView.module.css";
 
-interface CounselorOption {
+export interface CounselorOption {
   id: string;
   display_name: string;
   email: string;
+  phone?: string;
 }
 
 interface TriageListViewProps {
-  mode: "unassigned" | "my_assignments" | "completed" | "retired" | "all_guests";
+  mode: "unassigned" | "my_assignments" | "completed" | "retired" | "all_guests" | "reminders";
   guests: any[];
   counselors: CounselorOption[];
   onAssign?: (guestId: string, counselorId: string | null) => Promise<void>;
@@ -25,6 +27,11 @@ interface TriageListViewProps {
   onOpenConserver?: (guest: any) => void;
   onOpenRetirer?: (guest: any) => void;
   onOpenCrWhatsApp?: (guest: any) => void;
+  onNotifyCounselorWhatsApp?: (guest: any, counselor: CounselorOption, type: "assignment" | "reminder") => void;
+  latestReminderByGuest?: Record<string, string>;
+  latestReminderActorByGuest?: Record<string, string>;
+  reminderHistoryLoading?: boolean;
+  reminderHistoryAvailable?: boolean;
   onDeleteGuest?: (guestId: string) => Promise<void>;
   onEditGuest?: (guest: any) => void;
   isLeader?: boolean;
@@ -100,6 +107,11 @@ export default function TriageListView({
   onOpenConserver,
   onOpenRetirer,
   onOpenCrWhatsApp,
+  onNotifyCounselorWhatsApp,
+  latestReminderByGuest = {},
+  latestReminderActorByGuest = {},
+  reminderHistoryLoading = false,
+  reminderHistoryAvailable = true,
   onDeleteGuest,
   onEditGuest,
   isLeader = false
@@ -163,6 +175,34 @@ export default function TriageListView({
     }
   };
 
+  const resolveCounselor = (g: any): CounselorOption | null => {
+    if (g.assigned_to) {
+      const match = counselors.find(c => c.id === g.assigned_to);
+      if (match) return match;
+    }
+    if (g.responsible && g.responsible !== "Non assigné") {
+      const match = counselors.find(c =>
+        c.display_name && c.display_name.trim().toLowerCase() === g.responsible.trim().toLowerCase()
+      );
+      if (match) return match;
+      return {
+        id: g.assigned_to || "",
+        display_name: g.responsible,
+        email: "",
+        phone: ""
+      };
+    }
+    if (g.assigned_to) {
+      return {
+        id: g.assigned_to,
+        display_name: g.responsible && g.responsible !== "Non assigné" ? g.responsible : "Conseiller",
+        email: "",
+        phone: ""
+      };
+    }
+    return null;
+  };
+
   const counselorNameMap = useMemo(() => {
     const map = new Map<string, string>();
     counselors.forEach(c => map.set(c.id, c.display_name || c.email));
@@ -178,6 +218,7 @@ export default function TriageListView({
           {mode === "completed" && <CheckCircle2 size={26} />}
           {mode === "retired" && <Clock size={26} />}
           {mode === "all_guests" && <User size={26} />}
+          {mode === "reminders" && <Bell size={26} />}
         </div>
         <h3 className={styles.emptyTitle}>
           {mode === "unassigned" && "Aucun invité en attente d'affectation"}
@@ -185,6 +226,7 @@ export default function TriageListView({
           {mode === "completed" && "Aucune personne fidélisée pour le moment"}
           {mode === "retired" && "Aucune personne dans Sans suite"}
           {mode === "all_guests" && "Aucun invité trouvé"}
+          {mode === "reminders" && "Aucune relance à afficher"}
         </h3>
         <p className={styles.emptySubtitle}>
           {mode === "unassigned" && "Tous les nouveaux arrivants ont déjà été attribués à un conseiller de l'équipe."}
@@ -192,13 +234,14 @@ export default function TriageListView({
           {mode === "completed" && "Les personnes dont le conseiller a terminé le suivi apparaîtront ici et seront comptées parmi les personnes fidélisées."}
           {mode === "retired" && "Les personnes retirées suite à un premier contact sans suite apparaîtront ici avec leur rapport de clôture."}
           {mode === "all_guests" && "Aucune personne ne correspond à vos filtres ou aucun invité n'a encore été enregistré."}
+          {mode === "reminders" && "Les personnes affectées et encore en suivi apparaîtront ici. La dernière relance vous aidera à choisir le bon moment."}
         </p>
       </div>
     );
   }
 
   return (
-    <div className={`${styles.container} ${mode === "all_guests" ? styles.guestDirectory : ""}`}>
+    <div className={`${styles.container} ${mode === "all_guests" || mode === "reminders" ? styles.guestDirectory : ""}`}>
       {mode !== "all_guests" && (
         <div className={styles.searchToolbar}>
           <label className={styles.searchField}>
@@ -255,6 +298,11 @@ export default function TriageListView({
               <span className={styles.summaryHighlight}>{guests.length}</span> invité{guests.length > 1 ? "s" : ""} enregistré{guests.length > 1 ? "s" : ""} (supervision globale)
             </>
           )}
+          {mode === "reminders" && (
+            <>
+              <span className={styles.summaryHighlight}>{guests.length}</span> personne{guests.length > 1 ? "s" : ""} affectée{guests.length > 1 ? "s" : ""} · l’envoi reste manuel et la date de dernière relance est affichée sur chaque fiche
+            </>
+          )}
         </div>
       </div>
 
@@ -284,7 +332,7 @@ export default function TriageListView({
                       </span>
                     )}
                   </div>
-                    {mode === "all_guests" && (
+                    {(mode === "all_guests" || mode === "reminders") && (
                       <div className={styles.directoryBadges}>
                         {g.famille_disciple && g.famille_disciple !== "AUCUNE" ? (
                           <span className={styles.badgeFamily}>
@@ -317,6 +365,12 @@ export default function TriageListView({
                     <span className={styles.metaItem}>
                       <Calendar size={13} /> Arrivé(e) le {formatDisplayDate(g.arrivalDate)}
                     </span>
+
+                    {mode === "reminders" && (
+                      <span className={styles.metaItem}>
+                        <UserCheck size={13} /> Affecté(e) le {formatNotificationDate(g.assignedAt || g.arrivalDate)}{!g.assignedAt && g.arrivalDate ? " · estimé" : ""}
+                      </span>
+                    )}
 
                     {primaryContact && (
                       <span className={styles.metaItem}>
@@ -467,8 +521,54 @@ export default function TriageListView({
                   </>
                 )}
 
-                {mode === "all_guests" && (
+                {(mode === "all_guests" || mode === "reminders") && (
                   <>
+                    {onNotifyCounselorWhatsApp && (() => {
+                      if (reminderHistoryLoading) return null;
+                      const c = resolveCounselor(g);
+                      if (!c) return null;
+                      if (!c.id) {
+                        return <span className={styles.whatsappReminderStatus} title="Aucun profil conseiller ne permet de rattacher cette relance à son historique.">Profil conseiller manquant</span>;
+                      }
+                      const historyKey = reminderHistoryKey(g.id, c.id);
+                      const lastReminder = latestReminderByGuest[historyKey];
+                      const lastReminderActor = latestReminderActorByGuest[historyKey];
+                      const readiness = getReminderEligibility(toGuestNotificationTarget({
+                        ...g,
+                        lastReminderSentAt: lastReminder,
+                        lastReminderSentBy: lastReminderActor
+                      }));
+                      return (
+                        <>
+                          <span
+                            className={styles.whatsappReminderStatus}
+                            style={!reminderHistoryAvailable || !lastReminder
+                              ? { color: "var(--muted)", borderColor: "var(--border)", background: "var(--bg)" }
+                              : undefined}
+                          >
+                            {!reminderHistoryAvailable
+                              ? "Historique des relances indisponible"
+                              : lastReminder
+                              ? `Dernière relance : ${formatReminderTimestamp(lastReminder)}${lastReminderActor ? ` · ${lastReminderActor}` : ""}`
+                              : "Aucune relance enregistrée"}
+                          </span>
+                          {readiness.eligible ? (
+                            <button
+                              type="button"
+                              className={styles.btnWhatsAppCr}
+                              onClick={() => onNotifyCounselorWhatsApp(g, c, "reminder")}
+                              title="Préparer une nouvelle relance WhatsApp pour le conseiller"
+                            >
+                              <MessageSquare size={14} /> Préparer une relance
+                            </button>
+                          ) : (
+                            <span className={styles.whatsappReminderStatus} title={readiness.reason}>
+                              {readiness.reason}
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                     <button type="button" className={styles.btnVoirPlus} onClick={() => onOpenVoirPlus(g)}>
                       <Eye size={15} /> Voir la fiche
                     </button>

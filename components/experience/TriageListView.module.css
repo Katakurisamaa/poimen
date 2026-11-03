@@ -413,6 +413,21 @@
   color: #fff;
 }
 
+.whatsappReminderStatus {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(37, 211, 102, 0.2);
+  border-radius: 8px;
+  background: rgba(37, 211, 102, 0.07);
+  color: rgba(195, 235, 207, 0.78);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .btnRetirer {
   display: inline-flex;
   align-items: center;
@@ -1138,7 +1153,7 @@
 :global(html[data-theme]) :global(body) .guestDirectory .metaRow { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .guestDirectory .metaItem { min-height: 24px; }
 :global(html[data-theme]) :global(body) .guestDirectory .contactLink { display: inline-flex; align-items: center; min-height: 32px; color: var(--cream-dim); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; font-weight: 550; }
-.guestDirectory .actionsWrap { display: flex; flex-wrap: nowrap; width: 100%; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-light); gap: 8px; }
+.guestDirectory .actionsWrap { display: flex; flex-wrap: wrap; width: 100%; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-light); gap: 8px; }
 :global(html[data-theme]) :global(body) .guestDirectory :is(.btnVoirPlus, .btnEdit, .btnActionsTrigger) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 10px; padding: 10px 12px; font-size: 12px; font-weight: 650; border: 1px solid var(--border); background: var(--surface-solid); color: var(--cream-dim); box-shadow: none; }
 :global(html[data-theme]) :global(body) .guestDirectory .btnVoirPlus { flex: 1; color: var(--gold); background: var(--gold-glow); border-color: var(--gold-glow-strong); }
 :global(html[data-theme]) :global(body) .guestDirectory :is(.btnVoirPlus, .btnEdit, .btnActionsTrigger):hover { border-color: var(--gold); background: var(--tint); color: var(--gold); }
