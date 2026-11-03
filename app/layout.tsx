@@ -15,6 +15,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://poimen.app"),
   title: "Poimén — Gestion des Familles de Disciples",
   description:
     "Plateforme de suivi et gestion des Familles de Disciples pour les églises ICC.",
