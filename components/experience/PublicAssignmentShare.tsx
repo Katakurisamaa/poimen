@@ -17,6 +17,8 @@ interface PublicShareResponse {
   ok: boolean;
   error?: string;
   arrivalDate?: string;
+  startDate?: string;
+  endDate?: string;
   expiresAt?: string;
   counselors?: ShareCounselor[];
   guests?: GuestFullProfile[];
@@ -44,7 +46,8 @@ export default function PublicAssignmentShare() {
   const [token, setToken] = useState("");
   const [counselors, setCounselors] = useState<ShareCounselor[]>([]);
   const [guests, setGuests] = useState<GuestFullProfile[]>([]);
-  const [arrivalDate, setArrivalDate] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [selectedKey, setSelectedKey] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -80,7 +83,8 @@ export default function PublicAssignmentShare() {
       }
       setCounselors(result.counselors || []);
       setGuests(result.guests || []);
-      setArrivalDate(result.arrivalDate || "");
+      setStartDate(result.startDate || result.arrivalDate || "");
+      setEndDate(result.endDate || result.arrivalDate || "");
       setExpiresAt(result.expiresAt || "");
     } catch (requestError) {
       if (currentRequest === requestNumber.current) {
@@ -136,7 +140,12 @@ export default function PublicAssignmentShare() {
           <span className={styles.eyebrow}>ACCÈS PARTAGÉ PAR L’ÉQUIPE D’INTÉGRATION</span>
           <h1>Mes affectations</h1>
           <p>Choisissez votre nom pour consulter les personnes qui vous ont été confiées.</p>
-          {arrivalDate && <div className={styles.dateBadge}><CalendarDays size={17} /> Arrivées du {formatDate(arrivalDate)}</div>}
+          {startDate && endDate && (
+            <div className={styles.dateBadge}>
+              <CalendarDays size={17} />
+              {startDate === endDate ? `Arrivées du ${formatDate(startDate)}` : `Arrivées du ${formatDate(startDate)} au ${formatDate(endDate)}`}
+            </div>
+          )}
         </section>
 
         {error ? (
@@ -158,7 +167,7 @@ export default function PublicAssignmentShare() {
                 disabled={isLoading && counselors.length === 0}
                 style={{ width: "100%" }}
               />
-              <p>Ce lien donne accès aux fiches d’affectation de cette date, sans connexion à un compte.</p>
+              <p>Ce lien donne accès aux fiches d’affectation de cette période, sans connexion à un compte.</p>
             </section>
 
             {isLoading ? (
@@ -170,8 +179,8 @@ export default function PublicAssignmentShare() {
             ) : guests.length === 0 ? (
               <div className={styles.empty}>
                 <Users size={25} />
-                <h2>Aucune affectation pour cette date</h2>
-                <p>Aucune personne n’a été affectée à {selectedCounselor.name} le {formatDate(arrivalDate)}.</p>
+                <h2>Aucune affectation sur cette période</h2>
+                <p>Aucune personne n’a été affectée à {selectedCounselor.name} sur la période sélectionnée.</p>
               </div>
             ) : (
               <section className={styles.results} aria-live="polite">
@@ -204,7 +213,7 @@ export default function PublicAssignmentShare() {
         )}
 
         <footer className={styles.footer}>
-          <span>Lecture seule · Les fiches sont filtrées par date d’arrivée.</span>
+          <span>Lecture seule · Les fiches sont filtrées par date d’arrivée sur la période choisie.</span>
           {formattedExpiry && <span>Ce lien expire le {formattedExpiry}.</span>}
         </footer>
       </div>

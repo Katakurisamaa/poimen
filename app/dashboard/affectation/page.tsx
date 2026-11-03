@@ -62,6 +62,32 @@ const formatDisplayDate = (d?: string) => {
   }
 };
 
+const formatMessageDate = (d?: string) => {
+  if (!d) return "date non précisée";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  if (!match) return d;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const formatted = date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  return date.getDate() === 1 ? formatted.replace(/^1 /, "1er ") : formatted;
+};
+
+const getLocalDateKey = (date: Date) => [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, "0"),
+  String(date.getDate()).padStart(2, "0")
+].join("-");
+
+const getDefaultAssignmentShareStartDate = () => {
+  const today = new Date();
+  const year = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+  return `${year}-04-01`;
+};
+
+const formatCounselorNames = (names: string[]) => {
+  if (names.length <= 1) return names[0] || "aucun conseiller";
+  return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
+};
+
 const getPcncStage = (g: Guest) => {
   if (g.terminePCNC) return { label: "Terminé", color: "var(--green)" };
   if (g.p301) return { label: "301", color: "var(--green)" };
@@ -271,11 +297,16 @@ function AffectationPage() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [currentView, setCurrentView] = useState<ViewTab>('my_souls');
+  const [assignmentShareMode, setAssignmentShareMode] = useState<"date" | "range">("date");
   const [assignmentShareArrivalDate, setAssignmentShareArrivalDate] = useState("");
+  const [assignmentShareStartDate, setAssignmentShareStartDate] = useState(getDefaultAssignmentShareStartDate);
+  const [assignmentShareEndDate, setAssignmentShareEndDate] = useState(() => getLocalDateKey(new Date()));
   const [assignmentShareUrl, setAssignmentShareUrl] = useState("");
   const [assignmentShareExpiresAt, setAssignmentShareExpiresAt] = useState("");
   const [assignmentShareError, setAssignmentShareError] = useState("");
   const [isCreatingAssignmentShare, setIsCreatingAssignmentShare] = useState(false);
+  const assignmentShareFromDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareStartDate;
+  const assignmentShareThroughDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareEndDate;
   const navSwitcherRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -306,7 +337,7 @@ function AffectationPage() {
     },
     assignments: {
       title: "Affectations",
-      subtitle: "Consultez les affectations par date d’arrivée et partagez-les avec les conseillers."
+      subtitle: "Consultez les affectations par période d’arrivée et partagez-les avec les conseillers."
     },
     reminders: {
       title: "Relances WhatsApp",
@@ -557,7 +588,11 @@ function AffectationPage() {
   };
 
   const handleCreateAssignmentShare = async () => {
-    if (!churchId || !assignmentShareArrivalDate || isCreatingAssignmentShare) return;
+    if (!churchId || !assignmentShareFromDate || !assignmentShareThroughDate || isCreatingAssignmentShare) return;
+    if (assignmentShareFromDate > assignmentShareThroughDate) {
+      setAssignmentShareError("La date de début doit être antérieure ou égale à la date de fin.");
+      return;
+    }
     setIsCreatingAssignmentShare(true);
     setAssignmentShareUrl("");
     setAssignmentShareExpiresAt("");
@@ -575,7 +610,8 @@ function AffectationPage() {
       const tokenHash = await hashHex(rpcToken);
       const { data, error } = await supabase.rpc("create_assignment_share_link", {
         p_church_id: churchId,
-        p_arrival_date: assignmentShareArrivalDate,
+        p_start_date: assignmentShareFromDate,
+        p_end_date: assignmentShareThroughDate,
         p_token_hash: tokenHash
       });
       if (error) throw error;
@@ -595,7 +631,7 @@ function AffectationPage() {
       const isMissingMigration = /PGRST202|schema cache|create_assignment_share_link.*(not found|does not exist)|function.*not exist/i.test(message);
       const isUnauthorized = /not allowed|permission denied|authentication required/i.test(message);
       const friendlyMessage = isMissingMigration
-        ? "La fonction de partage n’est pas encore installée sur Supabase. Appliquez la migration 202611030002_public_assignment_shares.sql, puis rechargez la page."
+        ? "Le partage par période n’est pas encore installé sur Supabase. Appliquez les migrations de partage 202611030002, 202611030003 et 202611030004 dans l’ordre, puis rechargez la page."
         : isUnauthorized
           ? "Votre compte n’a pas les droits nécessaires pour partager les affectations de cette église."
           : `Impossible de créer le lien : ${message}`;
@@ -1990,11 +2026,12 @@ function AffectationPage() {
   }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, selectedCounselorObj, reminderLog.latestByGuestAndCounselor]);
 
   const assignmentShareGuests = useMemo(() => {
-    if (!assignmentShareArrivalDate) return [];
+    if (!assignmentShareFromDate || !assignmentShareThroughDate || assignmentShareFromDate > assignmentShareThroughDate) return [];
     return guests
       .filter(guest => {
-        const hasCounselor = Boolean(guest.assigned_to || (guest.responsible && guest.responsible !== "Non assigné" && guest.responsible.trim()));
-        return hasCounselor && !guest.archived && guest.arrivalDate === assignmentShareArrivalDate;
+        const legacyCounselorName = guest.responsible?.trim() || "";
+        const hasCounselor = Boolean(guest.assigned_to || (legacyCounselorName && legacyCounselorName.toLocaleLowerCase("fr") !== "non assigné"));
+        return hasCounselor && !guest.archived && guest.arrivalDate >= assignmentShareFromDate && guest.arrivalDate <= assignmentShareThroughDate;
       })
       .sort((a, b) => {
         const counselorA = resolveGuestCounselor(a)?.display_name || a.responsible || "";
@@ -2003,7 +2040,7 @@ function AffectationPage() {
           || (a.lastName || "").localeCompare(b.lastName || "", "fr")
           || (a.firstName || "").localeCompare(b.firstName || "", "fr");
       });
-  }, [guests, assignmentShareArrivalDate, counselors]);
+  }, [guests, assignmentShareFromDate, assignmentShareThroughDate, counselors]);
 
   const assignmentShareCounselorCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -2014,6 +2051,36 @@ function AffectationPage() {
     }
     return [...counts.entries()].sort(([nameA], [nameB]) => nameA.localeCompare(nameB, "fr"));
   }, [assignmentShareGuests, counselors]);
+
+  const assignmentShareMessage = useMemo(() => {
+    if (!assignmentShareUrl) return "";
+    const counselorNames = assignmentShareCounselorCounts.map(([name]) => name);
+    const count = assignmentShareGuests.length.toLocaleString("fr-FR");
+    const countLabel = assignmentShareGuests.length > 1 ? "personnes" : "personne";
+    const peopleSentence = assignmentShareGuests.length === 0
+      ? "Aucune personne n’est à contacter pour cette sélection."
+      : `Au total, ${count} ${countLabel} ${assignmentShareGuests.length > 1 ? "sont" : "est"} à contacter.`;
+    const counselorSentence = counselorNames.length === 0
+      ? "Aucun conseiller n’a d’affectation pour cette sélection."
+      : `${counselorNames.length === 1 ? "Le conseiller concerné est :" : "Les conseillers concernés sont :"} ${formatCounselorNames(counselorNames)}.`;
+    const periodSentence = assignmentShareFromDate === assignmentShareThroughDate
+      ? `La liste regroupe les personnes accueillies le ${formatMessageDate(assignmentShareFromDate)}.`
+      : `La liste regroupe les personnes accueillies du ${formatMessageDate(assignmentShareFromDate)} au ${formatMessageDate(assignmentShareThroughDate)}.`;
+    return [
+      "Chère famille,",
+      "",
+      "Voici le lien pour consulter les affectations des personnes à contacter :",
+      assignmentShareUrl,
+      "",
+      `${periodSentence} ${peopleSentence}`,
+      "",
+      counselorSentence,
+      "",
+      "Chacun peut sélectionner son nom sur la page pour consulter les personnes qui lui ont été confiées. Merci de prendre contact avec elles et d’assurer leur suivi.",
+      "",
+      "Ministère de l’Intégration"
+    ].join("\n");
+  }, [assignmentShareUrl, assignmentShareFromDate, assignmentShareThroughDate, assignmentShareGuests.length, assignmentShareCounselorCounts]);
 
   const reminderBulkCounselor = selectedCounselorObj || (!isIntegrationLeader && !canDispatchAll
     ? counselors.find(counselor => counselor.id === userId) || null
@@ -2484,37 +2551,89 @@ function AffectationPage() {
         <section style={{ display: "grid", gap: 16 }} aria-label="Affectations partagées">
           <div className="glass" style={{ padding: "20px", display: "grid", gap: 18 }}>
             <div style={{ maxWidth: 720 }}>
-              <strong style={{ display: "block", color: "var(--cream)", fontSize: 16 }}>Partager les affectations d’une date</strong>
-              <p style={{ margin: "6px 0 0", color: "var(--cream-dim)", fontSize: 13, lineHeight: 1.6 }}>
-                Choisissez une date d’arrivée, puis créez un lien à envoyer dans le groupe WhatsApp des conseillers. Chaque conseiller choisira son nom pour consulter ses fiches, sans compte ni code.
+              <strong style={{ display: "block", color: "var(--cream)", fontSize: 16 }}>Partager les affectations</strong>
+              <p style={{ margin: "5px 0 0", color: "var(--cream-dim)", fontSize: 12, lineHeight: 1.5 }}>
+                Choisissez une date ou une période, puis partagez le lien avec le groupe WhatsApp.
               </p>
             </div>
 
-            <div style={{ display: "flex", alignItems: "end", gap: 12, flexWrap: "wrap" }}>
-              <div role="group" aria-labelledby="assignment-share-date-label" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 11, fontWeight: 700, letterSpacing: "0.04em" }}>
-                <span id="assignment-share-date-label">DATE D’ARRIVÉE</span>
-                <CustomDatePicker
-                  value={assignmentShareArrivalDate}
-                  onChange={date => {
-                    setAssignmentShareArrivalDate(date);
+            <div style={{ display: "flex", alignItems: "end", gap: 10, flexWrap: "wrap" }}>
+              <div role="group" aria-label="Type de filtre" style={{ display: "grid", gap: 6 }}>
+                <span style={{ color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>AFFICHER</span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button type="button" className={assignmentShareMode === "date" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "date"} onClick={() => {
+                    setAssignmentShareMode("date");
                     setAssignmentShareUrl("");
                     setAssignmentShareExpiresAt("");
                     setAssignmentShareError("");
-                  }}
-                  placeholder="Choisir une date d’arrivée"
-                  ariaLabel="Date d’arrivée à partager"
-                  style={{ width: 270 }}
-                />
+                  }}>Une date</button>
+                  <button type="button" className={assignmentShareMode === "range" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "range"} onClick={() => {
+                    setAssignmentShareMode("range");
+                    setAssignmentShareUrl("");
+                    setAssignmentShareExpiresAt("");
+                    setAssignmentShareError("");
+                  }}>Période</button>
+                </div>
               </div>
+              {assignmentShareMode === "date" ? (
+                <div role="group" aria-label="Date d’arrivée à partager" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+                  <span>DATE D’ARRIVÉE</span>
+                  <CustomDatePicker
+                    value={assignmentShareArrivalDate}
+                    onChange={date => {
+                      setAssignmentShareArrivalDate(date);
+                      setAssignmentShareUrl("");
+                      setAssignmentShareExpiresAt("");
+                      setAssignmentShareError("");
+                    }}
+                    placeholder="Choisir une date"
+                    ariaLabel="Date d’arrivée à partager"
+                    style={{ width: 220 }}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div role="group" aria-label="Début de la période à partager" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+                    <span>DU</span>
+                    <CustomDatePicker
+                      value={assignmentShareStartDate}
+                      onChange={date => {
+                        setAssignmentShareStartDate(date);
+                        setAssignmentShareUrl("");
+                        setAssignmentShareExpiresAt("");
+                        setAssignmentShareError("");
+                      }}
+                      placeholder="Date de début"
+                      ariaLabel="Début de la période d’arrivée à partager"
+                      style={{ width: 205 }}
+                    />
+                  </div>
+                  <div role="group" aria-label="Fin de la période à partager" style={{ display: "grid", gap: 6, color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>
+                    <span>AU</span>
+                    <CustomDatePicker
+                      value={assignmentShareEndDate}
+                      onChange={date => {
+                        setAssignmentShareEndDate(date);
+                        setAssignmentShareUrl("");
+                        setAssignmentShareExpiresAt("");
+                        setAssignmentShareError("");
+                      }}
+                      placeholder="Date de fin"
+                      ariaLabel="Fin de la période d’arrivée à partager"
+                      style={{ width: 205 }}
+                    />
+                  </div>
+                </>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"
                 onClick={handleCreateAssignmentShare}
-                disabled={!churchId || !assignmentShareArrivalDate || isCreatingAssignmentShare}
+                disabled={!churchId || loading || !assignmentShareFromDate || !assignmentShareThroughDate || assignmentShareFromDate > assignmentShareThroughDate || isCreatingAssignmentShare}
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 42 }}
               >
-                {isCreatingAssignmentShare ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
-                {isCreatingAssignmentShare ? "Création du lien…" : "Créer et copier le lien"}
+                {isCreatingAssignmentShare || loading ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
+                {isCreatingAssignmentShare ? "Création du lien…" : loading ? "Chargement des affectations…" : "Créer et copier le lien"}
               </button>
             </div>
 
@@ -2524,21 +2643,13 @@ function AffectationPage() {
               </div>
             )}
 
-            {assignmentShareArrivalDate && (
-              <div style={{ display: "grid", gap: 12, borderTop: "1px solid var(--border)", paddingTop: 14 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                  <strong style={{ color: "var(--cream)", fontSize: 13 }}>
-                    {assignmentShareGuests.length} personne{assignmentShareGuests.length === 1 ? "" : "s"} affectée{assignmentShareGuests.length === 1 ? "" : "s"} le {formatDisplayDate(assignmentShareArrivalDate)}
-                  </strong>
-                  {assignmentShareCounselorCounts.length > 0 && (
-                    <span style={{ color: "var(--cream-dim)", fontSize: 12 }}>
-                      {assignmentShareCounselorCounts.map(([name, count]) => `${name} : ${count}`).join(" · ")}
-                    </span>
-                  )}
-                </div>
+            {assignmentShareFromDate && assignmentShareThroughDate && (
+              <div style={{ display: "grid", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+                <strong style={{ color: "var(--cream)", fontSize: 13 }}>
+                  {loading ? "Chargement des affectations…" : `${assignmentShareGuests.length} personne${assignmentShareGuests.length === 1 ? "" : "s"} à contacter`}
+                </strong>
                 {assignmentShareUrl && (
-                  <div style={{ display: "grid", gap: 6 }}>
-                    <label htmlFor="assignment-share-url" style={{ color: "var(--muted)", fontSize: 11, fontWeight: 700 }}>LIEN À PARTAGER</label>
+                  <div style={{ display: "grid", gap: 8 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <input id="assignment-share-url" value={assignmentShareUrl} readOnly onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }} />
                       <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
@@ -2548,28 +2659,57 @@ function AffectationPage() {
                         <Copy size={14} /> Copier
                       </button>
                     </div>
-                    <span style={{ color: "var(--cream-dim)", fontSize: 11 }}>
-                      Ce lien reste valable jusqu’au {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
+                    <span style={{ color: "var(--cream-dim)", fontSize: 10 }}>
+                      Expire le {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
                     </span>
+                    <details style={{ borderTop: "1px solid var(--border)", paddingTop: 9 }}>
+                      <summary style={{ width: "fit-content", color: "var(--cream-dim)", fontSize: 12, fontWeight: 650, cursor: "pointer" }}>Message WhatsApp prêt à partager</summary>
+                      <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                        <textarea id="assignment-share-whatsapp-message" aria-label="Message WhatsApp à partager" value={assignmentShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                          <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
+                            try { await navigator.clipboard.writeText(assignmentShareMessage); notify("Message WhatsApp copié."); }
+                            catch { notify("Sélectionnez le message pour le copier."); }
+                          }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <Copy size={14} /> Copier le message
+                          </button>
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+                            window.open(`https://wa.me/?text=${encodeURIComponent(assignmentShareMessage)}`, "_blank", "noopener,noreferrer");
+                          }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <Share2 size={14} /> Préparer dans WhatsApp
+                          </button>
+                        </div>
+                      </div>
+                    </details>
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          {!assignmentShareArrivalDate ? (
+          {!assignmentShareFromDate || !assignmentShareThroughDate ? (
             <div className="people-empty" style={{ padding: "32px 16px" }}>
               <Calendar size={26} />
-              <p>Choisissez une date pour voir les affectations correspondantes.</p>
+              <p>Choisissez une date d’arrivée pour voir les affectations.</p>
+            </div>
+          ) : loading ? (
+            <div className="people-empty" style={{ padding: "32px 16px" }}>
+              <Loader2 size={26} className="animate-spin" />
+              <p>Chargement des affectations…</p>
+            </div>
+          ) : assignmentShareFromDate > assignmentShareThroughDate ? (
+            <div className="people-empty" style={{ padding: "32px 16px" }}>
+              <Calendar size={26} />
+              <p>La date de début doit être antérieure ou égale à la date de fin.</p>
             </div>
           ) : assignmentShareGuests.length === 0 ? (
             <div className="people-empty" style={{ padding: "32px 16px" }}>
-              <Users size={26} />
-              <p>Aucune personne n’est affectée à cette date.</p>
+              <Calendar size={26} />
+              <p>Aucune personne affectée n’est à contacter pour cette sélection.</p>
             </div>
           ) : (
             <TriageListView
-              key={`assignment-share-${assignmentShareArrivalDate}`}
+              key={`assignment-share-${assignmentShareFromDate}-${assignmentShareThroughDate}`}
               mode="all_guests"
               guests={assignmentShareGuests}
               counselors={counselors}
