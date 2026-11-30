@@ -256,7 +256,9 @@ function VisioContent() {
     }
   }, [paramRoom, paramGuestName]);
 
-  const selectedCustomRoom = customRooms.find(room => room.roomName === customRoomId) || null;
+  const selectedCustomRoom = customRoomLoadedForKey === customRoomStorageKey
+    ? customRooms.find(room => room.roomName === customRoomId)
+    : undefined;
 
   // Compute room name and title according to active tab
   const { roomName, meetingTitle, description } = useMemo(() => {
@@ -312,7 +314,7 @@ function VisioContent() {
 
     // custom tab
     return {
-      roomName: customRoomId,
+      roomName: selectedCustomRoom?.roomName || "",
       meetingTitle: selectedCustomRoom?.title || "Salle personnalisée",
       description: "Créez une salle nommée avec un lien d’invitation privé réutilisable.",
     };
@@ -322,7 +324,6 @@ function VisioContent() {
     activeTab, 
     workspace, 
     guestNameInput, 
-    customRoomId,
     selectedCustomRoom,
     paramGuestId,
     isFamily
@@ -413,6 +414,8 @@ function VisioContent() {
       const createdRoom = { roomName: result.roomName, title };
       setCustomRooms(current => [createdRoom, ...current.filter(room => room.roomName !== createdRoom.roomName)]);
       setCustomRoomId(result.roomName);
+      setPollsOpen(false);
+      setCopied(false);
       setCustomRoomInput("");
       setConfirmDeleteCustomRoomId("");
       setShowCustomRoomForm(false);
@@ -481,6 +484,7 @@ function VisioContent() {
               className={styles.btnSecondary}
               onClick={() => {
                 if (!window.confirm("Voulez-vous quitter cet appel et revenir au tableau de bord ?")) return;
+                setPollsOpen(false);
                 setInMeeting(false);
                 router.push("/dashboard/visio");
               }}
@@ -499,22 +503,15 @@ function VisioContent() {
               guestName={activeTab === "guest" ? guestNameInput : undefined}
               mediaDevices={mediaDevices}
               isHost={true}
-              onTogglePolls={() => setPollsOpen(!pollsOpen)}
+              onOpenPolls={() => setPollsOpen(true)}
+              onClosePolls={() => setPollsOpen(false)}
               pollsOpen={pollsOpen}
               onLeave={() => {
+                setPollsOpen(false);
                 setInMeeting(false);
                 router.push("/dashboard/visio");
               }}
             />
-
-            {pollsOpen && (
-              <InteractivePollPanel
-                roomName={roomName}
-                isHost={true}
-                userName={userName}
-                onClose={() => setPollsOpen(false)}
-              />
-            )}
           </div>
         </div>
       ) : showPreflight ? (
@@ -547,6 +544,7 @@ function VisioContent() {
                     type="button"
                     className={`${styles.roomType} ${activeTab === tab.id ? styles.roomTypeActive : ""}`}
                     onClick={() => {
+                      if (activeTab === tab.id) return;
                       setActiveTab(tab.id);
                       setPollsOpen(false);
                       setCopied(false);
@@ -593,7 +591,13 @@ function VisioContent() {
                         return (
                           <div key={room.roomName} className={`${styles.customRoomItem} ${isSelected ? styles.customRoomItemSelected : ""}`}>
                             <div className={styles.customRoomRow}>
-                              <button type="button" className={styles.customRoomSelect} onClick={() => { setCustomRoomId(room.roomName); setConfirmDeleteCustomRoomId(""); setCopied(false); setPollsOpen(false); }} aria-pressed={isSelected} disabled={customRoomBusy}>
+                              <button type="button" className={styles.customRoomSelect} onClick={() => {
+                                setConfirmDeleteCustomRoomId("");
+                                if (isSelected) return;
+                                setCustomRoomId(room.roomName);
+                                setCopied(false);
+                                setPollsOpen(false);
+                              }} aria-pressed={isSelected} disabled={customRoomBusy}>
                                 <span className={styles.savedRoomIcon}><LockKeyhole size={18} /></span>
                                 <span className={styles.savedRoomText}><span>{room.title}</span><small>{isSelected ? "Salle sélectionnée" : "Sélectionner cette salle"}</small></span>
                                 {isSelected ? <Check size={17} className={styles.selectionCheck} /> : <ChevronRight size={17} className={styles.selectionCheck} />}
@@ -614,7 +618,7 @@ function VisioContent() {
               </section>
             )}
 
-            {(activeTab !== "custom" || customRoomId) && (
+            {(activeTab !== "custom" || selectedCustomRoom) && (
               <div className={styles.roomLayout}>
                 <section className={styles.sessionCard} aria-labelledby="selected-room-title">
                   <div className={styles.roomIntro}>
@@ -657,7 +661,7 @@ function VisioContent() {
                     </details>
                     <p className={styles.linkNote}><LockKeyhole size={14} /><span>Partagez ce lien uniquement avec les personnes invitées.</span></p>
                   </section>
-                  <button ref={pollShortcutRef} type="button" className={`${styles.pollShortcut} ${pollsOpen ? styles.pollShortcutActive : ""}`} onClick={() => setPollsOpen(!pollsOpen)} aria-expanded={pollsOpen} aria-controls={pollsOpen ? "visio-poll-preparation" : undefined}>
+                  <button ref={pollShortcutRef} type="button" className={`${styles.pollShortcut} ${pollsOpen ? styles.pollShortcutActive : ""}`} onClick={() => setPollsOpen(open => !open)} aria-expanded={pollsOpen} aria-controls={pollsOpen ? "visio-poll-preparation" : undefined}>
                     <span className={styles.pollIcon}><BarChart2 size={22} /></span>
                     <span><span>Sondages & quiz</span><small>{pollsOpen ? "Fermer les sondages" : "Préparez un échange qui fait participer."}</small></span>
                     <ChevronRight size={18} />

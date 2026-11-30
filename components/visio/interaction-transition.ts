@@ -53,7 +53,8 @@ export async function animateVisioPanelExit(panel: HTMLElement | null | undefine
   let cleanupScheduled = false;
   try {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isMobile = window.matchMedia("(max-width: 700px)").matches;
+    const mobileWidth = panel.hasAttribute("data-visio-poll-panel") ? 900 : 700;
+    const isMobile = window.matchMedia(`(max-width: ${mobileWidth}px)`).matches;
     if (reducedMotion || isMobile) {
       if (dock) {
         cleanupScheduled = true;

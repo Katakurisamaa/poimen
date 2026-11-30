@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabase";
 import { transitionTheme } from "@/lib/theme-transition";
 import { getPublicVisioUrl, getWhatsAppShareUrl, matchesLobbyAdmission, wasLobbyAdmissionDelivered } from "@/lib/visio";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
+import InteractivePollPanel from "./InteractivePollPanel";
 import { animateVisioPanelExit } from "./interaction-transition";
 import styles from "./VideoConference.module.css";
 import type { VisioDeviceSelection } from "./VisioPreflight";
@@ -128,7 +129,7 @@ interface VideoConferenceProps {
   guestName?: string;
   onLeave?: () => void;
   onRoomUnavailable?: (message: string) => void;
-  onTogglePolls?: () => void;
+  onOpenPolls?: () => void;
   onClosePolls?: () => void;
   pollsOpen?: boolean;
   isHost?: boolean;
@@ -224,7 +225,7 @@ export default function VideoConference({
   participantId: participantIdProp,
   onLeave,
   onRoomUnavailable,
-  onTogglePolls,
+  onOpenPolls,
   onClosePolls,
   pollsOpen,
   isHost = false,
@@ -2064,15 +2065,16 @@ export default function VideoConference({
   const closePollsPanel = async () => {
     if (closingPollsRef.current) return;
     closingPollsRef.current = true;
+    const panel = containerRef.current?.querySelector<HTMLElement>('[data-visio-poll-panel="true"]');
     let shouldClose = true;
     try {
-      shouldClose = await animateVisioPanelExit(containerRef.current?.querySelector<HTMLElement>('[data-visio-poll-panel="true"]'));
+      shouldClose = await animateVisioPanelExit(panel);
     } catch {
       // An unavailable animation must not prevent the panel from closing.
     } finally {
       closingPollsRef.current = false;
     }
-    if (shouldClose) (onClosePolls ?? onTogglePolls)?.();
+    if (shouldClose && (!panel || panel.isConnected)) onClosePolls?.();
   };
 
   const toggleChat = () => {
@@ -2081,7 +2083,7 @@ export default function VideoConference({
       void closeChatPanel();
     } else {
       if (pollsOpen) {
-        (onClosePolls ?? onTogglePolls)?.();
+        onClosePolls?.();
       }
       chatOpenRef.current = true;
       followChatRef.current = true;
@@ -2091,18 +2093,20 @@ export default function VideoConference({
     }
   };
 
-  const togglePolls = () => {
+  const openPollsPanel = () => {
+    if (!onOpenPolls || pollsOpen) return;
     setReactionsOpen(false);
-    if (pollsOpen) {
-      void closePollsPanel();
-    } else {
-      if (chatOpen) {
-        chatOpenRef.current = false;
-        setChatOpen(false);
-      }
-      setUnreadPollCount(0);
-      onTogglePolls?.();
+    if (chatOpen) {
+      chatOpenRef.current = false;
+      setChatOpen(false);
     }
+    setUnreadPollCount(0);
+    onOpenPolls();
+  };
+
+  const togglePolls = () => {
+    if (pollsOpen) void closePollsPanel();
+    else openPollsPanel();
   };
 
   const leaveMeeting = () => {
@@ -2502,7 +2506,6 @@ export default function VideoConference({
     <div
       ref={containerRef}
       className={`${styles.container} ${styles.fullscreen} ${chatOpen || pollsOpen ? styles.interactionsOpen : ""}`}
-      data-visio-fullscreen-mode="true"
       style={{ height: "var(--visio-viewport-height, 100dvh)", maxHeight: "var(--visio-viewport-height, 100dvh)" }}
       onClick={() => resetActivityTimer()}
       onPointerMove={() => resetActivityTimer()}
@@ -2676,11 +2679,7 @@ export default function VideoConference({
                 type="button"
                 className={styles.pollToastBtnPrimary}
                 onClick={() => {
-                  if (chatOpen) {
-                    chatOpenRef.current = false;
-                    setChatOpen(false);
-                  }
-                  if (onTogglePolls && !pollsOpen) onTogglePolls();
+                  openPollsPanel();
                 }}
               >
                 <span>Participer</span>
@@ -2708,9 +2707,9 @@ export default function VideoConference({
 
         {callNotice && <div className={styles.callNotice} role="status" aria-live="polite" onClick={event => event.stopPropagation()}>
           <span>{callNotice}</span>
-          {callNoticeTarget && (callNoticeTarget === "chat" || onTogglePolls) && <button type="button" onClick={() => {
+          {callNoticeTarget && (callNoticeTarget === "chat" || onOpenPolls) && <button type="button" onClick={() => {
             if (callNoticeTarget === "chat" && !chatOpen) toggleChat();
-            if (callNoticeTarget === "poll" && !pollsOpen) togglePolls();
+            if (callNoticeTarget === "poll") openPollsPanel();
             setCallNotice("");
           }}>{callNoticeTarget === "chat" ? "Lire" : "Répondre"}</button>}
           <button type="button" aria-label="Masquer la notification" onClick={() => setCallNotice("")}><X size={16} /></button>
@@ -2907,11 +2906,7 @@ export default function VideoConference({
                   type="button"
                   className={styles.pollStageActionBtn}
                   onClick={() => {
-                    if (chatOpen) {
-                      chatOpenRef.current = false;
-                      setChatOpen(false);
-                    }
-                    if (onTogglePolls && !pollsOpen) onTogglePolls();
+                    openPollsPanel();
                   }}
                 >
                   <BarChart2 size={16} />
@@ -3096,8 +3091,10 @@ export default function VideoConference({
       <div
         className={`${styles.interactionDock} ${chatOpen || pollsOpen ? styles.interactionDockOpen : ""}`}
         data-visio-interaction-dock="true"
+        data-visio-polls-open={pollsOpen ? "true" : undefined}
         aria-hidden={!chatOpen && !pollsOpen}
       >
+        {pollsOpen && <InteractivePollPanel roomName={roomName} isHost={isHost} userName={userName} onClose={onClosePolls} inMeeting />}
         {chatOpen && <aside className={`${styles.chatPanel} ${styles.dockPanel}`} aria-label="Chat de la réunion">
           <div className={styles.chatHeader}><strong>Messages de la réunion</strong><button type="button" onClick={() => void closeChatPanel()} aria-label="Fermer le chat">×</button></div>
           <div ref={chatScrollRef} className={styles.chatMessages} role="log" aria-label="Messages de la réunion" aria-live="polite" aria-relevant="additions" onScroll={event => {
@@ -3292,7 +3289,7 @@ export default function VideoConference({
         </button>
 
         {/* Sondages */}
-        {onTogglePolls && (
+        {onOpenPolls && (
           <button
             type="button"
             className={`${styles.ctrlBtn} ${pollsOpen ? styles.ctrlBtnActive : ""}`}
@@ -3517,7 +3514,7 @@ export default function VideoConference({
                 <span>Chat {unreadChatCount > 0 ? `(${unreadChatCount})` : ""}</span>
               </button>
 
-              {onTogglePolls && (
+              {onOpenPolls && (
                 <button
                   type="button"
                   className={`${styles.bottomSheetItem} ${pollsOpen ? styles.bottomSheetItemActive : ""}`}

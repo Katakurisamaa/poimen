@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { Video, Play, AlertTriangle } from "lucide-react";
 import PoimenLogo from "@/components/brand/PoimenLogo";
 import VideoConference from "@/components/visio/VideoConference";
-import InteractivePollPanel from "@/components/visio/InteractivePollPanel";
 import VisioPreflight, { type VisioDeviceSelection } from "@/components/visio/VisioPreflight";
 import styles from "./PublicVisio.module.css";
 import { FeedbackProvider } from "@/components/experience/FeedbackProvider";
@@ -106,7 +105,7 @@ function PublicVisioContent() {
         </div>
       ) : hasJoined ? (
         <div 
-          className={`${styles.meetingContainer} ${pollsOpen ? styles.withPolls : ""}`}
+          className={styles.meetingContainer}
           style={{ 
             display: "grid", 
             gap: 12, 
@@ -120,31 +119,23 @@ function PublicVisioContent() {
             userName={displayName.trim()}
             mediaDevices={mediaDevices}
             isHost={false}
-            onTogglePolls={() => setPollsOpen(!pollsOpen)}
+            onOpenPolls={() => setPollsOpen(true)}
+            onClosePolls={() => setPollsOpen(false)}
             pollsOpen={pollsOpen}
             onLeave={() => {
               try { sessionStorage.removeItem("visio_active_session"); } catch {}
+              setPollsOpen(false);
               setHasJoined(false);
               setShowPreflight(false);
             }}
             onRoomUnavailable={message => {
               try { sessionStorage.removeItem("visio_active_session"); } catch {}
+              setPollsOpen(false);
               setHasJoined(false);
               setShowPreflight(false);
               setPrivateRoomIssue(message);
             }}
           />
-
-          {pollsOpen && (
-            <div style={{ height: "100%", overflowY: "auto" }}>
-              <InteractivePollPanel
-                roomName={roomParam}
-                isHost={false}
-                userName={displayName.trim()}
-                onClose={() => setPollsOpen(false)}
-              />
-            </div>
-          )}
         </div>
       ) : showPreflight ? (
         <VisioPreflight

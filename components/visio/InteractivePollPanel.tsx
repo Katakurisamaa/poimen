@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Award, BarChart3, Check, CheckCircle2, ChevronDown, ChevronLeft, Clock3, Cloud, Copy, Crown, Download, Eye, EyeOff, HelpCircle, History, List, ListOrdered, ListPlus, Loader2, LockKeyhole, MessageSquare, Pencil, Play, Plus, RefreshCw, Send, Trash2, Users, X } from "lucide-react";
+import { Award, BarChart3, Check, CheckCircle2, ChevronDown, ChevronLeft, Clock3, Cloud, Copy, Crown, Download, Eye, EyeOff, GraduationCap, HelpCircle, History, List, ListOrdered, ListPlus, Loader2, LockKeyhole, MessageSquare, Pencil, Play, Plus, RefreshCw, Send, Trash2, Users, X } from "lucide-react";
 import { validateDraft } from "@/lib/poll-engine";
 import type { PollCommand, PollDraft, PollSnapshot, PollType, PollView } from "@/types/visio-poll";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import { animateVisioPanelExit } from "./interaction-transition";
+import TrainingWorkspace, { TrainingShare } from "./TrainingWorkspace";
+import { TrainingAudience } from "./TrainingAudience";
 import styles from "./InteractivePollPanel.module.css";
 
-type Props = { roomName: string; isHost?: boolean; userName?: string; onClose?: () => void };
+type Props = { roomName: string; isHost?: boolean; userName?: string; onClose?: () => void; inMeeting?: boolean; trainingId?: string; projection?: boolean };
 const labels: Record<PollType, string> = { poll: "Sondage", quiz: "Quiz", open: "Question libre" };
 const icons = { poll: BarChart3, quiz: HelpCircle, open: MessageSquare };
 function freshDraft(): PollDraft {
@@ -74,72 +75,31 @@ function extractKeywords(answers: { name: string; text: string }[]): { word: str
 
 export default function InteractivePollPanel(props: Props) {
   // Room changes reset requests, draft and selection as one unit.
-  const [fullscreenTarget, setFullscreenTarget] = useState<HTMLElement | null>(null);
-  const [pollInputActive, setPollInputActive] = useState(false);
-
-  useEffect(() => {
-    const syncFullscreenTarget = () => {
-      const isMobile = window.matchMedia("(max-width: 900px)").matches;
-      const nativeTarget = document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : null;
-      const immersiveTarget = document.querySelector<HTMLElement>('[data-visio-fullscreen-mode="true"]');
-      const interactionDock = document.querySelector<HTMLElement>('[data-visio-interaction-dock="true"]');
-
-      if (isMobile) {
-        // Sur mobile : portail direct dans le conteneur immersif de la visio afin d'occuper tout l'écran,
-        // garantissant un espace généreux qui n'est pas masqué par le clavier tactile lors de la saisie.
-        setFullscreenTarget(nativeTarget ?? immersiveTarget ?? document.body);
-      } else {
-        // Sur desktop : portail dans le dock latéral dédié
-        setFullscreenTarget(interactionDock ?? nativeTarget ?? immersiveTarget ?? document.body);
-      }
-    };
-    syncFullscreenTarget();
-    const observer = new MutationObserver(syncFullscreenTarget);
-    observer.observe(document.body, { attributes: true, childList: true, subtree: true, attributeFilter: ["data-visio-fullscreen-mode"] });
-    document.addEventListener("fullscreenchange", syncFullscreenTarget);
-    window.addEventListener("resize", syncFullscreenTarget);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("fullscreenchange", syncFullscreenTarget);
-      window.removeEventListener("resize", syncFullscreenTarget);
-    };
-  }, []);
-
-  const panel = <PollPanel key={`${props.roomName}:${props.isHost}`} {...props} />;
-  return fullscreenTarget
-    ? createPortal(<div className={styles.fullscreenPortal} data-visio-poll-panel="true" data-poll-input-active={pollInputActive ? "true" : undefined} onFocusCapture={(event) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
-        setPollInputActive(true);
-        const target = event.target;
-        setTimeout(() => {
-          try {
-            target.scrollIntoView({ block: "center", behavior: "smooth" });
-          } catch {
-            // Ignore if scroll is not supported
-          }
-        }, 180);
-      }
-    }}>{panel}</div>, fullscreenTarget)
-    : panel;
+  return <PollPanel key={`${props.roomName}:${props.isHost}:${props.trainingId || ""}`} {...props} />;
 }
 
-function PollPanel({ roomName, isHost = false, userName = "Participant", onClose }: Props) {
+function PollPanel({ roomName, isHost = false, userName = "Participant", onClose, inMeeting = false, trainingId, projection = false }: Props) {
   const { notify, confirm } = useFeedback();
   const [data, setData] = useState<PollSnapshot | null>(null);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"live" | "drafts" | "history">("live");
+  const [tab, setTab] = useState<"live" | "drafts" | "history" | "training">("live");
+  const [selectedTrainingId, setSelectedTrainingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<PollDraft | null>(null);
   const [preview, setPreview] = useState(false);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const mounted = useRef(false);
   const closingRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const scrollTimer = useRef<number | undefined>(undefined);
   const busyRef = useRef(false);
   const requestId = useRef(0);
   const [receivedAt, setReceivedAt] = useState(0);
-  const endpoint = `/api/visio/polls?room=${encodeURIComponent(roomName)}${isHost ? "&manage=1" : ""}`;
+  const endpoint = `/api/visio/polls?room=${encodeURIComponent(roomName)}${trainingId ? `&training=${encodeURIComponent(trainingId)}` : isHost ? "&manage=1" : ""}`;
+
+  useEffect(() => () => window.clearTimeout(scrollTimer.current), []);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     if (busyRef.current) return;
@@ -147,65 +107,85 @@ function PollPanel({ roomName, isHost = false, userName = "Participant", onClose
     try {
       const response = await fetch(endpoint, { cache: "no-store", signal });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Synchronisation indisponible.");
+      if (!response.ok) {
+        if (trainingId && (response.status === 404 || response.status === 410) && mounted.current && id === requestId.current) setData(null);
+        throw new Error(body.error || "Synchronisation indisponible.");
+      }
       if (mounted.current && id === requestId.current) {
         setReceivedAt(Date.now()); setData(body); setError("");
       }
     } catch (cause) {
       if (mounted.current && id === requestId.current && !signal?.aborted) setError(cause instanceof Error ? cause.message : "Connexion interrompue.");
     }
-  }, [endpoint]);
+  }, [endpoint, trainingId]);
 
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
     const initial = requestAnimationFrame(() => { void load(controller.signal); });
     const refresh = () => { if (document.visibilityState === "visible") void load(controller.signal); };
-    const interval = setInterval(refresh, 5000);
+    const interval = setInterval(refresh, trainingId ? 3000 : 5000);
     const clock = setInterval(() => setTick(Date.now()), 1000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => { mounted.current = false; controller.abort(); cancelAnimationFrame(initial); clearInterval(interval); clearInterval(clock); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [load]);
+  }, [load, trainingId]);
 
-  const send = useCallback(async (command: PollCommand, success: string) => {
-    if (busyRef.current) return false;
+  const send = useCallback(async (command: PollCommand, success: string): Promise<PollSnapshot | null> => {
+    if (busyRef.current) return null;
     busyRef.current = true; setBusy(true); requestId.current++;
     try {
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "La réponse n’a pas pu être enregistrée.");
+      if (!response.ok) {
+        if (trainingId && (response.status === 404 || response.status === 410) && mounted.current) setData(null);
+        throw new Error(body.error || "La réponse n’a pas pu être enregistrée.");
+      }
       if (mounted.current) { setReceivedAt(Date.now()); setData(body); setError(""); notify(success); }
-      return true;
+      return body;
     } catch (cause) {
       if (mounted.current) setError(cause instanceof Error ? cause.message : "Enregistrement indisponible. Réessayez.");
-      return false;
+      return null;
     } finally { busyRef.current = false; if (mounted.current) setBusy(false); }
-  }, [endpoint, notify]);
+  }, [endpoint, notify, trainingId]);
 
   const closePanel = async () => {
     if (!onClose || closingRef.current) return;
     closingRef.current = true;
+    let shouldClose = true;
     try {
-      const shouldClose = await animateVisioPanelExit(document.querySelector<HTMLElement>('[data-visio-poll-panel="true"]'));
-      if (shouldClose) onClose();
+      if (inMeeting) shouldClose = await animateVisioPanelExit(panelRef.current);
+    } catch {
+      // Closing still works when the animation is unavailable.
     } finally {
       closingRef.current = false;
     }
+    if (shouldClose && mounted.current) onClose();
   };
 
-  const drafts = data?.polls.filter(poll => poll.status === "draft") || [];
+  const drafts = data?.polls.filter(poll => poll.status === "draft" && !poll.trainingId) || [];
   const history = data?.polls.filter(poll => poll.status === "closed").sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)) || [];
   const live = data?.polls.find(poll => poll.status === "open") || history[0];
   const selected = tab === "history" ? history.find(poll => poll.id === historyId) : live;
-  const canDesign = isHost && (!data || data.canManage);
+  const nextQuestion = data?.polls.find(poll => poll.status === "draft" && poll.trainingId === selected?.trainingId);
+  const canDesign = isHost && Boolean(data?.canManage);
+  const panelDescription = !isHost ? "Votre avis compte."
+    : canDesign ? "Animez un échange ou préparez un parcours de formation."
+    : data ? "Les outils de préparation sont réservés à l’animateur de la salle."
+    : "Vérification des droits de préparation…";
   const serverNow = data ? data.serverTime + Math.max(0, tick - receivedAt) : 0;
-  const edit = (poll?: PollView) => { setDraft(poll ? { id: poll.id, type: poll.type, question: poll.question, options: poll.options.map(option => ({ ...option })), correctOptionId: poll.correctOptionId, explanation: poll.explanation, durationSeconds: poll.durationSeconds } : freshDraft()); setPreview(false); setFormError(""); };
+  const edit = (poll?: PollView, newTrainingId?: string) => {
+    setDraft(poll ? { id: poll.id, type: poll.type, question: poll.question, options: poll.options.map(option => ({ ...option })), correctOptionId: poll.correctOptionId, explanation: poll.explanation, durationSeconds: poll.durationSeconds, trainingId: poll.trainingId } : { ...freshDraft(), trainingId: newTrainingId });
+    setPreview(false); setFormError("");
+  };
   const save = async () => {
     if (!draft) return;
     try { validateDraft(draft); } catch (cause) { setFormError(cause instanceof Error ? cause.message : "Vérifiez la question."); return; }
     setFormError("");
-    if (await send({ action: "save", draft }, "Question enregistrée dans la file.")) { setDraft(null); setTab("drafts"); }
+    if (await send({ action: "save", draft }, "Question enregistrée.")) {
+      setDraft(null);
+      setTab(draft.trainingId ? "training" : "drafts");
+    }
   };
   const launch = async (poll: PollView) => {
     if (data?.polls.some(item => item.status === "open") && !await confirm("Lancer cette question clôturera les votes de la question actuelle. Continuer ?")) return;
@@ -219,24 +199,41 @@ function PollPanel({ roomName, isHost = false, userName = "Participant", onClose
     }
   };
 
-  return <section className={styles.panel} aria-label="Sondages et quiz">
+  if (trainingId) return <TrainingAudience roomName={roomName} trainingId={trainingId} training={data?.training} poll={live}
+    projection={projection} error={error} retry={() => void load()}>
+    {!projection && live && <div className={`${styles.panel} ${styles.audiencePanel}`}>
+      <PollQuestion key={live.id} poll={live} canManage={false} now={serverNow} busy={busy} userName={userName} send={send} />
+    </div>}
+  </TrainingAudience>;
+
+  return <div ref={panelRef} className={inMeeting ? styles.meetingPanel : undefined} data-visio-poll-panel={inMeeting ? "true" : undefined}
+    onFocusCapture={inMeeting ? ({ target }) => {
+      if (!window.matchMedia("(max-width: 900px)").matches || !target.matches("input, textarea, select")) return;
+      window.clearTimeout(scrollTimer.current);
+      scrollTimer.current = window.setTimeout(() => {
+        if (document.activeElement === target) target.scrollIntoView({ block: "nearest" });
+      }, 180);
+    } : undefined}>
+    <section className={styles.panel} aria-label="Sondages et quiz">
     <header className={styles.header}>
       <span className={styles.headerIcon}><BarChart3 size={20} /></span>
-      <div><h3>Sondages & quiz</h3><p>{data?.canManage ? "Animez les échanges, une question à la fois." : "Votre avis compte."}</p></div>
+      <div><h3>Sondages & quiz</h3><p>{panelDescription}</p></div>
       {onClose && <button type="button" className={styles.iconButton} aria-label="Fermer les sondages" onClick={() => void closePanel()}><X size={20} /></button>}
     </header>
     <div className={styles.connection} role="status"><span className={error ? styles.offlineDot : styles.onlineDot} />{error ? "Synchronisation interrompue" : data ? "Les réponses se mettent à jour automatiquement" : "Connexion aux sondages…"}{busy && <Loader2 size={14} className={styles.spin} />}</div>
     {error && <div className={styles.error} role="alert"><p>{error}</p><button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15} /> Réessayer</button></div>}
     {canDesign && !draft && <nav className={styles.tabs} aria-label="Vues des sondages">{([
-      ["live", "En direct", BarChart3, undefined], ["drafts", "À préparer", ListOrdered, drafts.length], ["history", "Historique", History, history.length],
+      ["live", "En direct", BarChart3, undefined], ["training", "Formation", GraduationCap, undefined], ["drafts", "À préparer", ListOrdered, drafts.length], ["history", "Historique", History, history.length],
     ] as const).map(([value, label, Icon, count]) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => { setTab(value); setHistoryId(null); }}><Icon size={16} /><span>{label}</span>{count !== undefined && <small>{count}</small>}</button>)}</nav>}
     <div className={styles.content}>
       {draft ? <>
         <div className={styles.sectionTitle}><button type="button" className={styles.textButton} onClick={async () => { if (!draft.question && draft.options.every(option => !option.text) || await confirm("Fermer cette question sans enregistrer les modifications ?")) setDraft(null); }}><ChevronLeft size={16} /> Retour</button><span>{draft.id ? "Modifier la question" : "Nouvelle question"}</span></div>
         <PollComposer draft={draft} onChange={value => { setDraft(value); setFormError(""); }} preview={preview} setPreview={setPreview} />
         {formError && <p className={styles.error} role="alert">{formError}</p>}
-        <div className={styles.stickyActions}><button type="button" className={styles.primary} disabled={busy || !data?.canManage} onClick={() => void save()}>{busy ? <Loader2 size={17} className={styles.spin} /> : <Check size={17} />} Enregistrer la question</button><p>Enregistrée pour plus tard. Vous choisissez quand la lancer.</p></div>
-      </> : <>
+        <div className={styles.stickyActions}><button type="button" className={styles.primary} disabled={busy || !data?.canManage} onClick={() => void save()}>{busy ? <Loader2 size={17} className={styles.spin} /> : <Check size={17} />} Enregistrer la question</button><p>Vous choisissez quand la lancer.</p></div>
+      </> : tab === "training" && canDesign ? <TrainingWorkspace roomName={roomName} data={data} selectedId={selectedTrainingId} select={setSelectedTrainingId}
+        busy={busy} send={send} edit={edit} launch={launch} live={() => setTab("live")} remove={removePoll}
+        review={question => { setHistoryId(question.id); setTab("history"); }} /> : <>
         {canDesign && <div className={styles.listActions}><button type="button" className={selected && tab !== "drafts" ? styles.secondary : styles.primary} onClick={() => edit()}><Plus size={17} /> Préparer une question</button>{tab === "history" && history.length > 0 && <a className={styles.secondary} href={`${endpoint}&format=csv`} download={`sondages-${roomName}.csv`}><Download size={16} /> Exporter CSV</a>}</div>}
         {tab === "drafts" && canDesign ? <>
           <p className={styles.help}>Préparez la série avant votre réunion. Lancer une nouvelle question clôture la précédente, sans effacer ses résultats.</p>
@@ -264,14 +261,17 @@ function PollPanel({ roomName, isHost = false, userName = "Participant", onClose
                 <button type="button" className={`${styles.secondary} ${styles.dangerAction}`} disabled={busy} onClick={() => void removePoll(selected)}><Trash2 size={16} /> Supprimer cette question</button>
               </div>
             </details>
-            {drafts[0] && <button type="button" className={styles.nextQuestion} disabled={busy} onClick={() => void launch(drafts[0])}><span><small>QUESTION SUIVANTE</small><span>{drafts[0].question}</span></span><Play size={18} /></button>}
+            {nextQuestion && <button type="button" className={styles.nextQuestion} disabled={busy} onClick={() => void launch(nextQuestion)}><span><small>QUESTION SUIVANTE</small><span>{nextQuestion.question}</span></span><Play size={18} /></button>}
+            {selected.trainingId && <button type="button" className={styles.textButton} onClick={() => { setSelectedTrainingId(selected.trainingId || null); setTab("training"); }}><GraduationCap size={17} /> Revenir au parcours</button>}
           </div>}
+          {data?.canManage && tab === "live" && selected.trainingId && <TrainingShare key={selected.trainingId} roomName={roomName} trainingId={selected.trainingId} />}
         </> : <Empty icon="live" title={data ? "En attente de la prochaine question" : "Préparons les échanges"} text={canDesign ? "Préparez une question, puis lancez-la pour permettre aux participants de répondre." : "La question apparaîtra ici dès que l’animateur la lancera."} />}
         {!data?.canManage && data?.score.answered ? <div className={styles.score}><Award size={22} /><div><strong>Votre score : {data.score.correct} / {data.score.answered}</strong><p>Sur les quiz auxquels vous avez répondu et dont la correction a été révélée.</p></div></div> : null}
       </>}
     </div>
-    <footer className={styles.footer}><LockKeyhole size={13} /><span>Un vote par compte connecté ou navigateur invité. Les réponses libres publiées affichent votre nom.</span></footer>
-  </section>;
+    <footer className={styles.footer}><LockKeyhole size={13} /><span>Un vote par compte connecté ou navigateur invité. {tab === "training" || selected?.anonymous ? "Les réponses de formation sont partagées sans les noms." : "Les réponses libres publiées affichent votre nom."}</span></footer>
+    </section>
+  </div>;
 }
 
 function Empty({ icon, title, text }: { icon: "drafts" | "history" | "live"; title: string; text: string }) {
@@ -370,7 +370,7 @@ function DurationPicker({ value, onChange }: { value: number; onChange: (value: 
   </div>;
 }
 
-function PollQuestion({ poll, canManage, now, busy, userName, send }: { poll: PollView; canManage: boolean; now: number; busy: boolean; userName: string; send: (command: PollCommand, message: string) => Promise<boolean> }) {
+function PollQuestion({ poll, canManage, now, busy, userName, send }: { poll: PollView; canManage: boolean; now: number; busy: boolean; userName: string; send: (command: PollCommand, message: string) => Promise<PollSnapshot | null> }) {
   const [optionId, setOptionId] = useState<string | undefined>();
   const [answer, setAnswer] = useState("");
   const [openViewTab, setOpenViewTab] = useState<"cloud" | "list">("cloud");
@@ -463,7 +463,7 @@ function PollQuestion({ poll, canManage, now, busy, userName, send }: { poll: Po
         {poll.counts && <span className={styles.count}>{percent}%<small>{count} vote{count !== 1 ? "s" : ""}</small></span>}
       </button>;
     })}</div> : <>
-      {canVote && <label className={styles.field}>Votre réponse<textarea rows={3} maxLength={1000} value={answer} onChange={event => setAnswer(event.target.value)} placeholder="Écrivez votre réflexion…" /><small>{answer.length} / 1000 · Votre nom accompagnera votre réponse.</small></label>}
+      {canVote && <label className={styles.field}>Votre réponse<textarea rows={3} maxLength={1000} value={answer} onChange={event => setAnswer(event.target.value)} placeholder="Écrivez votre réflexion…" /><small>{answer.length} / 1000 · {poll.anonymous ? "Votre nom ne sera pas affiché." : "Votre nom accompagnera votre réponse."}</small></label>}
       {poll.myVote?.text && <div className={styles.myWrittenAnswer}><small>Votre réponse</small><p>{poll.myVote.text}</p></div>}
       
       {/* VUE EN NUAGE DE MOTS-CLÉS OU LISTE POUR QUESTIONS LIBRES */}
@@ -527,7 +527,7 @@ function PollQuestion({ poll, canManage, now, busy, userName, send }: { poll: Po
             {filteredAnswers.length ? filteredAnswers.map((item, index) => (
               <blockquote key={index}>
                 <p>{item.text}</p>
-                <cite>{item.name}</cite>
+                {!poll.anonymous && <cite>{item.name}</cite>}
               </blockquote>
             )) : (
               <p className={styles.help}>Aucune réponse ne contient ce mot-clé.</p>

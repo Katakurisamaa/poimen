@@ -2805,6 +2805,21 @@
   border-left: 1px solid #e2e8f0 !important;
 }
 
+@media (max-width: 900px) {
+  .fullscreen .interactionDockOpen[data-visio-polls-open="true"] {
+    position: fixed;
+    inset: 0;
+    z-index: 600;
+    width: 100% !important;
+    height: var(--visio-viewport-height, 100dvh) !important;
+    max-width: 100% !important;
+    max-height: var(--visio-viewport-height, 100dvh) !important;
+    padding: 0 !important;
+    border: 0 !important;
+    transition: none;
+  }
+}
+
 :global(html[data-theme="light"]) .bottomSheetViewSegment,
 :global(body[data-theme="light"]) .bottomSheetViewSegment,
 :global(html:not(.dark):not([data-theme="dark"])) .bottomSheetViewSegment {
