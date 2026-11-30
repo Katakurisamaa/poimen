@@ -21,17 +21,24 @@ import { useFeedback } from "@/components/experience/FeedbackProvider";
 import PeopleNavigation from "@/components/experience/PeopleNavigation";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import CustomSelect from "@/components/ui/CustomSelect";
+import { compareTableMembers, memberLeadershipRank, MEMBER_STATUS_MARKS, PCNC_CODES, type MemberExportIndicatorId, type MemberExportSource, type MemberStatusColumn } from "@/lib/bergerie-export";
+import MemberStatusMark from "./MemberStatusMark";
+import MemberTableExport from "./MemberTableExport";
 
 
 const STATUS_OPTIONS = ["Brebi", "Faiseur de Disciple", "Responsable", "Second", "Berger"];
+const DEFAULT_TABLE_SORT: MemberStatusColumn = "cdm";
+const STATUS_COLUMN_LABELS: Record<MemberStatusColumn, string> = { baptism: "Baptême", cdm: "CDM", star: "S.T.A.R." };
+const TABLE_STATUS_FILTERS = [
+  { value: "all", label: "Tous", sublabel: `${MEMBER_STATUS_MARKS.yes} avant ${MEMBER_STATUS_MARKS.no}` },
+  { value: "yes", label: `${MEMBER_STATUS_MARKS.yes} Oui` },
+  { value: "no", label: `${MEMBER_STATUS_MARKS.no} Non` },
+];
 
-interface M { 
+interface M extends MemberExportSource {
   id: string; 
   civility: string; 
-  lastName: string; 
-  firstName: string; 
   age: string; 
-  phone: string; 
   status: string;
   email: string;
   responsible?: string;
@@ -39,23 +46,12 @@ interface M {
   archived?: boolean;
   attendance: Record<string, Record<string, boolean>>;
   // New detailed fields
-  date_entree?: string;
   date_anniversaire?: string;
   adresse?: string;
   profession?: string;
   etat_civil?: string;
   a_enfants?: boolean;
   nombre_enfants?: number;
-  est_baptise?: boolean;
-  formations?: string[];
-  est_star?: boolean;
-  departement_star?: string;
-  commentaire_star?: string;
-  est_cdm?: boolean;
-  pilote_cdm?: string;
-  commentaire_cdm?: string;
-  commentaire_pcnc?: string;
-  commentaire_baptise?: string;
 }
 
 interface Activity {
@@ -233,6 +229,7 @@ function BergeriePage() {
   const [filterAnnivMois, setFilterAnnivMois] = useState<string>("all");
   const [filterStar, setFilterStar] = useState<string>("all");
   const [filterCDM, setFilterCDM] = useState<string>("all");
+  const [tableSort, setTableSort] = useState<MemberStatusColumn>(DEFAULT_TABLE_SORT);
   const [filterProfession, setFilterProfession] = useState<string>("all");
   const [filterPilote, setFilterPilote] = useState<string>("all");
   const [filterDeptStar, setFilterDeptStar] = useState<string>("all");
@@ -315,9 +312,10 @@ function BergeriePage() {
     try {
       const { data: bergerieData } = await supabase
         .from("bergeries")
-        .select("activities")
+        .select("name, activities")
         .eq("id", familyId)
         .single();
+      if (bergerieData?.name) setFamilyName(bergerieData.name);
       if (bergerieData?.activities) {
         setActivities(bergerieData.activities as Activity[]);
       }
@@ -459,6 +457,15 @@ function BergeriePage() {
   const activeMembers = data.filter(m => !m.archived && m.status !== "Externe");
   const archivedMembers = data.filter(m => m.archived);
   const externalConseiller = data.find(m => m.status === "Externe" && m.is_conseiller && !m.archived);
+  const isBrebisResponsible = userRoleVal === "responsable_de_brebi" || userRoleVal === "responsable";
+  const fullFamilyScope = isLeader && !isBrebisResponsible;
+  const accessibleMembers = activeMembers.filter(m => {
+    if (!isLeader) return m.email?.toLowerCase() === userEmail;
+    if (!isBrebisResponsible) return true;
+    const responsibleName = userName || "";
+    if (m.status === "Brebi") return m.responsible === responsibleName;
+    return m.status === "Berger" || m.status === "Second" || `${m.firstName} ${m.lastName}` === responsibleName;
+  });
 
   const uniqueProfessions = useMemo<string[]>(() => {
     const profs = activeMembers
@@ -507,7 +514,21 @@ function BergeriePage() {
 
 
 
-  const filtered = (showCorbeille ? archivedMembers : activeMembers).filter((m) => {
+  function changeStatusFilter(column: MemberStatusColumn, value: string) {
+    const setFilter = { baptism: setFilterBaptise, cdm: setFilterCDM, star: setFilterStar }[column];
+    setFilter(value);
+    setTableSort(column);
+  }
+
+  const exportIndicators: MemberExportIndicatorId[] = [];
+  if (fullFamilyScope) {
+    if (filterBaptise !== "all") exportIndicators.push("baptism");
+    if (filterCDM !== "all" || filterPilote !== "all") exportIndicators.push("cdm");
+    if (filterPCNC !== "all") exportIndicators.push("pcnc");
+    if (filterStar !== "all" || filterDeptStar !== "all") exportIndicators.push("star");
+  }
+
+  const filtered = (showCorbeille ? archivedMembers : accessibleMembers).filter((m) => {
     // Recherche textuelle multi-champs (Nom, Prénom, Nom & Prénom, Téléphone)
     if (search) {
       const q = search.toLowerCase().trim();
@@ -524,24 +545,7 @@ function BergeriePage() {
       if (!matchName && !matchPhone) return false;
     }
 
-    if (showCorbeille) return true; // Show all archived
-
-    // 1. Si c'est un simple membre (Brebi), il ne voit QUE lui-même
-    if (!isLeader) {
-      return m.email?.toLowerCase() === userEmail;
-    }
-
-    // 2. Filtrage spécifique pour les responsables de brebis
-    if (userRoleVal === "responsable_de_brebi" || userRoleVal === "responsable") {
-      const userNameStr = userName || "";
-      // On voit soit ses propres brebis, soit soi-même
-      if (m.status === "Brebi") {
-        return m.responsible === userNameStr;
-      } else {
-        // Voir le Berger, le Second et soi-même (pour édition ou visibilité)
-        return m.status === "Berger" || m.status === "Second" || (m.firstName + " " + m.lastName) === userNameStr;
-      }
-    }
+    if (showCorbeille || !fullFamilyScope) return true;
 
     // 3. Baptisé
     if (filterBaptise === "yes" && !m.est_baptise) return false;
@@ -590,15 +594,11 @@ function BergeriePage() {
 
     return true;
   }).sort((a, b) => {
-    const isAPriority = a.status === "Berger" || a.status === "Second";
-    const isBPriority = b.status === "Berger" || b.status === "Second";
-
-    if (isAPriority && isBPriority) {
-      const roles = { "Berger": 1, "Second": 2 };
-      return (roles[a.status as keyof typeof roles] || 9) - (roles[b.status as keyof typeof roles] || 9);
-    }
-    if (isAPriority) return -1;
-    if (isBPriority) return 1;
+    if (view === "table" && !showCorbeille) return compareTableMembers(a, b, tableSort);
+    const priorityA = memberLeadershipRank(a.status);
+    const priorityB = memberLeadershipRank(b.status);
+    if (priorityA !== priorityB) return priorityA - priorityB;
+    if (priorityA < 2) return 0;
 
     // Ordre alphabétique suivant les prénoms (A à Z)
     return (a.firstName || "").localeCompare(b.firstName || "", "fr", { sensitivity: "base" });
@@ -1179,6 +1179,7 @@ function BergeriePage() {
                   setFilterAnnivMois("all");
                   setFilterStar("all");
                   setFilterCDM("all");
+                  setTableSort(DEFAULT_TABLE_SORT);
                   setFilterProfession("all");
                 }}
                 className="btn btn-ghost btn-sm"
@@ -1196,7 +1197,7 @@ function BergeriePage() {
               <CustomSelect
                 size="sm"
                 value={filterBaptise}
-                onChange={setFilterBaptise}
+                onChange={value => changeStatusFilter("baptism", value)}
                 searchable={false}
                 options={[
                   { value: "all", label: "Tous" },
@@ -1267,7 +1268,7 @@ function BergeriePage() {
               <CustomSelect
                 size="sm"
                 value={filterStar}
-                onChange={setFilterStar}
+                onChange={value => changeStatusFilter("star", value)}
                 searchable={false}
                 options={[
                   { value: "all", label: "Tous" },
@@ -1283,7 +1284,7 @@ function BergeriePage() {
               <CustomSelect
                 size="sm"
                 value={filterCDM}
-                onChange={setFilterCDM}
+                onChange={value => changeStatusFilter("cdm", value)}
                 searchable={false}
                 options={[
                   { value: "all", label: "Tous" },
@@ -1589,32 +1590,39 @@ function BergeriePage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleTableFullscreen}
-              className="btn btn-outline btn-sm"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                height: 36,
-                borderColor: isTableFullscreen ? "var(--red)" : "rgba(212, 175, 55, 0.3)",
-                background: isTableFullscreen ? "rgba(239, 68, 68, 0.1)" : "rgba(212, 175, 55, 0.05)",
-                color: isTableFullscreen ? "var(--red)" : "var(--gold)",
-                fontSize: 12,
-                fontWeight: 700
-              }}
-            >
-              {isTableFullscreen ? (
-                <>
-                  <Minimize2 size={14} /> Quitter Plein Écran
-                </>
-              ) : (
-                <>
-                  <Maximize2 size={14} /> Mode Plein Écran
-                </>
-              )}
-            </button>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <span style={{ color: "var(--cream-dim)", fontSize: 12, marginRight: 4 }} aria-live="polite">
+                Tri par {STATUS_COLUMN_LABELS[tableSort]}
+              </span>
+              {!showCorbeille && <MemberTableExport members={filtered} accessibleMembers={accessibleMembers}
+                family={familyName} church={churchName} activeIndicators={exportIndicators} fullFamily={fullFamilyScope} />}
+              <button
+                type="button"
+                onClick={toggleTableFullscreen}
+                className="btn btn-outline btn-sm"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  height: 36,
+                  borderColor: isTableFullscreen ? "var(--red)" : "rgba(212, 175, 55, 0.3)",
+                  background: isTableFullscreen ? "rgba(239, 68, 68, 0.1)" : "rgba(212, 175, 55, 0.05)",
+                  color: isTableFullscreen ? "var(--red)" : "var(--gold)",
+                  fontSize: 12,
+                  fontWeight: 700
+                }}
+              >
+                {isTableFullscreen ? (
+                  <>
+                    <Minimize2 size={14} /> Quitter Plein Écran
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 size={14} /> Mode Plein Écran
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Table Container with Sticky Frozen Headers & First Column */}
@@ -1647,20 +1655,17 @@ function BergeriePage() {
                   </th>
 
                   {/* Est Baptisé avec filtre Oui/Non */}
-                  <th style={{ minWidth: 140 }}>
+                  <th style={{ minWidth: 140 }} aria-sort={tableSort === "baptism" ? "other" : undefined}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                       <span>Est Baptisé</span>
                       <CustomSelect
                         size="sm"
                         style={{ width: 85 }}
+                        ariaLabel="Filtrer et trier par baptême"
                         value={filterBaptise}
-                        onChange={setFilterBaptise}
+                        onChange={value => changeStatusFilter("baptism", value)}
                         searchable={false}
-                        options={[
-                          { value: "all", label: "Tous" },
-                          { value: "yes", label: "Oui" },
-                          { value: "no", label: "Non" }
-                        ]}
+                        options={TABLE_STATUS_FILTERS}
                       />
                     </div>
                   </th>
@@ -1669,20 +1674,17 @@ function BergeriePage() {
                   <th style={{ minWidth: 200 }}>Commentaire Baptême (Raison)</th>
 
                   {/* C.D.M avec filtre Oui/Non */}
-                  <th style={{ minWidth: 130 }}>
+                  <th style={{ minWidth: 130 }} aria-sort={tableSort === "cdm" ? "other" : undefined}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                       <span>C.D.M</span>
                       <CustomSelect
                         size="sm"
                         style={{ width: 85 }}
+                        ariaLabel="Filtrer et trier par CDM"
                         value={filterCDM}
-                        onChange={setFilterCDM}
+                        onChange={value => changeStatusFilter("cdm", value)}
                         searchable={false}
-                        options={[
-                          { value: "all", label: "Tous" },
-                          { value: "yes", label: "Oui" },
-                          { value: "no", label: "Non" }
-                        ]}
+                        options={TABLE_STATUS_FILTERS}
                       />
                     </div>
                   </th>
@@ -1721,10 +1723,7 @@ function BergeriePage() {
                         options={[
                           { value: "all", label: "Tous" },
                           { value: "none", label: "Aucune" },
-                          { value: "001", label: "001" },
-                          { value: "101", label: "101" },
-                          { value: "201", label: "201" },
-                          { value: "301", label: "301" }
+                          ...PCNC_CODES.map(code => ({ value: code, label: code }))
                         ]}
                       />
                     </div>
@@ -1734,20 +1733,17 @@ function BergeriePage() {
                   <th style={{ minWidth: 200 }}>Commentaire PCNC (Raison)</th>
 
                   {/* Est S.T.A.R avec filtre Oui/Non */}
-                  <th style={{ minWidth: 140 }}>
+                  <th style={{ minWidth: 140 }} aria-sort={tableSort === "star" ? "other" : undefined}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                       <span>Est S.T.A.R</span>
                       <CustomSelect
                         size="sm"
                         style={{ width: 85 }}
+                        ariaLabel="Filtrer et trier par S.T.A.R."
                         value={filterStar}
-                        onChange={setFilterStar}
+                        onChange={value => changeStatusFilter("star", value)}
                         searchable={false}
-                        options={[
-                          { value: "all", label: "Tous" },
-                          { value: "yes", label: "Oui" },
-                          { value: "no", label: "Non" }
-                        ]}
+                        options={TABLE_STATUS_FILTERS}
                       />
                     </div>
                   </th>
@@ -1834,28 +1830,17 @@ function BergeriePage() {
 
                         {/* Est Baptisé (oui/non) */}
                         <td style={{ textAlign: "center" }}>
-                          <select
-                            className="input"
-                            value={m.est_baptise ? "yes" : "no"}
-                            disabled={isReadOnly}
-                            onChange={(e) => {
-                              const isBaptise = e.target.value === "yes";
+                          <MemberStatusMark
+                            label={`Baptême de ${m.firstName} ${m.lastName}`}
+                            value={m.est_baptise}
+                            readOnly={isReadOnly}
+                            onChange={isBaptise => {
                               updateMemberField(m.id, { 
                                 est_baptise: isBaptise,
                                 commentaire_baptise: isBaptise ? "" : (m.commentaire_baptise || "")
                               });
                             }}
-                            style={{ 
-                              fontSize: 11, height: 32, padding: "0 6px", 
-                              background: m.est_baptise ? "var(--green-glow)" : "var(--red-glow)", 
-                              color: m.est_baptise ? "var(--green)" : "var(--red)",
-                              borderColor: m.est_baptise ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)",
-                              fontWeight: 700
-                            }}
-                          >
-                            <option value="yes" style={{ background: "var(--surface-solid)", color: "var(--green)" }}>Oui</option>
-                            <option value="no" style={{ background: "var(--surface-solid)", color: "var(--red)" }}>Non</option>
-                          </select>
+                          />
                         </td>
 
                         {/* Commentaire Baptême (Raison si pas baptisé) */}
@@ -1884,29 +1869,18 @@ function BergeriePage() {
 
                         {/* Cellule de maison (oui/non) */}
                         <td style={{ textAlign: "center" }}>
-                          <select
-                            className="input"
-                            value={m.est_cdm ? "yes" : "no"}
-                            disabled={isReadOnly}
-                            onChange={(e) => {
-                              const isCdm = e.target.value === "yes";
+                          <MemberStatusMark
+                            label={`CDM de ${m.firstName} ${m.lastName}`}
+                            value={m.est_cdm}
+                            readOnly={isReadOnly}
+                            onChange={isCdm => {
                               updateMemberField(m.id, { 
                                 est_cdm: isCdm,
                                 pilote_cdm: isCdm ? (m.pilote_cdm || "") : "",
                                 commentaire_cdm: !isCdm ? (m.commentaire_cdm || "") : ""
                               });
                             }}
-                            style={{ 
-                              fontSize: 11, height: 32, padding: "0 6px", 
-                              background: m.est_cdm ? "var(--green-glow)" : "var(--red-glow)", 
-                              color: m.est_cdm ? "var(--green)" : "var(--red)",
-                              borderColor: m.est_cdm ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)",
-                              fontWeight: 700
-                            }}
-                          >
-                            <option value="yes" style={{ background: "var(--surface-solid)", color: "var(--green)" }}>Oui</option>
-                            <option value="no" style={{ background: "var(--surface-solid)", color: "var(--red)" }}>Non</option>
-                          </select>
+                          />
                         </td>
 
                         {/* Nom du pilote CDM */}
@@ -1960,7 +1934,7 @@ function BergeriePage() {
                         {/* P.C.N.C (001, 101, 201, 301) */}
                         <td style={{ textAlign: "center" }}>
                           <div style={{ display: "flex", gap: 4, justifyContent: "center" }}>
-                            {["001", "101", "201", "301"].map(cls => {
+                            {PCNC_CODES.map(cls => {
                               const isChecked = (m.formations || []).includes(cls);
                               return (
                                 <button
@@ -2017,29 +1991,18 @@ function BergeriePage() {
 
                         {/* Est S.T.A.R (oui/non) */}
                         <td style={{ textAlign: "center" }}>
-                          <select
-                            className="input"
-                            value={m.est_star ? "yes" : "no"}
-                            disabled={isReadOnly}
-                            onChange={(e) => {
-                              const isStar = e.target.value === "yes";
+                          <MemberStatusMark
+                            label={`S.T.A.R. de ${m.firstName} ${m.lastName}`}
+                            value={m.est_star}
+                            readOnly={isReadOnly}
+                            onChange={isStar => {
                               updateMemberField(m.id, { 
                                 est_star: isStar,
                                 departement_star: isStar ? (m.departement_star === "Aucun" ? "" : (m.departement_star || "")) : "Aucun",
                                 commentaire_star: !isStar ? (m.commentaire_star || "") : ""
                               });
                             }}
-                            style={{ 
-                              fontSize: 11, height: 32, padding: "0 6px", 
-                              background: m.est_star ? "var(--sky-glow)" : "var(--red-glow)", 
-                              color: m.est_star ? "var(--sky)" : "var(--red)",
-                              borderColor: m.est_star ? "rgba(56, 189, 248, 0.3)" : "rgba(239, 68, 68, 0.3)",
-                              fontWeight: 700
-                            }}
-                          >
-                            <option value="yes" style={{ background: "var(--surface-solid)", color: "var(--sky)" }}>Oui</option>
-                            <option value="no" style={{ background: "var(--surface-solid)", color: "var(--red)" }}>Non</option>
-                          </select>
+                          />
                         </td>
 
                         {/* Département S.T.A.R */}

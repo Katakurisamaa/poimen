@@ -250,6 +250,20 @@
   transition: all 0.18s ease;
 }
 
+.clearArrivalDates {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.clearArrivalDates:hover { color: var(--cream); background: var(--gold-glow); }
+
 .arrivalFilterBtn:hover {
   border-color: var(--gold);
   background: var(--surface-soft);

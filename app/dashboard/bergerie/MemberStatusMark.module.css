@@ -1,0 +1,38 @@
+.mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  vertical-align: middle;
+  color: var(--green);
+  background: var(--green-glow);
+}
+
+.mark[data-status="no"] {
+  color: var(--red);
+  background: var(--red-glow);
+}
+
+.chevron { color: var(--cream-dim); }
+
+.control {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  color: var(--cream);
+  background: var(--surface-solid);
+}
+
+.mark:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}

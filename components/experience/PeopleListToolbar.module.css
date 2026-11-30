@@ -315,6 +315,48 @@
   .resultInfo > span { font-size: 12px; }
   .modes button { min-height: 44px; }
 }
+
+.compact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.compact .searchRow { max-width: none; width: 100%; }
+.compact .search { background: var(--surface-solid); box-shadow: none; }
+.compact .filterButton { display: inline-flex; background: var(--surface-solid); }
+.compact .filterButton[aria-expanded="true"] { background: var(--gold-glow); }
+
+.compact .filters {
+  display: none;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+
+.compact .filters[data-expanded="true"] { display: block; }
+.compact .filterGrid > div { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.compact .filterGrid > div > span:first-child { flex-basis: 100%; }
+.compact .filterGrid > div > div { max-width: 100%; }
+.compact .done { display: block; width: auto; padding-inline: 16px; }
+.compact .results { padding: 0 2px; margin: 1px 0 -3px; border: 0; }
+.compact .results[data-empty="true"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.compact .resultInfo { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.compact .resultInfo > span { font-size: 12px; }
+.compact :is(button, a):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+@media (max-width: 420px) {
+  .compact .search { padding-inline: 9px; gap: 6px; }
+  .compact .filterButton { padding-inline: 9px; gap: 5px; }
+  :global(html[data-theme]) :global(body) .compact .search input::placeholder { font-size: 12px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toolbar, .toolbar * { transition: none; }
 }

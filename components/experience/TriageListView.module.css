@@ -623,7 +623,6 @@
   white-space: nowrap;
   letter-spacing: 0.2px;
 }
-.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -1182,4 +1181,121 @@
 .guestDirectory .personMain { flex: 0 1 auto; }
 @media (max-width: 380px) {
   :global(html[data-theme]) :global(body) .guestDirectory :is(.btnVoirPlus, .btnEdit) { padding-inline: 9px; font-size: 11px; }
+}
+
+/* Suivi uses a single list surface, with the actions for each person alongside it. */
+.followup { min-width: 0; gap: 12px; }
+.followup .searchToolbar { gap: 6px 12px; }
+.followup .searchField {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: none;
+  background: var(--surface-solid);
+  box-shadow: none;
+}
+.followup .searchResultBadge { padding: 0 2px; border: 0; background: transparent; color: var(--muted); }
+.followup .searchResultBadge[data-empty="true"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.followup .cardsGrid {
+  container-type: inline-size;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-solid);
+}
+
+:global(html[data-theme]) :global(body) .followup .card {
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  min-width: 0;
+  padding: 14px clamp(14px, 2.2vw, 24px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:global(html[data-theme]) :global(body) .followup .card + .card { border-top: 1px solid var(--border); }
+:global(html[data-theme]) :global(body) .followup .card:first-child { border-radius: 17px 17px 0 0; }
+:global(html[data-theme]) :global(body) .followup .card:last-child { border-radius: 0 0 17px 17px; }
+:global(html[data-theme]) :global(body) .followup .card:only-child { border-radius: 17px; }
+.followup .personMain { flex: 1 1 260px; width: auto; align-items: flex-start; gap: 12px; }
+.followup .infoWrap { gap: 5px; }
+
+:global(html[data-theme]) :global(body) .followup .avatarCircle {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  border-color: color-mix(in srgb, var(--gold) 24%, var(--border));
+  background: var(--gold-glow);
+  color: color-mix(in srgb, var(--gold) 55%, var(--cream));
+  font: 700 20px/1 var(--font-display), Georgia, serif;
+}
+
+:global(html[data-theme]) :global(body) .followup .personFullName { color: var(--cream); font-size: 15px; font-weight: 750; }
+.followup .metaRow { gap: 4px 12px; font-size: 12px; line-height: 1.55; }
+.followup .contactLink { color: var(--cream-dim); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.followup .nameRow > span, .followup .directoryBadges > span { max-width: 100%; overflow-wrap: anywhere; }
+.followup .reportSnippet, .followup .callSnippet { overflow-wrap: anywhere; }
+.followup .actionsWrap { display: flex; flex: 0 1 auto; gap: 6px; width: auto; min-width: 0; max-width: 100%; }
+.followup .assignSelectTrigger { min-width: min(170px, 100%); }
+
+:global(html[data-theme]) :global(body) .followup .actionsWrap > button {
+  width: auto;
+  padding-inline: 12px;
+  border-radius: 10px;
+  box-shadow: none;
+  white-space: normal;
+}
+:global(html[data-theme]) :global(body) .followup .btnConserver {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-ink);
+}
+:global(html[data-theme]) :global(body) .followup .btnRetirer {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--cream-dim);
+}
+:global(html[data-theme]) :global(body) .followup .btnVoirPlus {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--cream);
+}
+:global(html[data-theme]) :global(body) .followup .actionsWrap > button:hover { border-color: var(--gold); }
+.followup .whatsappReminderStatus {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background: none !important;
+  color: var(--muted) !important;
+  white-space: normal;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.followup[data-mode="reminders"] .actionsWrap { flex-basis: min(340px, 100%); }
+
+:global(html[data-theme]) :global(body) .followupEmpty {
+  padding: clamp(26px, 5vw, 52px) 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-solid);
+}
+.followup .emptyState { border: 0; background: transparent; }
+
+@container (max-width: 640px) {
+  :global(html[data-theme]) :global(body) .followup .card { align-items: stretch; flex-direction: column; }
+  :global(html[data-theme]) :global(body) .followup .avatarCircle { width: 40px; height: 40px; border-radius: 12px; font-size: 17px; }
+  .followup .personMain, .followup .actionsWrap, .followup[data-mode="reminders"] .actionsWrap { flex-basis: auto; }
+  .followup .actionsWrap { align-self: stretch; justify-content: flex-start; }
+  .followup .assignSelectTrigger { flex: 1 1 160px; width: auto; }
+  .followup .whatsappReminderStatus { justify-content: flex-start; text-align: start; }
+}
+
+@media (max-width: 600px) {
+  :global(html[data-theme]) :global(body) .followup .searchField input { font-size: 16px !important; }
 }

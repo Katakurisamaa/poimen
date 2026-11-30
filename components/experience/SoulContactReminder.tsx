@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getActiveUserInfo, getActiveContext } from "@/lib/client-session";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
@@ -42,6 +43,10 @@ export interface UncontactedSoul {
 }
 
 export default function SoulContactReminder() {
+  const pathname = usePathname();
+  const context = getActiveContext();
+  const isSuperAdminSpace = context?.context_type === "super_admin" || pathname?.startsWith("/dashboard/admin");
+
   const [souls, setSouls] = useState<UncontactedSoul[]>([]);
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(true);
@@ -50,6 +55,8 @@ export default function SoulContactReminder() {
   const [phoneInput, setPhoneInput] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const { notify } = useFeedback();
+
+  if (isSuperAdminSpace) return null;
 
   // Helper to extract tentative status from commentaire_suivi
   const getTentativeInfo = useCallback((soul: UncontactedSoul) => {

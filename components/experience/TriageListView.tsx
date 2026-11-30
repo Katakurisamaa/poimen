@@ -35,6 +35,7 @@ interface TriageListViewProps {
   onDeleteGuest?: (guestId: string) => Promise<void>;
   onEditGuest?: (guest: any) => void;
   isLeader?: boolean;
+  followup?: boolean;
 }
 
 const formatDisplayDate = (d?: string) => {
@@ -114,7 +115,8 @@ export default function TriageListView({
   reminderHistoryAvailable = true,
   onDeleteGuest,
   onEditGuest,
-  isLeader = false
+  isLeader = false,
+  followup = false
 }: TriageListViewProps) {
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [activeMenuGuestId, setActiveMenuGuestId] = useState<string | null>(null);
@@ -211,7 +213,7 @@ export default function TriageListView({
 
   if (guests.length === 0) {
     return (
-      <div className={styles.emptyState}>
+      <div className={`${styles.emptyState} ${followup ? styles.followupEmpty : ""}`}>
         <div className={styles.emptyIcon}>
           {mode === "unassigned" && <ShieldCheck size={26} />}
           {mode === "my_assignments" && <UserCheck size={26} />}
@@ -222,7 +224,7 @@ export default function TriageListView({
         </div>
         <h3 className={styles.emptyTitle}>
           {mode === "unassigned" && "Aucun invité en attente d'affectation"}
-          {mode === "my_assignments" && "Toutes vos affectations sont traitées !"}
+          {mode === "my_assignments" && "Personne à contacter pour le moment"}
           {mode === "completed" && "Aucune personne fidélisée pour le moment"}
           {mode === "retired" && "Aucune personne dans Sans suite"}
           {mode === "all_guests" && "Aucun invité trouvé"}
@@ -230,7 +232,7 @@ export default function TriageListView({
         </h3>
         <p className={styles.emptySubtitle}>
           {mode === "unassigned" && "Tous les nouveaux arrivants ont déjà été attribués à un conseiller de l'équipe."}
-          {mode === "my_assignments" && "Vous n'avez aucune nouvelle personne en attente de premier contact. Vos âmes suivies se trouvent dans l'onglet 'Mes âmes'."}
+          {mode === "my_assignments" && "Les nouvelles personnes qui vous seront confiées apparaîtront ici."}
           {mode === "completed" && "Les personnes dont le conseiller a terminé le suivi apparaîtront ici et seront comptées parmi les personnes fidélisées."}
           {mode === "retired" && "Les personnes retirées suite à un premier contact sans suite apparaîtront ici avec leur rapport de clôture."}
           {mode === "all_guests" && "Aucune personne ne correspond à vos filtres ou aucun invité n'a encore été enregistré."}
@@ -241,14 +243,14 @@ export default function TriageListView({
   }
 
   return (
-    <div className={`${styles.container} ${mode === "all_guests" || mode === "reminders" ? styles.guestDirectory : ""}`}>
-      {mode !== "all_guests" && (
+    <div className={`${styles.container} ${followup ? styles.followup : mode === "all_guests" || mode === "reminders" ? styles.guestDirectory : ""}`} data-mode={mode}>
+      {(followup || mode !== "all_guests") && (
         <div className={styles.searchToolbar}>
-          <label className={styles.searchField}>
+          <div className={styles.searchField}>
             <Search size={18} aria-hidden="true" className={styles.searchIcon} />
-            <span className={styles.srOnly}>Rechercher dans cette liste</span>
             <input
               type="text"
+              aria-label="Rechercher par nom, téléphone ou e-mail"
               value={search}
               onChange={event => setSearch(event.target.value)}
               placeholder="Nom, téléphone ou e-mail…"
@@ -264,14 +266,14 @@ export default function TriageListView({
                 <X size={15} />
               </button>
             )}
-          </label>
-          <span className={styles.searchResultBadge} role="status">
-            {visibleGuests.length} résultat{visibleGuests.length > 1 ? "s" : ""}
+          </div>
+          <span className={styles.searchResultBadge} data-empty={followup && !query} role="status">
+            {(!followup || query) && `${visibleGuests.length} résultat${visibleGuests.length === 1 ? "" : "s"}`}
           </span>
         </div>
       )}
       {/* Summary info banner */}
-      <div className={styles.summaryBanner} hidden={mode === "all_guests"}>
+      <div className={styles.summaryBanner} hidden={followup || mode === "all_guests"}>
         <div className={styles.summaryText}>
           {mode === "unassigned" && (
             <>
@@ -319,13 +321,13 @@ export default function TriageListView({
           return (
             <div key={g.id} className={styles.card}>
               <div className={styles.personMain}>
-                <div className={styles.avatarCircle}>{initials}</div>
+                <div className={styles.avatarCircle} aria-hidden="true">{initials}</div>
                 <div className={styles.infoWrap}>
                   <div className={styles.nameRow}>
                     <span className={styles.personFullName}>
                       {g.civility} {g.firstName} {g.lastName}
                     </span>
-                    {g.age && <span className={styles.badgeAge}>{g.age}</span>}
+                    {!followup && g.age && <span className={styles.badgeAge}>{g.age}</span>}
                     {(mode === "retired" || mode === "completed") && (
                       <span className={mode === "completed" ? styles.badgeCompleted : styles.badgeMotif}>
                         {mode === "completed" ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} {motifLabel}
@@ -428,6 +430,7 @@ export default function TriageListView({
                         onChange={(val) => handleSelectCounselor(g.id, val)}
                         disabled={assigningId === g.id}
                         placeholder={assigningId === g.id ? "Affectation..." : "Affecter à..."}
+                        ariaLabel={`Affecter ${g.firstName} ${g.lastName} à un conseiller`}
                         options={counselorSelectOptions}
                         searchable={true}
                       />
@@ -482,6 +485,7 @@ export default function TriageListView({
                           onChange={(val) => handleSelectCounselor(g.id, val)}
                           disabled={assigningId === g.id}
                           placeholder={assigningId === g.id ? "Réaffectation..." : "Réaffecter à..."}
+                          ariaLabel={`Réaffecter ${g.firstName} ${g.lastName} à un conseiller`}
                           options={counselorSelectOptions}
                           searchable={true}
                         />

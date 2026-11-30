@@ -4,16 +4,16 @@ type Metric = { label: string; value: number };
 type Props = {
   total: number; totalLabel: string; brebis: number; calls: number; loyal: number;
   pcnc: number[]; pcncTotal: number; followup: Metric[]; engagement: Metric[];
-  participation: Metric[]; families?: Metric[];
+  participation: Metric[]; families?: Metric[]; compact?: boolean;
 };
-export default function PeopleStatistics({ total, totalLabel, brebis, calls, loyal, pcnc, pcncTotal, followup, engagement, participation, families }: Props) {
+export default function PeopleStatistics({ total, totalLabel, brebis, calls, loyal, pcnc, pcncTotal, followup, engagement, participation, families, compact = false }: Props) {
   const percent = (value: number) => total ? `${Math.round(value / total * 100)} %` : "—";
   const rows = (metrics: Metric[], rates = false) => <dl className={styles.rows}>{metrics.map(metric => <div key={metric.label} className={styles.row}>
     <dt>{metric.label}</dt><dd>{rates ? (total ? `${metric.value} %` : "—") : metric.value}</dd>
     {rates && <div className={styles.track} aria-hidden="true"><span style={{ width: `${total ? Math.max(0, Math.min(100, metric.value)) : 0}%` }} /></div>}
   </div>)}</dl>;
-  return <section className={styles.dashboard} aria-label="Statistiques des personnes">
-    <div className={styles.heading}><h2>Vue d’ensemble</h2><p>{total} personne{total !== 1 ? "s" : ""} dans la sélection actuelle</p></div>
+  return <section className={`${styles.dashboard} ${compact ? styles.compact : ""}`} aria-label="Statistiques des personnes">
+    {!compact && <div className={styles.heading}><h2>Vue d’ensemble</h2><p>{total} personne{total !== 1 ? "s" : ""} dans la sélection actuelle</p></div>}
     {total === 0 && <p className={styles.empty}>Aucune personne ne correspond aux filtres. Modifiez la période ou les critères pour afficher les statistiques.</p>}
     <div className={styles.summary}>
       {[{ label: totalLabel, value: total, detail: `${brebis} brebis confirmées` }, { label: "Appels aboutis", value: calls, detail: `${percent(calls)} de la sélection` }, { label: "Personnes fidélisées", value: loyal, detail: "Présence ≥ 45 % ou suivi terminé comme fidélisé" }].map(item => <article className={styles.kpi} key={item.label}><span>{item.label}</span><strong>{item.value}</strong><small>{item.detail}</small></article>)}
