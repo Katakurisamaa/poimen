@@ -4,6 +4,7 @@ import PwaRegister from "@/components/PwaRegister";
 import { siteMetadataBase } from "@/lib/site-metadata";
 import "./globals.css";
 import "./design-system.css";
+import "./cellules-theme.css";
 
 export const viewport: Viewport = {
   width: "device-width",

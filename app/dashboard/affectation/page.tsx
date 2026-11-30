@@ -3,11 +3,12 @@
 import { Suspense, useRef, useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { 
-  Search, Plus, UserPlus, Filter, CheckCircle2, XCircle, X, 
+  Search, Plus, CheckCircle2, XCircle, X,
   Calendar, CalendarDays, MapPin, Mail, Phone, User as UserIcon,
-  ChevronDown, ChevronUp, MoreHorizontal, Loader2, ListChecks, BarChart3,
-  LayoutGrid, Table as TableIcon, RotateCcw, Eye, FileText,
-  Clock, ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, Bell, Share2, Copy
+  ChevronDown, Loader2, Pencil,
+  Eye,
+  ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, Bell, Share2, Copy,
+  Home, RefreshCw
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { 
@@ -25,9 +26,10 @@ import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import PeopleStatistics from "@/components/experience/PeopleStatistics";
 import FamilyAssignment from "@/components/experience/FamilyAssignment";
-import IntegrationOverview from "@/components/experience/IntegrationOverview";
 import PeopleListToolbar from "@/components/experience/PeopleListToolbar";
 import styles from "./Affectation.module.css";
+import soulStyles from "./SoulsWorkspace.module.css";
+import { FollowupHeading, FollowupViewNav, SoulListEmpty, SoulListRow } from "./SoulsWorkspace";
 import shareStyles from "./AssignmentSharing.module.css";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import GuestRegistrationFields, { emptyGuestRegistration } from "@/components/invites/GuestRegistrationFields";
@@ -42,6 +44,9 @@ import RetireGuestModal, { type RetirePayload } from "@/components/experience/Re
 import TriageListView from "@/components/experience/TriageListView";
 import CounselorCrWhatsAppModal from "@/components/experience/CounselorCrWhatsAppModal";
 import CounselorNotificationWhatsAppModal from "@/components/experience/CounselorNotificationWhatsAppModal";
+import GuestCellReferralModal from "@/components/cellules/GuestCellReferralModal";
+import GuestCellReferralCard from "@/components/cellules/GuestCellReferralCard";
+import { listGuestHouseCellReferrals } from "@/app/actions/cellules";
 import {
   formatReminderTimestamp,
   getReminderEligibility,
@@ -107,6 +112,9 @@ const getPcncStage = (g: Guest) => {
 };
 
 
+
+const initialsForGuest = ({ firstName, lastName }: { firstName?: string | null; lastName?: string | null }) =>
+  `${firstName?.trim().charAt(0) ?? ""}${lastName?.trim().charAt(0) ?? ""}`.toLocaleUpperCase("fr-BE");
 
 interface Guest {
   id: string;
@@ -298,6 +306,7 @@ function AffectationPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [search, setSearch] = useState("");
+  const [completedSearch, setCompletedSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   useEffect(() => { if (isAddModalOpen) setFormError(""); }, [isAddModalOpen]);
@@ -325,16 +334,7 @@ function AffectationPage() {
   const [familyServiceHiddenGuestIds, setFamilyServiceHiddenGuestIds] = useState<string[]>([]);
   const assignmentShareFromDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareStartDate;
   const assignmentShareThroughDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareEndDate;
-  const navSwitcherRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (navSwitcherRef.current) {
-      const activeBtn = navSwitcherRef.current.querySelector<HTMLButtonElement>('.invite-view-option.active');
-      if (activeBtn) {
-        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
-    }
-  }, [currentView]);
+  const isMySouls = currentView === "my_souls";
 
   const viewMeta: Record<ViewTab, { title: string; subtitle: string }> = {
     unassigned: {
@@ -347,7 +347,7 @@ function AffectationPage() {
     },
     my_souls: {
       title: "Mes âmes",
-      subtitle: "Les âmes que vous accompagnez et les prochaines étapes de leur parcours."
+      subtitle: "Retrouvez les personnes que vous accompagnez et leur prochaine étape."
     },
     all_souls: {
       title: "Suivi de l’équipe",
@@ -355,14 +355,14 @@ function AffectationPage() {
     },
     assignments: {
       title: "Affectations",
-      subtitle: "Consultez les affectations et partagez les fiches avec les conseillers ou la famille de service."
+      subtitle: "Préparez un lien pour les conseillers ou la famille de service."
     },
     reminders: {
       title: "Relances WhatsApp",
-      subtitle: "Préparez les relances au moment opportun et consultez leur historique."
+      subtitle: "Les relances les plus anciennes apparaissent en premier."
     },
     completed: {
-      title: "Âmes fidélisées",
+      title: "Fidélisés",
       subtitle: "Disciples ayant terminé leur parcours d’accompagnement et intégrés."
     },
     retired: {
@@ -370,8 +370,8 @@ function AffectationPage() {
       subtitle: "Historique des personnes dont le suivi a été clôturé."
     },
     stats: {
-      title: "Statistiques du suivi",
-      subtitle: "Indicateurs de qualification, progression et taux de fidélisation."
+      title: "Statistiques",
+      subtitle: "Parcours, présences et progression des personnes suivies."
     }
   };
   const [selectedArrivalGuest, setSelectedArrivalGuest] = useState<Guest | null>(null);
@@ -381,6 +381,8 @@ function AffectationPage() {
   const [cdmHostFirstNameDraft, setCdmHostFirstNameDraft] = useState("");
   const [cdmHostError, setCdmHostError] = useState("");
   const [isSavingCdmHost, setIsSavingCdmHost] = useState(false);
+  const [cellReferralGuest, setCellReferralGuest] = useState<Guest | null>(null);
+  const [cellReferrals, setCellReferrals] = useState<Record<string, { cellId: string; cellName: string; status: string }>>({});
   const [starDepartmentPromptGuestId, setStarDepartmentPromptGuestId] = useState<string | null>(null);
   const [starDepartmentDraft, setStarDepartmentDraft] = useState("");
   const [starDepartmentError, setStarDepartmentError] = useState("");
@@ -447,6 +449,22 @@ function AffectationPage() {
     } catch { return null; }
   });
   const reminderLog = useCounselorWhatsAppReminderLog(churchId);
+  const [cellSyncedAttendance, setCellSyncedAttendance] = useState<Record<string, string[]>>({});
+  const cellSyncedAttendanceRef = useRef<Record<string, string[]>>({});
+
+  const mergeSyncedAttendance = (list: Guest[], syncedMap: Record<string, string[]>) => {
+    if (!Object.keys(syncedMap).length) return list;
+    return list.map(g => {
+      const dates = syncedMap[g.id];
+      if (!dates?.length) return g;
+      const missing = dates.filter(d => !g.attendance?.[d]);
+      if (!missing.length) return g;
+      const nextAtt = { ...(g.attendance || {}) };
+      for (const d of missing) nextAtt[d] = true;
+      return { ...g, attendance: nextAtt };
+    });
+  };
+
   const [familyId, setFamilyId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     const ctx = getActiveContext();
@@ -458,6 +476,32 @@ function AffectationPage() {
   });
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState<Guest[]>([]);
+
+  useEffect(() => {
+    if (!churchId) return;
+    let cancelled = false;
+    const refreshCellSync = () => {
+      void listGuestHouseCellReferrals(churchId).then(res => {
+        if (cancelled || !res.success) return;
+        setCellReferrals(res.referrals || {});
+        const synced = res.syncedAttendance || {};
+        cellSyncedAttendanceRef.current = synced;
+        setCellSyncedAttendance(synced);
+        if (Object.keys(synced).length > 0) {
+          setGuests(prev => mergeSyncedAttendance(prev, synced));
+        }
+      }).catch(() => {});
+    };
+    refreshCellSync();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshCellSync();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [churchId]);
   const personView = usePeopleView(guests);
   const [responsibles, setResponsibles] = useState<string[]>(["Non assigné"]);
   const [isConseiller, setIsConseiller] = useState(() => {
@@ -907,7 +951,7 @@ function AffectationPage() {
         if (churchId) {
           const res = await getIntegrationInvites(churchId);
           if (res.success && res.invites) {
-            setGuests(res.invites.map(mapDbGuestToGuest));
+            setGuests(mergeSyncedAttendance(res.invites.map(mapDbGuestToGuest), cellSyncedAttendanceRef.current));
             if (res.canDispatchAll !== undefined) {
               setCanDispatchAll(Boolean(res.canDispatchAll));
             }
@@ -937,7 +981,7 @@ function AffectationPage() {
       if (error) {
         console.error("Error fetching guests:", error?.message || error?.details || error);
       } else {
-        setGuests((dbGuests || []).map(mapDbGuestToGuest));
+        setGuests(mergeSyncedAttendance((dbGuests || []).map(mapDbGuestToGuest), cellSyncedAttendanceRef.current));
       }
     } finally {
       isFetchingRef.current = false;
@@ -2080,7 +2124,7 @@ function AffectationPage() {
       const matchesFamily = currentView === "reminders" || familyFilter === "all" ||
         (familyFilter === "AUCUNE" ? (guestFamily === "AUCUNE" || !g.famille_disciple) : (guestFamily.toLowerCase() === familyFilter.toLowerCase()));
 
-      const matchesCounselor = selectedCounselorFilter === "all" ||
+      const matchesCounselor = currentView === "my_souls" || selectedCounselorFilter === "all" ||
         g.assigned_to === selectedCounselorFilter ||
         Boolean(selectedCounselorObj && g.responsible && g.responsible.toLowerCase() === selectedCounselorObj.display_name.toLowerCase());
 
@@ -2206,8 +2250,8 @@ function AffectationPage() {
     : 0;
 
   const isAnyFilterActive = useMemo(() => {
-    return search.trim() !== "" || arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all" || localChurchFilter !== "all" || familyFilter !== "all" || selectedCounselorFilter !== "all";
-  }, [search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter]);
+    return search.trim() !== "" || arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all" || localChurchFilter !== "all" || familyFilter !== "all" || (!isMySouls && selectedCounselorFilter !== "all");
+  }, [search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, isMySouls]);
 
   const resetAllFilters = () => {
     setSearch("");
@@ -2217,6 +2261,12 @@ function AffectationPage() {
     setLocalChurchFilter("all");
     setFamilyFilter("all");
     setSelectedCounselorFilter("all");
+  };
+
+  const openNewGuest = () => {
+    setNewGuest({ ...emptyGuestRegistration(), responsible: userName || "" });
+    setEditingGuestId(null);
+    setIsAddModalOpen(true);
   };
 
   const brebisCount = filtered.filter(g => g.status === "Brebi").length;
@@ -2263,64 +2313,205 @@ function AffectationPage() {
     );
   }
 
+
+  const listFilterCount =
+    Number(arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all") +
+    Number(localChurchFilter !== "all") +
+    Number(familyFilter !== "all") +
+    Number(!isMySouls && selectedCounselorFilter !== "all");
+  const presencePeriod = selectedMonth === -1
+    ? "toute l’année"
+    : new Date(selectedYear, selectedMonth).toLocaleDateString("fr-BE", { month: "long" });
+  const peopleToolbar = (
+    <PeopleListToolbar
+      key={currentView}
+      compact
+      search={search}
+      onSearch={setSearch}
+      countLabel={isAnyFilterActive || personView.filter ? `${filtered.length} résultat${filtered.length === 1 ? "" : "s"}` : ""}
+      activeCount={listFilterCount}
+      onReset={resetAllFilters}
+      period={`Présences : ${presencePeriod} ${selectedYear}`}
+    >
+      <div className={styles.filterChip} role="group" aria-label="Date d’arrivée">
+        <span className={styles.filterLabel}><Calendar size={12} /> Arrivée</span>
+        <button
+          type="button"
+          onClick={() => setIsArrivalDateModalOpen(true)}
+          className={`${styles.arrivalFilterBtn} ${arrivalDatesFilter.length > 0 ? styles.arrivalFilterBtnActive : ""}`}
+          aria-label={arrivalDatesFilter.length > 0 ? `Dates d’arrivée sélectionnées : ${arrivalDatesFilter.length}` : "Choisir les dates d’arrivée"}
+        >
+          <CalendarDays size={13} style={{ color: "var(--gold)" }} />
+          <span>
+            {arrivalDatesFilter.length === 0
+              ? "Toutes dates"
+              : arrivalDatesFilter.length === 1
+              ? formatDisplayDate(arrivalDatesFilter[0])
+              : `${arrivalDatesFilter.length} dates`}
+          </span>
+        </button>
+        {arrivalDatesFilter.length > 0 && (
+          <button
+            type="button"
+            className={styles.clearArrivalDates}
+            onClick={() => setArrivalDatesFilter([])}
+            aria-label="Effacer les dates d’arrivée"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+        <CustomSelect
+          size="sm"
+          ariaLabel="Mois d’arrivée"
+          style={{ minWidth: 120 }} value={arrivalMonth}
+          onChange={setArrivalMonth}
+          searchable={false}
+          options={[
+            { value: "all", label: "Tous mois" },
+            ...["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => ({
+              value: i.toString(),
+              label: m
+            }))
+          ]}
+        />
+        <CustomSelect
+          size="sm"
+          ariaLabel="Année d’arrivée"
+          style={{ minWidth: 125 }} value={arrivalYear}
+          onChange={setArrivalYear}
+          searchable={false}
+          options={[
+            { value: "all", label: "Toutes années" },
+            ...availableYears.map(y => ({ value: y, label: y }))
+          ]}
+        />
+      </div>
+
+      <div className={styles.filterChip} role="group" aria-label="Période des présences">
+        <span className={styles.filterLabel}>Présences</span>
+        <CustomSelect
+          size="sm"
+          ariaLabel="Mois des présences"
+          style={{ minWidth: 120 }} value={selectedMonth.toString()}
+          onChange={val => setSelectedMonth(parseInt(val, 10))}
+          searchable={false}
+          options={[
+            { value: "-1", label: "Tous mois" },
+            ...["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => ({
+              value: i.toString(),
+              label: m
+            }))
+          ]}
+        />
+        <CustomSelect
+          size="sm"
+          ariaLabel="Année des présences"
+          style={{ minWidth: 95 }} value={selectedYear.toString()}
+          onChange={val => setSelectedYear(parseInt(val, 10))}
+          searchable={false}
+          options={availableYears.map(y => ({ value: y, label: y }))}
+        />
+      </div>
+
+      <div className={styles.filterChip} role="group" aria-label="Église locale">
+        <span className={styles.filterLabel}>Église locale</span>
+        <CustomSelect
+          size="sm"
+          ariaLabel="Filtrer par église locale"
+          style={{ minWidth: 145 }} value={localChurchFilter}
+          onChange={setLocalChurchFilter}
+          searchable={false}
+          options={[
+            { value: "all", label: "Tous (avec/sans)" },
+            { value: "no", label: "Sans église" },
+            { value: "yes", label: "Avec église" }
+          ]}
+        />
+      </div>
+
+      <div className={styles.filterChip} role="group" aria-label="Famille de disciples">
+        <span className={styles.filterLabel}>Famille de disciples</span>
+        <CustomSelect
+          size="sm"
+          ariaLabel="Filtrer par famille de disciples"
+          style={{ minWidth: 155 }} value={familyFilter}
+          onChange={setFamilyFilter}
+          searchable={availableFamilies.length >= 8}
+          options={[
+            { value: "all", label: "Toutes familles" },
+            { value: "AUCUNE", label: "AUCUNE (Non affectée)" },
+            ...availableFamilies.map(fam => ({ value: fam, label: fam }))
+          ]}
+        />
+      </div>
+      {canViewCr && !isMySouls && (
+        <div className={styles.filterChip} role="group" aria-label="Conseiller">
+          <span className={styles.filterLabel}>Conseiller</span>
+          <CustomSelect
+            size="sm"
+            ariaLabel="Filtrer par conseiller"
+            style={{ minWidth: 175 }}
+            value={selectedCounselorFilter}
+            onChange={setSelectedCounselorFilter}
+            searchable={counselors.length >= 6}
+            options={[
+              { value: "all", label: "Tous les conseillers" },
+              ...counselors.map(counselor => ({ value: counselor.id, label: counselor.display_name }))
+            ]}
+          />
+        </div>
+      )}
+    </PeopleListToolbar>
+  );
+
+  const completedQuery = completedSearch.trim().toLocaleLowerCase("fr-BE");
+  const visibleCompleted = completedGuests.filter(guest =>
+    `${guest.firstName} ${guest.lastName}`.toLocaleLowerCase("fr-BE").includes(completedQuery)
+  );
+  const personCount = (count: number) => `${count} personne${count === 1 ? "" : "s"}`;
+  const viewCounts: Partial<Record<ViewTab, string>> = {
+    my_souls: `${personCount(mySoulsCount)} en suivi`,
+    my_assignments: `${personCount(myPendingGuests.length)} à contacter`,
+    unassigned: `${personCount(unassignedGuests.length)} à confier à un conseiller`,
+    all_souls: `${personCount(allSoulsCount)} dans le suivi de l’équipe`,
+    completed: `${personCount(completedGuests.length)} dont le suivi est terminé`,
+    retired: `${retiredGuests.length} dossier${retiredGuests.length === 1 ? "" : "s"} clôturé${retiredGuests.length === 1 ? "" : "s"}`,
+  };
+  const viewDescription = viewCounts[currentView] ?? viewMeta[currentView].subtitle;
+
   return (
-    <div className="people-screen integration-people-screen" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+    <div className={`people-screen integration-people-screen ${soulStyles.workspace}`}>
       
       {personView.requestedId && !personView.selected && !loading && <div className="ux-list-context"><span>Cette fiche n’est pas disponible dans la liste actuelle.</span><button type="button" onClick={personView.closePerson}>Fermer</button></div>}
       {personView.selected && <GuestArrivalDetailsModal isOpen guest={personView.selected} onClose={personView.closePerson} />}
       {personView.filter && <div className="ux-list-context"><span>{personView.filter === "contact" ? "Premiers contacts à établir" : "Invités sans responsable"}</span><button type="button" onClick={personView.clearFilter}>Afficher tout</button></div>}
-      {/* Header */}
-      {/* Read-only banner for Conseiller */}
-      {isConseiller && (
-        <div className="glass glass-compact fade-in" style={{ background: "rgba(16, 185, 129, 0.04)", borderColor: "rgba(16, 185, 129, 0.25)", display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--green)", boxShadow: "0 0 10px var(--green)" }} />
-          <span style={{ fontSize: 11, color: "var(--green)", fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase" }}>Mode Conseiller — Saisie des suivis autorisée</span>
-        </div>
-      )}
+      <FollowupViewNav<ViewTab>
+        current={currentView}
+        onSelect={view => { setExpandedId(null); setCurrentView(view); }}
+        primary={[
+          { id: "my_souls", label: "Mes âmes" },
+          { id: "my_assignments", label: "À contacter", count: myPendingGuests.length },
+        ]}
+        secondary={[
+          ...(canViewCr ? [
+            { id: "unassigned", label: "À affecter", count: unassignedGuests.length },
+            { id: "assignments", label: "Affectations" },
+            { id: "all_souls", label: "Suivi de l’équipe", count: allSoulsCount },
+          ] as const : []),
+          { id: "reminders", label: "Relances WhatsApp" },
+          { id: "completed", label: "Fidélisés", count: completedGuests.length },
+          { id: "retired", label: "Sans suite", count: retiredGuests.length },
+          { id: "stats", label: "Statistiques" },
+        ]}
+      />
 
-      <div className="page-header fade-in people-page-header">
-        <div>
-          <h2 className="page-title">{viewMeta[currentView]?.title || "Mes âmes"}</h2>
-          <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-            {viewMeta[currentView]?.subtitle || "Vos premiers contacts, les âmes que vous accompagnez et les prochaines étapes de leur parcours."}
-          </p>
-        </div>
-        <div className="people-page-actions">
-          {canViewCr && <details className="people-tools" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}><summary>Plus d’actions <ChevronDown size={14} /></summary><div className="people-tools-menu" onClick={event => { const menu = event.currentTarget.closest("details"); menu?.removeAttribute("open"); menu?.querySelector("summary")?.focus(); }}>
-          {canViewCr && (
-            <button 
-              type="button"
-              className="btn btn-outline btn-sm" 
-              style={{ borderColor: "rgba(212,175,55,0.4)", color: "var(--gold-light)", display: "flex", alignItems: "center", gap: 6 }}
-              onClick={() => setIsCrModalOpen(true)}
-              title="Compte-Rendu Call Center pour le Pasteur (Responsable, Second, Affectations)"
-            >
-              <FileText size={14} /> CR Call Center
-            </button>
-          )}
-          </div></details>}
-          {isIntegrationOrCounselor && (
-            <button 
-              type="button" 
-              className="btn btn-outline btn-sm" 
-              style={{ borderColor: "rgba(37, 211, 102, 0.45)", color: "#25d366", display: "inline-flex", alignItems: "center", gap: 6 }}
-              onClick={() => handleOpenCrWhatsApp(null)}
-              title="Générer mon compte-rendu WhatsApp (individuel ou groupé)"
-            >
-              <MessageSquare size={14} /> Mon CR WhatsApp
-            </button>
-          )}
-          {isIntegrationOrCounselor && (
-            <button className="btn btn-primary btn-sm" onClick={() => {
-              setNewGuest({ ...emptyGuestRegistration(), responsible: userName || "" });
-              setEditingGuestId(null);
-              setIsAddModalOpen(true);
-            }}>
-              <Plus size={16} /> Nouvelle âme
-            </button>
-          )}
-        </div>
-      </div>
+      <FollowupHeading
+        title={viewMeta[currentView].title}
+        description={viewDescription}
+        onAdd={isIntegrationOrCounselor ? openNewGuest : undefined}
+        onWhatsApp={isIntegrationOrCounselor ? () => handleOpenCrWhatsApp(null) : undefined}
+        onReport={canViewCr ? () => setIsCrModalOpen(true) : undefined}
+      />
 
           {typeof window !== "undefined" && isAddModalOpen && createPortal(
             <div className="modal-overlay">
@@ -2370,315 +2561,26 @@ function AffectationPage() {
           />
 
 
-      <IntegrationOverview items={[
-        { label: "À contacter", value: myPendingGuests.length, detail: "Mes nouveaux premiers contacts", icon: <Phone size={16} />, onClick: () => setCurrentView("my_assignments") },
-        { label: "Mes âmes", value: mySoulsCount, detail: "Mon accompagnement en cours", icon: <UserCheck size={16} />, onClick: () => setCurrentView("my_souls") },
-        (isIntegrationLeader || canDispatchAll)
-          ? { label: "À affecter", value: unassignedGuests.length, detail: "Invités à confier à un conseiller", icon: <UserPlus size={16} />, onClick: () => setCurrentView("unassigned") }
-          : { label: "Sans suite", value: retiredGuests.length, detail: "Historique des dossiers clôturés", icon: <Clock size={16} />, onClick: () => setCurrentView("retired") }
-      ]} />
-      {/* View Switcher Tabs */}
-      <div ref={navSwitcherRef} className="invite-view-switcher integration-workflow-nav" role="group" aria-label="Étapes du suivi des âmes">
-        {/* Tab 1: À affecter (Leader & dispatch only) */}
-        {(isIntegrationLeader || canDispatchAll) && (
-          <button 
-            type="button"
-            onClick={() => setCurrentView('unassigned')}
-            aria-pressed={currentView === 'unassigned'} 
-            className={`invite-view-option ${currentView === 'unassigned' ? 'active' : ''}`}
-          >
-            <span className="invite-view-icon"><UserPlus size={18} /></span>
-            <span className="invite-view-copy">
-              <span className="invite-view-title">
-                <span className="invite-view-label">À affecter</span>
-                {unassignedGuests.length > 0 && <span className="invite-view-count-badge warning">{unassignedGuests.length}</span>}
-              </span>
-              <span className="invite-view-subtitle">Non encore attribués</span>
-            </span>
-          </button>
-        )}
-
-        {(isIntegrationLeader || canDispatchAll) && (
-          <button
-            type="button"
-            onClick={() => setCurrentView('assignments')}
-            aria-pressed={currentView === 'assignments'}
-            className={`invite-view-option ${currentView === 'assignments' ? 'active' : ''}`}
-          >
-            <span className="invite-view-icon"><Share2 size={18} /></span>
-            <span className="invite-view-copy">
-              <span className="invite-view-title"><span className="invite-view-label">Affectations</span></span>
-              <span className="invite-view-subtitle">Partager par date sur WhatsApp</span>
-            </span>
-          </button>
-        )}
-
-        {/* Tab 2: Mes affectations (Conseillers & Leaders) */}
-        <button
-          type="button"
-          onClick={() => setCurrentView('my_assignments')}
-          aria-pressed={currentView === 'my_assignments'} 
-          className={`invite-view-option ${currentView === 'my_assignments' ? 'active' : ''}`}
-        >
-          <span className="invite-view-icon"><UserCheck size={18} /></span>
-          <span className="invite-view-copy">
-            <span className="invite-view-title">
-              <span className="invite-view-label">À contacter</span>
-              {myPendingGuests.length > 0 && <span className="invite-view-count-badge danger">{myPendingGuests.length}</span>}
-            </span>
-            <span className="invite-view-subtitle">En attente de 1er contact</span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCurrentView('reminders')}
-          aria-pressed={currentView === 'reminders'}
-          className={`invite-view-option ${currentView === 'reminders' ? 'active' : ''}`}
-        >
-          <span className="invite-view-icon"><Bell size={18} /></span>
-          <span className="invite-view-copy">
-            <span className="invite-view-title">
-              <span className="invite-view-label">Relances</span>
-            </span>
-            <span className="invite-view-subtitle">Historique et préparation WhatsApp</span>
-          </span>
-        </button>
-
-        {/* Tab 3: Mes âmes (Toujours présent pour chaque utilisateur) */}
-        <button
-          type="button"
-          onClick={() => {
-            setCurrentView('my_souls');
-            if (selectedMonth === -1) {
-              setSelectedMonth(new Date().getMonth());
-            }
-          }}
-          aria-pressed={currentView === 'my_souls'} 
-          className={`invite-view-option ${currentView === 'my_souls' ? 'active' : ''}`}
-        >
-          <span className="invite-view-icon"><ListChecks size={18} /></span>
-          <span className="invite-view-copy">
-            <span className="invite-view-title">
-              <span className="invite-view-label">Mes âmes</span>
-              {mySoulsCount > 0 && <span className="invite-view-count-badge gold">{mySoulsCount}</span>}
-            </span>
-            <span className="invite-view-subtitle">Mon suivi spirituel actif</span>
-          </span>
-        </button>
-
-        {/* Tab 4: Toutes les âmes (Leader & dispatch only) */}
-        {(isIntegrationLeader || canDispatchAll) && (
-          <button 
-            type="button"
-            onClick={() => {
-              setCurrentView('all_souls');
-              if (selectedMonth === -1) {
-                setSelectedMonth(new Date().getMonth());
-              }
-            }}
-            aria-pressed={currentView === 'all_souls'} 
-            className={`invite-view-option ${currentView === 'all_souls' ? 'active' : ''}`}
-          >
-            <span className="invite-view-icon"><Users size={18} /></span>
-            <span className="invite-view-copy">
-              <span className="invite-view-title">
-                <span className="invite-view-label">Suivi de l’équipe</span>
-                {allSoulsCount > 0 && <span className="invite-view-count-badge gold">{allSoulsCount}</span>}
-              </span>
-              <span className="invite-view-subtitle">Vue globale de l&apos;équipe</span>
-            </span>
-          </button>
-        )}
-
-        {/* Tab: Fidélisés (accompagnement terminé) */}
-        <button
-          type="button"
-          onClick={() => setCurrentView('completed')}
-          aria-pressed={currentView === 'completed'}
-          className={`invite-view-option ${currentView === 'completed' ? 'active' : ''}`}
-        >
-          <span className="invite-view-icon"><CheckCircle2 size={18} /></span>
-          <span className="invite-view-copy">
-            <span className="invite-view-title">
-              <span className="invite-view-label">Fidélisés</span>
-              {completedGuests.length > 0 && <span className="invite-view-count-badge gold">{completedGuests.length}</span>}
-            </span>
-            <span className="invite-view-subtitle">Suivi terminé</span>
-          </span>
-        </button>
-
-        {/* Tab: Sans suite (dossiers clôturés sans fidélisation) */}
-        <button 
-          type="button"
-          onClick={() => setCurrentView('retired')}
-          aria-pressed={currentView === 'retired'} 
-          className={`invite-view-option ${currentView === 'retired' ? 'active' : ''}`}
-        >
-          <span className="invite-view-icon"><Clock size={18} /></span>
-          <span className="invite-view-copy">
-            <span className="invite-view-title">
-              <span className="invite-view-label">Sans suite</span>
-              {retiredGuests.length > 0 && <span className="invite-view-count-badge neutral">{retiredGuests.length}</span>}
-            </span>
-            <span className="invite-view-subtitle">Dossiers clôturés</span>
-          </span>
-        </button>
-
-        {/* Tab 5: Statistiques */}
-        <button 
-          type="button"
-          onClick={() => setCurrentView('stats')}
-          aria-pressed={currentView === 'stats'} 
-          className={`invite-view-option ${currentView === 'stats' ? 'active' : ''}`}
-        >
-          <span className="invite-view-icon"><BarChart3 size={18} /></span>
-          <span className="invite-view-copy">
-            <span className="invite-view-title">
-              <span className="invite-view-label">Statistiques</span>
-            </span>
-            <span className="invite-view-subtitle">Suivi et progression</span>
-          </span>
-        </button>
-      </div>
-
-      {/* Filters in Stats View */}
-      {currentView === 'stats' && (
-        <div className="people-stat-filters" aria-label="Filtres des statistiques">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 11, color: "var(--gold-light)", fontWeight: 700, letterSpacing: "0.5px" }}>ARRIVÉE</span>
-            <button
-              type="button"
-              onClick={() => setIsArrivalDateModalOpen(true)}
-              className={`${styles.arrivalFilterBtn} ${arrivalDatesFilter.length > 0 ? styles.arrivalFilterBtnActive : ""}`}
-              title="Sélectionner les dates d'arrivée via modale personnalisée"
-            >
-              <Calendar size={13} style={{ color: "var(--gold)" }} />
-              <span>
-                {arrivalDatesFilter.length === 0
-                  ? "Toutes dates"
-                  : arrivalDatesFilter.length === 1
-                  ? formatDisplayDate(arrivalDatesFilter[0])
-                  : `${arrivalDatesFilter.length} dates`}
-              </span>
-              {arrivalDatesFilter.length > 0 && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setArrivalDatesFilter([]);
-                  }}
-                  style={{ display: "inline-flex", alignItems: "center", padding: "1px 3px", borderRadius: 4, cursor: "pointer" }}
-                  title="Effacer"
-                >
-                  <X size={12} />
-                </span>
-              )}
-            </button>
-            <CustomSelect
-              size="sm"
-              style={{ minWidth: 140 }} value={arrivalMonth}
-              onChange={setArrivalMonth}
-              searchable={false}
-              options={[
-                { value: "all", label: "Tous les mois" },
-                ...["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => ({
-                  value: i.toString(),
-                  label: m
-                }))
-              ]}
-            />
-            <CustomSelect
-              size="sm"
-              style={{ minWidth: 125 }} value={arrivalYear}
-              onChange={setArrivalYear}
-              searchable={false}
-              options={[
-                { value: "all", label: "Toutes années" },
-                ...availableYears.map(y => ({ value: y, label: y }))
-              ]}
-            />
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 11, color: "var(--gold-light)", fontWeight: 700, letterSpacing: "0.5px" }}>PRÉSENCES</span>
-            <CustomSelect
-              size="sm"
-              style={{ minWidth: 140 }} value={selectedMonth.toString()}
-              onChange={val => setSelectedMonth(parseInt(val, 10))}
-              searchable={false}
-              options={[
-                { value: "-1", label: "Tous les mois" },
-                ...["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => ({
-                  value: i.toString(),
-                  label: m
-                }))
-              ]}
-            />
-            <CustomSelect
-              size="sm"
-              style={{ minWidth: 105 }} value={selectedYear.toString()}
-              onChange={val => setSelectedYear(parseInt(val, 10))}
-              searchable={false}
-              options={availableYears.map(y => ({ value: y, label: y }))}
-            />
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 11, color: "var(--gold-light)", fontWeight: 700, letterSpacing: "0.5px" }}>ÉGLISE LOCALE</span>
-            <CustomSelect
-              size="sm"
-              style={{ minWidth: 165 }} value={localChurchFilter}
-              onChange={setLocalChurchFilter}
-              searchable={false}
-              options={[
-                { value: "all", label: "Tous (avec/sans)" },
-                { value: "yes", label: "Avec église" },
-                { value: "no", label: "Sans église" }
-              ]}
-            />
-          </div>
-          {(isIntegrationLeader || canDispatchAll) && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 11, color: "var(--gold-light)", fontWeight: 700, letterSpacing: "0.5px" }}>CONSEILLER</span>
-              <CustomSelect
-                size="sm"
-                style={{ minWidth: 200 }} value={selectedCounselorFilter}
-                onChange={setSelectedCounselorFilter}
-                searchable={counselors.length >= 6}
-                options={[
-                  { value: "all", label: "Tous les conseillers" },
-                  ...counselors.map(c => ({ value: c.id, label: c.display_name }))
-                ]}
-              />
-            </div>
-          )}
-        </div>
-      )}
 
       {currentView === 'assignments' ? (
         <section className={shareStyles.workspace} aria-label="Affectations partagées">
           <div className={shareStyles.audiencePicker} role="group" aria-label="Destinataires du partage">
             <button type="button" aria-pressed={shareAudience === "counselors"} onClick={() => setShareAudience("counselors")} className={`${shareStyles.audienceOption} ${shareAudience === "counselors" ? shareStyles.selectedAudience : ""}`}>
-              <span className={shareStyles.audienceIcon}><UserCheck size={21} /></span>
-              <span><strong>Conseillers</strong><small>Affectations individuelles</small></span>
-              <span className={shareStyles.selectionDot} aria-hidden="true" />
+              <UserCheck size={17} aria-hidden="true" /> Conseillers
             </button>
             {canViewCr && <button type="button" aria-pressed={shareAudience === "family"} onClick={() => setShareAudience("family")} className={`${shareStyles.audienceOption} ${shareAudience === "family" ? shareStyles.selectedAudience : ""}`}>
-              <span className={shareStyles.audienceIcon}><Users size={21} /></span>
-              <span><strong>Famille de service</strong><small>Fiches d’accueil et compte rendu</small></span>
-              <span className={shareStyles.selectionDot} aria-hidden="true" />
+              <Users size={17} aria-hidden="true" /> Famille de service
             </button>}
           </div>
           {shareAudience === "counselors" && <div className={shareStyles.shareCard}>
             <header className={shareStyles.cardHeader}>
-              <div><span className={shareStyles.eyebrow}>PARTAGE AUX CONSEILLERS</span><h3>Préparer les affectations</h3>
-              <p>Choisissez les arrivées à partager. Chaque conseiller retrouvera ses fiches depuis le lien.</p></div>
-              <span className={shareStyles.tag}><Share2 size={13} /> WhatsApp</span>
+              <div><h2>Choisir les arrivées</h2>
+              <p>Chaque conseiller retrouvera ses fiches depuis le lien de partage.</p></div>
             </header>
 
             <div className={shareStyles.controls}>
               <div role="group" aria-label="Type de filtre" className={shareStyles.field}>
-                <span style={{ color: "var(--muted)", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>AFFICHER</span>
+                <span>Dates à inclure</span>
                 <div className={shareStyles.dateModes}>
                   <button type="button" className={assignmentShareMode === "date" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "date"} onClick={() => {
                     setAssignmentShareMode("date");
@@ -2696,7 +2598,7 @@ function AffectationPage() {
               </div>
               {assignmentShareMode === "date" ? (
                 <div role="group" aria-label="Date d’arrivée à partager" className={shareStyles.field}>
-                  <span>DATE D’ARRIVÉE</span>
+                  <span>Date d’arrivée</span>
                   <CustomDatePicker
                     value={assignmentShareArrivalDate}
                     onChange={date => {
@@ -2713,7 +2615,7 @@ function AffectationPage() {
               ) : (
                 <>
                   <div role="group" aria-label="Début de la période à partager" className={shareStyles.field}>
-                    <span>DU</span>
+                    <span>Du</span>
                     <CustomDatePicker
                       value={assignmentShareStartDate}
                       onChange={date => {
@@ -2728,7 +2630,7 @@ function AffectationPage() {
                     />
                   </div>
                   <div role="group" aria-label="Fin de la période à partager" className={shareStyles.field}>
-                    <span>AU</span>
+                    <span>Au</span>
                     <CustomDatePicker
                       value={assignmentShareEndDate}
                       onChange={date => {
@@ -2762,60 +2664,57 @@ function AffectationPage() {
               </div>
             )}
 
-            {assignmentShareFromDate && assignmentShareThroughDate && (
+            {assignmentShareUrl && (
               <div className={shareStyles.linkResult}>
                 <strong style={{ color: "var(--cream)", fontSize: 13 }}>
                   {loading ? "Chargement des affectations…" : `${assignmentShareGuests.length} personne${assignmentShareGuests.length === 1 ? "" : "s"} à contacter`}
                 </strong>
-                {assignmentShareUrl && (
-                  <div style={{ display: "grid", gap: 8 }}>
-                    <div className={shareStyles.copyRow}>
-                      <input id="assignment-share-url" value={assignmentShareUrl} readOnly onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }} />
-                      <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
-                        try { await navigator.clipboard.writeText(assignmentShareUrl); notify("Lien copié."); }
-                        catch { notify("Sélectionnez le lien pour le copier."); }
-                      }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <Copy size={14} /> Copier
-                      </button>
-                    </div>
-                    <span style={{ color: "var(--cream-dim)", fontSize: 10 }}>
-                      Expire le {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
-                    </span>
-                    <details className={shareStyles.disclosure}>
-                      <summary >Message WhatsApp prêt à partager</summary>
-                      <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-                        <textarea id="assignment-share-whatsapp-message" aria-label="Message WhatsApp à partager" value={assignmentShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                          <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
-                            try { await navigator.clipboard.writeText(assignmentShareMessage); notify("Message WhatsApp copié."); }
-                            catch { notify("Sélectionnez le message pour le copier."); }
-                          }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <Copy size={14} /> Copier le message
-                          </button>
-                          <button type="button" className="btn btn-primary btn-sm" onClick={() => {
-                            window.open(`https://wa.me/?text=${encodeURIComponent(assignmentShareMessage)}`, "_blank", "noopener,noreferrer");
-                          }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <Share2 size={14} /> Préparer dans WhatsApp
-                          </button>
-                        </div>
-                      </div>
-                    </details>
+                <div style={{ display: "grid", gap: 8 }}>
+                  <div className={shareStyles.copyRow}>
+                    <input id="assignment-share-url" value={assignmentShareUrl} readOnly onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }} />
+                    <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
+                      try { await navigator.clipboard.writeText(assignmentShareUrl); notify("Lien copié."); }
+                      catch { notify("Sélectionnez le lien pour le copier."); }
+                    }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <Copy size={14} /> Copier
+                    </button>
                   </div>
-                )}
+                  <span style={{ color: "var(--cream-dim)", fontSize: 10 }}>
+                    Expire le {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
+                  </span>
+                  <details className={shareStyles.disclosure}>
+                    <summary>Partager sur WhatsApp</summary>
+                    <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                      <textarea id="assignment-share-whatsapp-message" aria-label="Message WhatsApp à partager" value={assignmentShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <button type="button" className="btn btn-subtle btn-sm" onClick={async () => {
+                          try { await navigator.clipboard.writeText(assignmentShareMessage); notify("Message WhatsApp copié."); }
+                          catch { notify("Sélectionnez le message pour le copier."); }
+                        }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <Copy size={14} /> Copier le message
+                        </button>
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+                          window.open(`https://wa.me/?text=${encodeURIComponent(assignmentShareMessage)}`, "_blank", "noopener,noreferrer");
+                        }} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <Share2 size={14} /> Préparer dans WhatsApp
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
               </div>
             )}
           </div>}
           {canViewCr && shareAudience === "family" && (
             <div className={shareStyles.shareCard} aria-label="Partager les invités avec la famille de service">
               <header className={shareStyles.cardHeader}>
-                <div><span className={shareStyles.eyebrow}>PARTAGE À LA FAMILLE</span><h3>Préparer le service du dimanche</h3>
-                <p>Choisissez la famille et les fiches à lui transmettre. Le compte rendu sera accessible depuis le lien.</p></div>
-                <span className={shareStyles.tag}><FileText size={13} /> CR inclus</span>
+                <div><h2>Préparer le service du dimanche</h2>
+                <p>Le lien donne accès aux fiches sélectionnées et au compte rendu.</p></div>
               </header>
 
               <div className={shareStyles.controls}>
                 <div className={shareStyles.field}>
-                  <span>DIMANCHE D’ARRIVÉE</span>
+                  <span>Dimanche d’arrivée</span>
                   <CustomDatePicker
                     value={familyServiceShareDate}
                     disabled={isCreatingFamilyServiceShare}
@@ -2832,7 +2731,7 @@ function AffectationPage() {
                   />
                 </div>
                 <div className={shareStyles.field}>
-                  <span>FAMILLE PRÉSENTE À L’INTÉGRATION</span>
+                  <span>Famille de service</span>
                   <CustomSelect
                     value={familyServiceShareFamilyName}
                     disabled={isCreatingFamilyServiceShare}
@@ -2926,7 +2825,7 @@ function AffectationPage() {
                     Expire le {familyServiceShareExpiresAt ? new Date(familyServiceShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
                   </span>
                   <details className={shareStyles.disclosure}>
-                    <summary >Message WhatsApp prêt à partager</summary>
+                    <summary>Partager sur WhatsApp</summary>
                     <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                       <textarea id="family-service-share-whatsapp-message" aria-label="Message WhatsApp pour la famille de service" value={familyServiceShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -2950,7 +2849,7 @@ function AffectationPage() {
           )}
 
           {shareAudience === "counselors" && <div className={shareStyles.preview}>
-          <header className={shareStyles.previewHeader}><h3>Aperçu des affectations</h3><span>{assignmentShareGuests.length} personne{assignmentShareGuests.length === 1 ? "" : "s"}</span></header>
+          <header className={shareStyles.previewHeader}><h2>Aperçu des affectations</h2><span>{personCount(assignmentShareGuests.length)}</span></header>
           {!assignmentShareFromDate || !assignmentShareThroughDate ? (
             <div className="people-empty" style={{ padding: "32px 16px" }}>
               <Calendar size={26} />
@@ -2973,6 +2872,7 @@ function AffectationPage() {
             </div>
           ) : (
             <TriageListView
+          followup
               key={`assignment-share-${assignmentShareFromDate}-${assignmentShareThroughDate}`}
               mode="all_guests"
               guests={assignmentShareGuests}
@@ -2983,19 +2883,14 @@ function AffectationPage() {
           </div>}
         </section>
       ) : currentView === 'reminders' ? (
-        <section style={{ display: "grid", gap: 14 }} aria-label="Relances WhatsApp">
-          <div className="glass" style={{ padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
-            <div style={{ minWidth: 220, flex: "1 1 300px" }}>
-              <strong style={{ display: "block", color: "var(--cream)", fontSize: 15 }}>Relancer avec le bon rythme</strong>
-              <span style={{ display: "block", marginTop: 5, color: "var(--cream-dim)", fontSize: 12, lineHeight: 1.5 }}>
-                La dernière relance est affichée sur chaque fiche. La liste place d’abord les personnes jamais relancées, puis celles dont la dernière relance est la plus ancienne.
-              </span>
-            </div>
+        <section className={soulStyles.sectionStack} aria-label="Relances WhatsApp">
+          {(canViewCr || reminderBulkCounselor) && <div className={soulStyles.contextBar}>
             {(isIntegrationLeader || canDispatchAll) && (
-              <div role="group" aria-label="Filtrer par conseiller" style={{ display: "grid", gap: 5, minWidth: 190, color: "var(--muted)", fontSize: 11, fontWeight: 700 }}>
-                <span>CONSEILLER</span>
+              <div className={soulStyles.contextField}>
+                <span>Conseiller</span>
                 <CustomSelect
                   size="sm"
+                  ariaLabel="Filtrer les relances par conseiller"
                   value={selectedCounselorFilter}
                   onChange={setSelectedCounselorFilter}
                   searchable={counselors.length >= 6}
@@ -3009,22 +2904,22 @@ function AffectationPage() {
             {reminderBulkCounselor && (
               <button
                 type="button"
-                className="btn btn-subtle btn-sm"
+                className="btn btn-primary btn-sm"
                 disabled={reminderLog.loading || !reminderLog.available || reminderBulkCount === 0}
                 onClick={() => handleOpenBulkCounselorWhatsApp(reminderBulkCounselor)}
-                style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#25d366", borderColor: "rgba(37, 211, 102, 0.4)" }}
                 title="Préparer les relances pour ce conseiller"
               >
                 <MessageSquare size={14} /> Préparer {reminderBulkCount} relance{reminderBulkCount > 1 ? "s" : ""}
               </button>
             )}
-          </div>
+          </div>}
           {!reminderLog.available && (
-            <div role="status" className="glass" style={{ padding: "11px 14px", color: "var(--orange)", fontSize: 12 }}>
-              L’historique des relances est indisponible pour le moment. Les dates précédentes ne peuvent pas être affichées.
+            <div role="status" className={soulStyles.contextBar}>
+              L’historique des relances est indisponible pour le moment.
             </div>
           )}
           <TriageListView
+          followup
             key="reminders"
             mode="reminders"
             guests={filtered}
@@ -3038,8 +2933,9 @@ function AffectationPage() {
           />
         </section>
       ) : currentView === 'stats' ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          <PeopleStatistics
+        <section className={soulStyles.sectionStack} aria-label="Indicateurs du suivi">
+          {peopleToolbar}
+          <PeopleStatistics compact
             total={filtered.length}
             totalLabel={selectedCounselorObj ? `Âmes suivies par ${selectedCounselorObj.display_name}` : "Âmes confiées"}
             brebis={brebisCount}
@@ -3054,54 +2950,19 @@ function AffectationPage() {
           />
 
           {selectedCounselorFilter !== "all" && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "14px 20px",
-                borderRadius: "12px",
-                background: "rgba(212, 175, 55, 0.08)",
-                border: "1px solid rgba(212, 175, 55, 0.25)",
-                marginBottom: 16,
-                flexWrap: "wrap",
-                gap: 12
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <Users size={18} style={{ color: "var(--gold)" }} />
-                  <span style={{ fontWeight: 700, fontSize: 15, color: "var(--cream)" }}>
-                    Âmes suivies par {selectedCounselorObj?.display_name || "le conseiller"} ({filtered.length})
-                  </span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  {selectedCounselorObj && (
-                      <button
-                        type="button"
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          padding: "7px 14px",
-                          borderRadius: "8px",
-                          background: "rgba(37, 211, 102, 0.14)",
-                          border: "1px solid rgba(37, 211, 102, 0.4)",
-                          color: "#25d366",
-                          fontWeight: 700,
-                          fontSize: "12.5px",
-                          cursor: selectedCounselorReminderCount ? "pointer" : "not-allowed",
-                          opacity: selectedCounselorReminderCount ? 1 : 0.55
-                        }}
-                        disabled={selectedCounselorReminderCount === 0}
-                        onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "reminder")}
-                        title="Préparer les relances pour ce conseiller"
-                      >
-                        <MessageSquare size={14} /> Préparer {selectedCounselorReminderCount} relance{selectedCounselorReminderCount > 1 ? "s" : ""} WhatsApp
-                      </button>
-                  )}
-                  <span style={{ fontSize: 12, color: "var(--cream-dim)" }}>
-                    Informations de suivi détaillées &bull; Cliquez sur &laquo;&nbsp;Voir plus&nbsp;&raquo; pour inspecter
-                  </span>
-                </div>
+            <section className={soulStyles.sectionStack}>
+              <div className={soulStyles.contextBar}>
+                <h2>Suivi de {selectedCounselorObj?.display_name || "ce conseiller"}</h2>
+                {selectedCounselorObj && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={selectedCounselorReminderCount === 0}
+                    onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "reminder")}
+                  >
+                    <MessageSquare size={14} /> Préparer {selectedCounselorReminderCount} relance{selectedCounselorReminderCount === 1 ? "" : "s"}
+                  </button>
+                )}
               </div>
 
               {filtered.length === 0 ? (
@@ -3111,6 +2972,7 @@ function AffectationPage() {
                 </div>
               ) : (
                 <TriageListView
+          followup
                   mode="all_guests"
                   guests={filtered}
                   counselors={counselors}
@@ -3124,11 +2986,12 @@ function AffectationPage() {
                   isLeader={true}
                 />
               )}
-            </div>
+            </section>
           )}
-        </div>
+        </section>
       ) : currentView === 'unassigned' ? (
         <TriageListView
+          followup
           key="unassigned"
           mode="unassigned"
           guests={unassignedGuests}
@@ -3143,6 +3006,7 @@ function AffectationPage() {
         />
       ) : currentView === 'my_assignments' ? (
         <TriageListView
+          followup
           key="my_assignments"
           mode="my_assignments"
           guests={myPendingGuests}
@@ -3157,37 +3021,47 @@ function AffectationPage() {
           reminderHistoryAvailable={reminderLog.available}
         />
       ) : currentView === 'completed' ? (
-        <section style={{ display: "grid", gap: 14 }} aria-label="Suivi des personnes fidélisées">
-          {completedGuests.length === 0 && (
-            <div className="people-empty">
-              <Search size={26} />
-              <h3>Aucune personne fidélisée</h3>
-            </div>
+        <section className={soulStyles.sectionStack} aria-label="Suivi des personnes fidélisées">
+          {completedGuests.length > 0 && (
+            <PeopleListToolbar
+              compact
+              search={completedSearch}
+              onSearch={setCompletedSearch}
+              countLabel={completedQuery ? personCount(visibleCompleted.length) : ""}
+              activeCount={0}
+              onReset={() => setCompletedSearch("")}
+            />
           )}
-          {completedGuests.map(guest => {
+          <div className={soulStyles.list}>
+            {visibleCompleted.length === 0 && <SoulListEmpty
+              filtered={Boolean(completedQuery)}
+              title="Aucune personne fidélisée"
+              description="Les personnes dont le suivi est terminé apparaîtront ici."
+              onReset={() => setCompletedSearch("")}
+            />}
+            {visibleCompleted.map(guest => {
             const canEditCompletedFollowup = isIntegrationLeader || canDispatchAll || guest.assigned_to === userId || guest.retirePar === userId;
             const toggleDisabled = !canEditCompletedFollowup;
 
             return (
-              <article key={guest.id} className="glass glass-flush soul-card">
-                <div style={{ padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-                  <strong style={{ color: "var(--cream)", fontSize: 16 }}>{guest.firstName} {guest.lastName}</strong>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => setSelectedArrivalGuest(guest)}
-                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-                    title="Voir les informations renseignées dans le formulaire d’accueil"
-                  >
-                    <Eye size={14} /> Voir la fiche
-                  </button>
-                </div>
-                <details className="people-card-section">
-                  <summary style={{ padding: "12px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                    <strong style={{ color: "var(--cream)", fontSize: 13 }}>Parcours et accompagnement</strong>
-                    <ChevronDown size={17} />
-                  </summary>
-                  <div style={{ padding: "0 20px 20px", display: "grid", gap: 18 }}>
+              <article key={guest.id} className={soulStyles.entry} data-expanded={expandedId === guest.id}>
+                <SoulListRow
+                  name={[guest.firstName, guest.lastName].filter(Boolean).join(" ").trim() || "Nom non renseigné"}
+                  initials={initialsForGuest(guest)}
+                  metadata={guest.arrivalDate && `Arrivée le ${formatMessageDate(guest.arrivalDate)}`}
+                  status="Suivi terminé"
+                  action="Voir le parcours"
+                  expanded={expandedId === guest.id}
+                  panelId={`completed-${guest.id}`}
+                  onToggle={() => setExpandedId(expandedId === guest.id ? null : guest.id)}
+                />
+                {expandedId === guest.id && (
+                  <div id={`completed-${guest.id}`} className={`${soulStyles.panel} ${soulStyles.completedPanel}`}>
+                    <div className={soulStyles.panelActions}>
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setSelectedArrivalGuest(guest)}>
+                        <Eye size={14} /> Fiche d’arrivée
+                      </button>
+                    </div>
                     <section>
                       <h4 style={{ fontSize: 12, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.2, margin: "0 0 12px", fontFamily: "var(--font-body)", fontWeight: 700 }}>
                         PCNC & engagement spirituel
@@ -3243,6 +3117,21 @@ function AffectationPage() {
                         <SuiviToggle label="A intégré C.D.M" checked={guest.integreCDM} onChange={() => toggleSuivi(guest.id, "integreCDM")} disabled={toggleDisabled} />
                         <SuiviToggle label="Groupe WhatsApp" checked={guest.groupeWhatsapp} onChange={() => toggleSuivi(guest.id, "groupeWhatsapp")} disabled={toggleDisabled} />
                       </div>
+                      {churchId && (!toggleDisabled || cellReferrals[guest.id] || guest.integreCDM) && (
+                        <div style={{ marginTop: 12 }}>
+                          <GuestCellReferralCard
+                            guestFirstName={guest.firstName}
+                            guestAddress={guest.address}
+                            interetCDM={guest.interetCDM}
+                            integreCDM={guest.integreCDM}
+                            cdmHostFirstName={guest.cdmHostFirstName}
+                            referral={cellReferrals[guest.id] || null}
+                            syncedAttendanceCount={cellSyncedAttendance[guest.id]?.length || 0}
+                            disabled={toggleDisabled}
+                            onOpenModal={() => setCellReferralGuest(guest)}
+                          />
+                        </div>
+                      )}
                       {cdmHostPromptGuestId === guest.id && (
                         <div role="group" aria-label="Prénom de l’hôte de la cellule de maison" style={{ display: "grid", gap: 8, marginTop: 10, padding: 12, border: "1px solid var(--border)", borderRadius: 10, background: "var(--bg-deep)" }}>
                           <label htmlFor={`completed-cdm-host-${guest.id}`} style={{ fontSize: 12, fontWeight: 600, color: "var(--cream)" }}>Prénom de l’hôte *</label>
@@ -3280,13 +3169,15 @@ function AffectationPage() {
                       />
                     </section>
                   </div>
-                </details>
+                )}
               </article>
             );
-          })}
+            })}
+          </div>
         </section>
       ) : currentView === 'retired' ? (
         <TriageListView
+          followup
           key="retired"
           mode="retired"
           guests={retiredGuests}
@@ -3298,188 +3189,41 @@ function AffectationPage() {
         />
       ) : (
         <>
-          {/* Modern Filters & Controls */}
-          <PeopleListToolbar
-            search={search} onSearch={setSearch}
-            countLabel={`${filtered.length} âme${filtered.length > 1 ? "s" : ""}`}
-            showModes={false}
-            
-            activeCount={Number(arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all") + Number(localChurchFilter !== "all") + Number(familyFilter !== "all")} onReset={resetAllFilters}
-            period={`Présences : ${selectedMonth === -1 ? "toute l’année" : new Date(selectedYear, selectedMonth).toLocaleDateString("fr-BE", { month: "long" })} ${selectedYear}`}>
-
-              {/* Arrivée Filter */}
-              <div className={styles.filterChip} role="group" aria-label="Date d’arrivée">
-                <span className={styles.filterLabel}><Calendar size={12} /> Arrivée</span>
+          {peopleToolbar}
+          {currentView === "all_souls" && selectedCounselorObj && (
+            <div className={soulStyles.contextBar}>
+              <p>{selectedCounselorObj.display_name}</p>
+              <div className={soulStyles.panelActions}>
                 <button
                   type="button"
-                  onClick={() => setIsArrivalDateModalOpen(true)}
-                  className={`${styles.arrivalFilterBtn} ${arrivalDatesFilter.length > 0 ? styles.arrivalFilterBtnActive : ""}`}
-                  title="Choisir parmi les dates en base ou via calendrier direct"
+                  className="btn btn-outline btn-sm"
+                  disabled={selectedCounselorReminderCount === 0}
+                  onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "reminder")}
                 >
-                  <CalendarDays size={13} style={{ color: "var(--gold)" }} />
-                  <span>
-                    {arrivalDatesFilter.length === 0
-                      ? "Toutes dates"
-                      : arrivalDatesFilter.length === 1
-                      ? formatDisplayDate(arrivalDatesFilter[0])
-                      : `${arrivalDatesFilter.length} dates`}
-                  </span>
-                  {arrivalDatesFilter.length > 0 && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setArrivalDatesFilter([]);
-                      }}
-                      style={{ display: "inline-flex", alignItems: "center", padding: "1px 2px", marginLeft: 2, cursor: "pointer" }}
-                      title="Effacer"
-                    >
-                      <X size={12} />
-                    </span>
-                  )}
+                  <MessageSquare size={14} /> Préparer {selectedCounselorReminderCount} relance{selectedCounselorReminderCount === 1 ? "" : "s"}
                 </button>
-                <CustomSelect
-                  size="sm"
-                  style={{ minWidth: 120 }} value={arrivalMonth}
-                  onChange={setArrivalMonth}
-                  searchable={false}
-                  options={[
-                    { value: "all", label: "Tous mois" },
-                    ...["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => ({
-                      value: i.toString(),
-                      label: m
-                    }))
-                  ]}
-                />
-                <CustomSelect
-                  size="sm"
-                  style={{ minWidth: 125 }} value={arrivalYear}
-                  onChange={setArrivalYear}
-                  searchable={false}
-                  options={[
-                    { value: "all", label: "Toutes années" },
-                    ...availableYears.map(y => ({ value: y, label: y }))
-                  ]}
-                />
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={selectedCounselorAssignmentCount === 0}
+                  onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "assignment")}
+                >
+                  <MessageSquare size={14} /> Annoncer {selectedCounselorAssignmentCount} affectation{selectedCounselorAssignmentCount === 1 ? "" : "s"}
+                </button>
               </div>
-
-              {/* Présences Calculation Period Filter */}
-              <div className={styles.filterChip} role="group" aria-label="Période des présences">
-                <span className={styles.filterLabel}>👁 Présences</span>
-                <CustomSelect
-                  size="sm"
-                  style={{ minWidth: 120 }} value={selectedMonth.toString()}
-                  onChange={val => setSelectedMonth(parseInt(val, 10))}
-                  searchable={false}
-                  options={[
-                    { value: "-1", label: "Tous mois" },
-                    ...["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"].map((m, i) => ({
-                      value: i.toString(),
-                      label: m
-                    }))
-                  ]}
-                />
-                <CustomSelect
-                  size="sm"
-                  style={{ minWidth: 95 }} value={selectedYear.toString()}
-                  onChange={val => setSelectedYear(parseInt(val, 10))}
-                  searchable={false}
-                  options={availableYears.map(y => ({ value: y, label: y }))}
-                />
-              </div>
-
-              {/* Église Locale Filter */}
-              <div className={styles.filterChip} role="group" aria-label="Église locale">
-                <span className={styles.filterLabel}>⛪ Église</span>
-                <CustomSelect
-                  size="sm"
-                  style={{ minWidth: 145 }} value={localChurchFilter}
-                  onChange={setLocalChurchFilter}
-                  searchable={false}
-                  options={[
-                    { value: "all", label: "Tous (avec/sans)" },
-                    { value: "no", label: "Sans église" },
-                    { value: "yes", label: "Avec église" }
-                  ]}
-                />
-              </div>
-
-              {/* Famille Filter */}
-              <div className={styles.filterChip} role="group" aria-label="Famille de disciples">
-                <span className={styles.filterLabel}>👥 Famille</span>
-                <CustomSelect
-                  size="sm"
-                  style={{ minWidth: 155 }} value={familyFilter}
-                  onChange={setFamilyFilter}
-                  searchable={availableFamilies.length >= 8}
-                  options={[
-                    { value: "all", label: "Toutes familles" },
-                    { value: "AUCUNE", label: "AUCUNE (Non affectée)" },
-                    ...availableFamilies.map(fam => ({ value: fam, label: fam }))
-                  ]}
-                />
-              </div>
-
-              {/* Conseiller Filter (for Leader & dispatch) */}
-              {(isIntegrationLeader || canDispatchAll) && currentView === 'all_souls' && (
-                <div className={styles.filterChip} role="group" aria-label="Conseiller" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                  <span className={styles.filterLabel}>👤 Conseiller</span>
-                  <CustomSelect
-                    size="sm"
-                    style={{ minWidth: 175 }} value={selectedCounselorFilter}
-                    onChange={setSelectedCounselorFilter}
-                    searchable={counselors.length >= 6}
-                    options={[
-                      { value: "all", label: "Tous conseillers" },
-                      ...counselors.map(c => ({ value: c.id, label: c.display_name }))
-                    ]}
-                  />
-                  {selectedCounselorObj && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                      <button
-                        type="button"
-                        style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "6px 12px",
-                        borderRadius: "8px",
-                        background: "rgba(37, 211, 102, 0.15)",
-                        border: "1px solid rgba(37, 211, 102, 0.4)",
-                        color: "#25d366",
-                        fontWeight: 700,
-                        fontSize: "12px",
-                        cursor: selectedCounselorReminderCount ? "pointer" : "not-allowed",
-                        opacity: selectedCounselorReminderCount ? 1 : 0.55,
-                        marginLeft: 4
-                        }}
-                        disabled={selectedCounselorReminderCount === 0}
-                        onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "reminder")}
-                        title="Préparer les relances pour ce conseiller"
-                      >
-                        <MessageSquare size={13} /> {selectedCounselorReminderCount} rappel{selectedCounselorReminderCount > 1 ? "s" : ""} à préparer
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        disabled={selectedCounselorAssignmentCount === 0}
-                        onClick={() => handleOpenBulkCounselorWhatsApp(selectedCounselorObj, "assignment")}
-                        title="Préparer un seul message pour annoncer les affectations en attente de premier contact"
-                      >
-                        <MessageSquare size={13} /> Annoncer {selectedCounselorAssignmentCount} affectation{selectedCounselorAssignmentCount > 1 ? "s" : ""}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              
-          </PeopleListToolbar>
-
-          {/* Cards View */}
-          <div className="people-cards">
-          {filtered.length === 0 && <div className="people-empty"><Search size={26} /><h3>Aucune personne trouvée</h3><p>Essayez un autre nom ou ajustez les filtres.</p>{isAnyFilterActive && <button type="button" className="btn btn-outline" onClick={resetAllFilters}>Réinitialiser les filtres</button>}</div>}
+            </div>
+          )}
+          <div className={soulStyles.list}>
+            {filtered.length === 0 && (
+              <SoulListEmpty
+                filtered={isAnyFilterActive || Boolean(personView.filter)}
+                title={isMySouls ? undefined : "Aucune personne dans le suivi de l’équipe"}
+                description={isMySouls ? undefined : "Les personnes confiées aux conseillers apparaîtront ici."}
+                pending={isMySouls ? myPendingGuests.length : 0}
+                onReset={() => { resetAllFilters(); personView.clearFilter(); }}
+                onPending={() => setCurrentView("my_assignments")}
+              />
+            )}
             {filtered.map((guest) => {
               const rateCDM = calculateRate(guest, thursdays);
               const rateCulte = calculateRate(guest, sundays);
@@ -3492,117 +3236,31 @@ function AffectationPage() {
                   ? guest.assigned_to !== userId
                   : guest.responsible !== userName;
 
+              const name = [guest.firstName, guest.lastName].filter(Boolean).join(" ").trim() || "Nom non renseigné";
+              const panelId = `followup-${guest.id}`;
+              const toggleExpanded = () => setExpandedId(isExpanded ? null : guest.id);
+
               return (
-                <div key={guest.id} className="glass glass-flush soul-card" data-expanded={isExpanded} style={{ borderLeft: fidelised ? "4px solid var(--gold)" : "1px solid var(--border)", transition: "all 0.3s ease" }}>
-                  <div
-                    className="affectation-card-header soul-card-header"
-                    onClick={() => setExpandedId(isExpanded ? null : guest.id)}
-                  >
-                    <div className="affectation-card-person">
-                      <div className={`avatar ${fidelised ? "avatar-gradient avatar-effect-aura" : "avatar-gradient"}`}>
-                        {guest.firstName[0]}{guest.lastName[0]}
-                      </div>
-                      <div className="affectation-card-identity">
-                        <div className="affectation-card-name-row">
-                          <h3 className="affectation-card-title">
-                            <span>{guest.firstName} {guest.lastName}</span>
-                          </h3>
-                          {fidelised && <span className="badge badge-gold">Fidélisé</span>}
-                          {(isIntegrationOrCounselor || isAuthorizedLeader) && (
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); openEditModal(guest); }}
-                              className="btn-icon btn-icon-gold affectation-btn-more"
-                              title="Modifier les informations"
-                            >
-                              <MoreHorizontal size={14} />
-                            </button>
-                          )}
-                        </div>
-                        <div className="affectation-card-meta" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                          <span>{guest.civility} · {guest.age ? (guest.age.includes("ans") ? guest.age : `${guest.age} ans`) : ""}</span>
-                          <span>·</span>
-                          {isIntegrationOrCounselor ? (
-                            <><span>Conseiller: <strong className="meta-highlight">{guest.assigned_to === userId ? (userName || "Moi") : (counselors.find(c => c.id === guest.assigned_to)?.display_name || guest.responsible || "Non assigné")}</strong></span></>
-                          ) : (
-                            <><span>Responsable: <strong className="meta-highlight">{guest.responsible}</strong></span></>
-                          )}
-                          {((isIntegrationLeader || canDispatchAll || isAuthorizedLeader) && (() => {
-                            if (reminderLog.loading) return null;
-                            const c = resolveGuestCounselor(guest);
-                            if (!c?.id) return null;
-                            const historyKey = reminderHistoryKey(guest.id, c.id);
-                            const lastReminderAt = reminderLog.latestByGuestAndCounselor[historyKey];
-                            const lastReminderActor = reminderLog.latestActorByGuestAndCounselor[historyKey];
-                            const readiness = getReminderEligibility(toGuestNotificationTarget({
-                              ...guest,
-                              lastReminderSentAt: lastReminderAt,
-                              lastReminderSentBy: lastReminderActor
-                            }));
-                            return (
-                              <>
-                                <span style={{ color: reminderLog.available && lastReminderAt ? "rgba(195, 235, 207, 0.78)" : "var(--muted)", fontSize: 10.5, marginLeft: 4 }}>
-                                  {!reminderLog.available ? "Historique indisponible" : lastReminderAt ? `Dernière relance : ${formatReminderTimestamp(lastReminderAt)}${lastReminderActor ? ` · ${lastReminderActor}` : ""}` : "Aucune relance enregistrée"}
-                                </span>
-                                {readiness.eligible && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleOpenCounselorWhatsApp(guest, c, "reminder");
-                                    }}
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 5,
-                                      padding: "3px 8px",
-                                      borderRadius: "6px",
-                                      background: "rgba(37, 211, 102, 0.14)",
-                                      border: "1px solid rgba(37, 211, 102, 0.45)",
-                                      color: "#25d366",
-                                      fontWeight: 700,
-                                      fontSize: "11px",
-                                      cursor: "pointer",
-                                      marginLeft: 4
-                                    }}
-                                    title="Préparer une relance de suivi WhatsApp pour le conseiller"
-                                  >
-                                    <MessageSquare size={12} /> Préparer une relance
-                                  </button>
-                                )}
-                                {!readiness.eligible && <span title={readiness.reason} style={{ color: "var(--muted)", fontSize: 10.5 }}>{readiness.reason}</span>}
-                              </>
-                            );
-                          })())}
-                        </div>
-                      </div>
-                    </div>
+                <article
+                  key={guest.id}
+                  className={soulStyles.entry}
+                  data-expanded={isExpanded}
+                >
+                  <SoulListRow
+                    name={name}
+                    initials={initialsForGuest(guest)}
+                    metadata={isMySouls
+                      ? guest.arrivalDate && `Arrivée le ${formatMessageDate(guest.arrivalDate)}`
+                      : `Conseiller · ${resolveGuestCounselor(guest)?.display_name || guest.responsible || "Non assigné"}`}
+                    attendance={{ cdm: rateCDM, culte: rateCulte }}
+                    status={fidelised ? "Fidélisé" : undefined}
+                    expanded={isExpanded}
+                    panelId={panelId}
+                    onToggle={toggleExpanded}
+                  />
 
-                    <div className="affectation-card-right">
-                      <div className="affectation-card-stats">
-                        <div className="affectation-stat-pill">
-                          <span className="stat-label">CDM</span>
-                          <span className={`stat-val ${rateCDM >= 45 ? "stat-good" : "stat-low"}`}>{rateCDM}%</span>
-                        </div>
-                        <div className="affectation-stat-pill">
-                          <span className="stat-label">Culte</span>
-                          <span className={`stat-val ${rateCulte >= 45 ? "stat-good" : "stat-low"}`}>{rateCulte}%</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="affectation-expand-btn"
-                        aria-expanded={isExpanded}
-                        aria-label={`${isExpanded ? "Réduire" : "Déplier"} le suivi de ${guest.firstName} ${guest.lastName}`}
-                        onClick={e => { e.stopPropagation(); setExpandedId(isExpanded ? null : guest.id); }}
-                      >
-                        {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                {isExpanded && (
-                    <div className="soul-card-body" style={{ borderTop: "1px solid var(--border)", background: "var(--surface-solid)" }}>
+                  {isExpanded && (
+                    <div id={panelId} className={`soul-card-body ${soulStyles.panel}`} style={{ borderTop: "1px solid var(--border)", background: "var(--surface-solid)" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 24, padding: 24 }}>
                         {/* Info Column */}
                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -3653,6 +3311,11 @@ function AffectationPage() {
                           )}
 
                           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16, alignItems: "center" }}>
+                            {(isIntegrationOrCounselor || isAuthorizedLeader) && (
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => openEditModal(guest)}>
+                                <Pencil size={14} /> Modifier la fiche
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn btn-outline btn-sm"
@@ -3687,6 +3350,54 @@ function AffectationPage() {
                             >
                               <MessageSquare size={14} /> CR WhatsApp
                             </button>
+
+                            {churchId && !guest.integreCDM && !isRestricted && (
+                              <button
+                                type="button"
+                                style={{
+                                  color: "var(--gold)",
+                                  border: "1.5px solid color-mix(in srgb, var(--gold) 45%, var(--border))",
+                                  background: "var(--tint)",
+                                  borderRadius: 10,
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  padding: "7px 13px",
+                                  minHeight: 38,
+                                  fontSize: 13,
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                  fontFamily: "inherit",
+                                }}
+                                onClick={() => setCellReferralGuest(guest)}
+                                title="Trouver la cellule de maison la plus proche et prévenir le pilote"
+                              >
+                                <Home size={14} />
+                                {cellReferrals[guest.id]
+                                  ? `Cellule : ${cellReferrals[guest.id].cellName}`
+                                  : "Orienter vers une cellule"}
+                              </button>
+                            )}
+
+                            {churchId && guest.integreCDM && cellReferrals[guest.id] && (
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  padding: "7px 12px",
+                                  minHeight: 36,
+                                  borderRadius: 10,
+                                  background: "var(--green-bg)",
+                                  color: "var(--green)",
+                                  fontSize: 13,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <CheckCircle2 size={14} />
+                                Cellule : {cellReferrals[guest.id].cellName}
+                              </span>
+                            )}
 
                             {((isIntegrationLeader || canDispatchAll || isAuthorizedLeader) && (() => {
                               if (reminderLog.loading) return null;
@@ -3766,10 +3477,31 @@ function AffectationPage() {
                         {/* Attendance Tracking (Dynamic) */}
                         <details className="people-card-section"><summary><span><strong>Présences</strong><small>CDM et culte</small></span><ChevronDown size={17} /></summary><div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                           <div>
-                            <h4 style={{ fontSize: 11, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 10, fontFamily: "var(--font-body)", fontWeight: 700 }}>Présences CDM (Jeudi)</h4>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                              <h4 style={{ fontSize: 11, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, margin: 0, fontFamily: "var(--font-body)", fontWeight: 700 }}>Présences CDM (Jeudi)</h4>
+                              {cellReferrals[guest.id] && (
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                    padding: "3px 9px",
+                                    borderRadius: 999,
+                                    background: "var(--green-bg)",
+                                    color: "var(--green)",
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  <RefreshCw size={12} />
+                                  Synchronisé avec « {cellReferrals[guest.id].cellName} »
+                                </span>
+                              )}
+                            </div>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                               {thursdays.filter(day => !guest.arrivalDate || day >= guest.arrivalDate).map((day) => {
                                 const isBeforeArrival = guest.arrivalDate && day < guest.arrivalDate;
+                                const isSyncedByCell = Boolean(cellSyncedAttendance[guest.id]?.includes(day));
                                 const isPresent = Boolean(guest.attendance && guest.attendance[day]);
                                 return (
                                   <button
@@ -3777,7 +3509,13 @@ function AffectationPage() {
                                     key={day}
                                     data-present={isPresent ? "true" : "false"}
                                     className={`attendance-day ${isPresent ? "attendance-day--present" : ""} ${isBeforeArrival ? "attendance-day--not-applicable" : ""} ${isRestricted ? "attendance-day--readonly" : ""}`}
-                                    title={isBeforeArrival ? "Non applicable (avant l'arrivée)" : `${day} : ${isPresent ? "Présent(e) (cliquer pour retirer)" : "Absent(e) (cliquer pour marquer présent)"}`} 
+                                    title={
+                                      isBeforeArrival
+                                        ? "Non applicable (avant l'arrivée)"
+                                        : isSyncedByCell && isPresent
+                                          ? `${day} : Présent(e) — coché automatiquement par la cellule « ${cellReferrals[guest.id]?.cellName || "CDM"} »`
+                                          : `${day} : ${isPresent ? "Présent(e) (cliquer pour retirer)" : "Absent(e) (cliquer pour marquer présent)"}`
+                                    }
                                     onClick={() => !isRestricted && !isBeforeArrival && toggleAttendance(guest.id, day)}
                                   >
                                     <span className="attendance-day-num">{parseInt(day.split('-')[2], 10)}</span>
@@ -3886,6 +3624,19 @@ function AffectationPage() {
                             <SuiviToggle label="Intérêt PCNC" checked={guest.interetFormation} onChange={() => toggleSuivi(guest.id, 'interetFormation')} disabled={isRestricted} />
                             <SuiviToggle label="Sujet Prière/Partage" checked={guest.prierePartage} onChange={() => toggleSuivi(guest.id, 'prierePartage')} disabled={isRestricted} />
                             <SuiviToggle label="Intérêt C.D.M" checked={guest.interetCDM} onChange={() => toggleSuivi(guest.id, 'interetCDM')} disabled={isRestricted} />
+                            {churchId && (!isRestricted || cellReferrals[guest.id] || guest.integreCDM) && (
+                              <GuestCellReferralCard
+                                guestFirstName={guest.firstName}
+                                guestAddress={guest.address}
+                                interetCDM={guest.interetCDM}
+                                integreCDM={guest.integreCDM}
+                                cdmHostFirstName={guest.cdmHostFirstName}
+                                referral={cellReferrals[guest.id] || null}
+                                syncedAttendanceCount={cellSyncedAttendance[guest.id]?.length || 0}
+                                disabled={isRestricted}
+                                onOpenModal={() => setCellReferralGuest(guest)}
+                              />
+                            )}
                             <SuiviToggle label="A intégré C.D.M" checked={guest.integreCDM} onChange={() => toggleSuivi(guest.id, 'integreCDM')} disabled={isRestricted} />
                             {guest.integreCDM && guest.cdmHostFirstName && (
                               <div style={{ fontSize: 11, color: "var(--muted)", paddingLeft: 22, marginTop: -4 }}>
@@ -4076,7 +3827,7 @@ function AffectationPage() {
                       </div>
                     </div>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
@@ -4149,6 +3900,31 @@ function AffectationPage() {
         isOpen={Boolean(selectedArrivalGuest)}
         onClose={() => setSelectedArrivalGuest(null)}
         guest={selectedArrivalGuest}
+      />
+
+      <GuestCellReferralModal
+        isOpen={Boolean(cellReferralGuest)}
+        onClose={() => setCellReferralGuest(null)}
+        churchId={churchId || ""}
+        guest={cellReferralGuest}
+        onReferred={({ guestId, cellId, cellName, alreadyExists, savedAddress }) => {
+          setCellReferrals(prev => ({
+            ...prev,
+            [guestId]: { cellId, cellName, status: prev[guestId]?.status || "pending" },
+          }));
+          setGuests(prev => prev.map(item => (
+            item.id === guestId
+              ? { ...item, interetCDM: true, ...(savedAddress ? { address: savedAddress } : {}) }
+              : item
+          )));
+          notify(
+            alreadyExists
+              ? `Cette personne figure déjà dans la cellule « ${cellName} ».`
+              : savedAddress
+                ? `Demande envoyée au pilote de « ${cellName} » et adresse enregistrée.`
+                : `Demande envoyée au pilote de « ${cellName} ».`,
+          );
+        }}
       />
 
       <QualifyGuestModal

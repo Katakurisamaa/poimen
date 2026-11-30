@@ -1,0 +1,27 @@
+/* Shared by the church department, its login, public invitations and dialogs. */
+:root {
+  --cell-canvas: #f5f3ed;
+  --cell-panel: #ffffff;
+  --cell-field: #ffffff;
+  --cell-selected: #ece4ce;
+  --cell-text: #242e32;
+  --cell-muted: #46535a;
+  --cell-gold: #634607;
+  --cell-green: #165039;
+  --cell-red: #842e31;
+  --cell-blue: #204f68;
+  --cell-line: #b7c0c2;
+}
+html[data-theme="dark"] {
+  --cell-canvas: #141b20;
+  --cell-panel: #20292e;
+  --cell-field: #192126;
+  --cell-selected: #39413b;
+  --cell-text: #f4f1ea;
+  --cell-muted: #bec8cb;
+  --cell-gold: #f1d385;
+  --cell-green: #a8e2bd;
+  --cell-red: #ffc0bc;
+  --cell-blue: #b7daea;
+  --cell-line: #54626a;
+}

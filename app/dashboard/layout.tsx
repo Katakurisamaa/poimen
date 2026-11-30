@@ -37,11 +37,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     const verifyAuth = async () => {
+      const inAdminRoute = window.location.pathname.startsWith("/dashboard/admin");
       const isLocalSuperAdmin = localStorage.getItem("is_super_admin") === "true";
 
       // 1. Check if selected_church is set, unless the user is opening the admin console.
       const selectedChurch = localStorage.getItem("selected_church");
-      if (!selectedChurch && !isLocalSuperAdmin) {
+      if (!selectedChurch && !isLocalSuperAdmin && !inAdminRoute) {
         window.location.href = "/";
         return;
       }
@@ -75,9 +76,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (profile) {
           profileData = profile;
           const isEmailAdmin = session.user.email?.toLowerCase().trim() === SUPER_ADMIN_EMAIL;
-          if ((profile.role === "super_admin" || isEmailAdmin) && isLocalSuperAdmin) {
+          const isSuperAdminRole = profile.role === "super_admin" || isEmailAdmin;
+          const inAdminRoute = window.location.pathname.startsWith("/dashboard/admin");
+          if (isSuperAdminRole && (isLocalSuperAdmin || inAdminRoute)) {
             superAdminDetected = true;
             superAdminProfile = profile;
+            localStorage.setItem("is_super_admin", "true");
           } else {
             regularUserFound = true;
             isIntegrationUser = !!profile.role?.toLowerCase().startsWith("integration_");
@@ -94,7 +98,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
 
       // 3. Clear spoofed super admin flag if backend session is invalid or not super_admin
-      if (isLocalSuperAdmin && !superAdminDetected) {
+      if (isLocalSuperAdmin && !superAdminDetected && !inAdminRoute) {
         localStorage.removeItem("is_super_admin");
         window.location.href = "/login";
         return;
@@ -102,7 +106,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       let spaceExited = localStorage.getItem("poimen_space_exited") === "true";
 
-      if (spaceExited) {
+      if (inAdminRoute) {
+        localStorage.removeItem("poimen_space_exited");
+        spaceExited = false;
+      } else if (spaceExited) {
         superAdminDetected = false;
         isIntegrationUser = false;
         regularUserFound = false;
@@ -137,7 +144,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         regularUserFound = activeContext.context_type !== "super_admin";
         isIntegrationUser = activeContext.context_type === "integration";
-        superAdminDetected = activeContext.context_type === "super_admin" && isLocalSuperAdmin;
+        superAdminDetected = activeContext.context_type === "super_admin";
+        if (superAdminDetected) {
+          localStorage.setItem("is_super_admin", "true");
+        }
 
         if (activeContext.context_type === "integration") {
           localStorage.removeItem("selected_family");
@@ -229,7 +239,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       // 4. Redirect only if there is truly no active session
       const isPublicDashboard = window.location.pathname === "/dashboard" || window.location.pathname === "/dashboard/";
-      const hasSelectedFamily = activeContext?.context_type === "integration" ? false : !!localStorage.getItem("selected_family");
+      const hasSelectedFamily = activeContext?.context_type === "integration" || activeContext?.context_type === "cellules" ? false : !!localStorage.getItem("selected_family");
       const localUserInfo = localStorage.getItem("poimen_user_info");
       const hasLocalFamilySession = hasSelectedFamily && !!localUserInfo;
       const hasActiveSession = !!session?.user;
@@ -249,7 +259,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
 
       // 5. Update local states
-      setHasFamily(activeContext?.context_type === "integration" ? false : !!localStorage.getItem("selected_family"));
+      setHasFamily(activeContext?.context_type === "integration" || activeContext?.context_type === "cellules" ? false : !!localStorage.getItem("selected_family"));
       setIsSuperAdmin(superAdminDetected);
       setIsIntegration(isIntegrationUser);
 
@@ -284,7 +294,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <main className="page-content">
           {isIntegration && <IntegrationPresence />}
           <NotificationPromptModal />
-          <SoulContactReminder />
+          {!isAdmin && !isSuperAdmin && <SoulContactReminder />}
           {children}
         </main>
       </div>

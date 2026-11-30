@@ -1,6 +1,7 @@
 export type WorkspaceAccess = {
   role: string;
   hasFamily: boolean;
+  isCellules?: boolean;
   familyName?: string;
   isSuperAdmin?: boolean;
   isConseiller?: boolean;
@@ -19,6 +20,7 @@ export function roleLabel(role: string) {
     "super admin": "Administration centrale", admin: "Administrateur", berger: "Berger",
     second: "Second du berger", "second du berger": "Second du berger",
     "responsable de brebi": "Responsable de brebis", "responsable de brebis": "Responsable de brebis",
+    "responsable cellules": "Responsable des cellules", "pilote cellules": "Pilote de cellule",
     responsable: "Responsable de brebis", "integration responsable": "Responsable de l’intégration",
     "integration second": "Second de l’intégration", "integration conseiller": "Conseiller",
     conseiller: "Conseiller", brebi: "Membre", membre: "Membre", "faiseur de disciple": "Faiseur de disciple",
@@ -29,7 +31,7 @@ export function roleLabel(role: string) {
 /** Presentation only: database policies and existing page guards remain authoritative. */
 export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; secondary: NavItem[]; canSeeMembers: boolean; canSeeGuests: boolean } {
   const role = access.role.toLowerCase().trim().replaceAll("_", " ");
-  const admin = !!access.isSuperAdmin || role === "admin";
+  const admin = !!access.isSuperAdmin || role === "admin" || role === "super admin";
   const integration = role.startsWith("integration ");
   const integrationLeader = ["integration responsable", "integration second"].includes(role);
   const familyLeader = access.hasFamily && ["berger", "second", "second du berger"].includes(role);
@@ -51,17 +53,17 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
       { label: "Approbations", href: "/dashboard/admin?tab=approvals", icon: "followup", description: "Examiner les demandes" },
     ],
     secondary: [
-      { label: "Visio", href: "/dashboard/visio", icon: "video", description: "Conférences et réunions vidéo" },
-      { label: "Compte rendu de culte", href: "/dashboard/cr-culte", icon: "report", description: "Préparer le compte rendu", matches: ["/dashboard/cr-culte", "/cr-culte"] },
-      meditationItem,
+      { label: "Accès cellules", href: "/dashboard/admin/cellules-access", icon: "team", description: "Désigner les responsables des cellules" },
       profile,
     ],
     canSeeMembers: false, canSeeGuests: false,
   };
-  if (!access.hasFamily && !integration) return { primary: [], secondary: [], canSeeMembers: false, canSeeGuests: false };
+  const cellules = !!access.isCellules || role === "responsable cellules" || role === "pilote cellules";
+  if (!access.hasFamily && !integration && !cellules) return { primary: [], secondary: [], canSeeMembers: false, canSeeGuests: false };
   const canSeeGuests = integrationLeader;
   const primary: NavItem[] = [];
   const secondary: NavItem[] = [];
+  if (cellules) primary.push({ label: "Cellules de maison", href: "/dashboard/cellules", icon: "team", description: "Demandes, membres et présences" });
   if (familyLeader || integration || counselor) primary.push({ label: "Accueil", href: "/dashboard", icon: "home", description: "Vos priorités du jour" });
   if (familyLeader || canSeeGuests) primary.push({ label: familyLeader ? "Membres" : "Invités", href: familyLeader ? "/dashboard/bergerie" : "/dashboard/invites", icon: "people", description: familyLeader ? "Membres de la bergerie" : "Invités et parcours d’intégration", matches: familyLeader ? ["/dashboard/bergerie", "/dashboard/invites"] : ["/dashboard/invites"] });
   if (!access.hasFamily && (integration || counselor)) {

@@ -1267,15 +1267,15 @@ export default function DashboardPage() {
         <div style={{ position: "absolute", top: "10%", left: "20%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
         <div style={{ position: "absolute", bottom: "10%", right: "20%", width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,160,60,0.04) 0%, transparent 70%)", pointerEvents: "none" }} />
 
-        <div style={{ maxWidth: 800, width: "100%", textAlign: "center", zIndex: 1 }} className="fade-in">
+        <div style={{ maxWidth: 1240, width: "100%", textAlign: "center", zIndex: 1 }} className="fade-in">
           <span style={{ fontSize: 11, color: "var(--gold)", letterSpacing: 3, textTransform: "uppercase", fontWeight: 700, marginBottom: 8, display: "block" }}>
             {church?.name}
           </span>
           <h1 style={{ fontSize: "clamp(26px, 4vw, 36px)", fontWeight: 550, margin: "0 0 10px 0", letterSpacing: "-.035em", color: "var(--cream)" }}>
             Choisissez votre Espace
           </h1>
-          <p style={{ color: "var(--cream-dim)", fontSize: 15, maxWidth: 500, margin: "0 auto 40px auto", lineHeight: 1.6 }}>
-            Accédez à la gestion de votre Famille de Disciples ou connectez-vous au Département d'Intégration de votre église locale.
+          <p style={{ color: "var(--cream-dim)", fontSize: 15, maxWidth: 650, margin: "0 auto 40px auto", lineHeight: 1.6 }}>
+            Accédez à votre Famille de Disciples ou aux départements d'Intégration et des Cellules de maison de votre église.
           </p>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, width: "100%" }}>
@@ -1317,6 +1317,26 @@ export default function DashboardPage() {
                 <h3 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px 0", color: "var(--cream)", letterSpacing: "-.02em" }}>Intégration & Suivi</h3>
                 <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
                   Espace réservé à l'équipe d'intégration pour le suivi des nouveaux arrivants et la gestion des affectations.
+                </p>
+              </div>
+              <button className="btn btn-primary btn-sm" style={{ width: "100%", marginTop: "auto", height: 42, justifyContent: "center", borderRadius: 12 }}>Accéder</button>
+            </motion.div>
+
+            {/* Card 3: Cellules de maison */}
+            <motion.div
+              whileHover={{ scale: 1.03, y: -4 }}
+              whileTap={{ scale: 0.98 }}
+              className="arch-card"
+              style={{ padding: "36px 28px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 20, border: "1px solid var(--border)", background: "var(--surface-solid)", borderRadius: 22, boxShadow: "var(--shadow-soft)" }}
+              onClick={() => { window.location.href = `/cellules/connexion?churchId=${encodeURIComponent(church?.id || "")}`; }}
+            >
+              <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--green-glow)", border: "1.5px solid rgba(16,185,129,0.3)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)" }}>
+                <Home size={28} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px 0", color: "var(--cream)", letterSpacing: "-.02em" }}>Cellules de maison</h3>
+                <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
+                  Espace du responsable et des pilotes pour suivre les membres, les demandes et les présences du jeudi.
                 </p>
               </div>
               <button className="btn btn-primary btn-sm" style={{ width: "100%", marginTop: "auto", height: 42, justifyContent: "center", borderRadius: 12 }}>Accéder</button>

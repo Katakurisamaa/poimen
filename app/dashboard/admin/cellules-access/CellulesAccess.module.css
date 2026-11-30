@@ -1,0 +1,31 @@
+.page { width: min(960px, 100%); margin: 0 auto; padding: clamp(20px, 4vw, 42px); color: var(--text, #f7f5ef); }
+.heading { display: flex; align-items: flex-start; gap: 18px; margin: 8px 0 30px; }
+.mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; color: var(--cell-gold); background: rgba(218, 183, 105, .12); border: 1px solid rgba(218, 183, 105, .22); flex: 0 0 auto; }
+.kicker { color: var(--cell-gold); font-size: 10px; font-weight: 800; letter-spacing: .16em; }
+.heading h1 { margin: 7px 0 8px; font-size: clamp(25px, 4vw, 36px); line-height: 1.1; letter-spacing: -.035em; }
+.heading p, .actions p, .note { color: var(--cell-muted); font-size: 14px; line-height: 1.6; margin: 0; }
+.card { padding: clamp(20px, 3vw, 30px); border: 1px solid var(--cell-line); border-radius: 22px; background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018)); box-shadow: 0 18px 60px rgba(0,0,0,.16); }
+.cardHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px; color: var(--cell-gold); }
+.cardHeading h2 { margin: 6px 0 0; color: var(--cell-text); font-size: 20px; letter-spacing: -.02em; }
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+.formGrid label { display: grid; gap: 8px; color: var(--cell-text); font-size: 12px; font-weight: 700; }
+.formGrid input { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--cell-line); border-radius: 12px; outline: 0; color: var(--cell-text); background: var(--cell-field); font: inherit; font-size: 13px; font-weight: 500; }
+.formGrid input:focus { border-color: rgba(218,183,105,.7); box-shadow: 0 0 0 3px rgba(218,183,105,.12); }
+.selectWrap { position: relative; display: block; }
+.selectWrap select { width: 100%; min-height: 48px; appearance: none; padding: 0 42px 0 14px; border: 1px solid var(--cell-line); border-radius: 12px; outline: 0; color: var(--cell-text); background: var(--cell-field); font: inherit; font-weight: 500; }
+.selectWrap select:focus { border-color: rgba(218,183,105,.7); box-shadow: 0 0 0 3px rgba(218,183,105,.12); }
+.selectWrap option { color: var(--cell-text); background: var(--cell-field); }
+.selectWrap svg { pointer-events: none; position: absolute; top: 16px; right: 14px; color: var(--cell-muted); }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 23px; }
+.actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; color: #181713; background: #d8b75e; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.actions button:disabled { opacity: .48; cursor: not-allowed; }
+.actions p span { display: inline-block; margin-top: 5px; color: var(--cell-muted); font-size: 12px; }
+.note { margin-top: 18px; font-size: 12px; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 680px) { .page { padding: 20px 16px 36px; } .formGrid { grid-template-columns: 1fr; } .actions { align-items: stretch; flex-direction: column; } .actions button { width: 100%; } }
+
+.page :is(input,textarea)::placeholder { color: var(--cell-muted); opacity: 1; }
+
+.card { background-color: var(--cell-panel); }
+.churchField { display: grid; gap: 8px; min-width: 0; color: var(--cell-text); font-size: 13px; }

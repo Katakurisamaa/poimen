@@ -1,6 +1,6 @@
 export const SUPER_ADMIN_EMAIL = "minkojunior400@gmail.com";
 
-export type UserContextType = "super_admin" | "family" | "integration";
+export type UserContextType = "super_admin" | "family" | "integration" | "cellules";
 
 export type UserContextRecord = {
   id?: string;
@@ -32,6 +32,7 @@ export function normalizeFamilyRole(role?: string | null) {
 export function inferContextType(role?: string | null, bergerieId?: string | null): UserContextType {
   const normalized = (role || "").toLowerCase().trim();
   if (normalized === "super_admin") return "super_admin";
+  if (normalized === "responsable_cellules" || normalized === "pilote_cellules") return "cellules";
   if (normalized.startsWith("integration_")) return "integration";
   if (bergerieId) return "family";
   return "integration";
@@ -70,5 +71,6 @@ export function contextToUserInfo(context: UserContextRecord) {
 export function contextLabel(context: UserContextRecord) {
   if (context.context_type === "super_admin") return "Super admin";
   if (context.context_type === "integration") return "Integration";
+  if (context.context_type === "cellules") return "Cellules de maison";
   return "Famille de disciples";
 }

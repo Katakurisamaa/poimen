@@ -72,9 +72,25 @@ export default function ProfilePage() {
   async function fetchMemberData(email: string, role?: string, userId?: string, bergerieId?: string | null, fallbackInfo?: any) {
     try {
       const isUserIntegration = role?.toLowerCase().startsWith("integration_");
+      const isUserCellules = fallbackInfo?.context_type === "cellules";
       const isSuperAdmin = role === "super_admin";
 
-      if (isUserIntegration) {
+      if (isUserCellules) {
+        setIsMemberRecord(false);
+        const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId || "").maybeSingle();
+        setMemberData({
+          id: userId,
+          firstName: profile?.display_name?.split(" ")[0] || fallbackInfo?.firstName || "",
+          lastName: profile?.display_name?.split(" ").slice(1).join(" ") || fallbackInfo?.lastName || "",
+          email: profile?.email || email,
+          role: profile?.role || role,
+          status: "Cellules de maison",
+          civility: profile?.civility || "M.",
+          age: profile?.age || "",
+          phone: profile?.phone || fallbackInfo?.phone || ""
+        });
+        return;
+      } else if (isUserIntegration) {
         setIsMemberRecord(false);
         const parsedRole = role === "integration_responsable"
           ? "Responsable Integration"
@@ -249,6 +265,7 @@ export default function ProfilePage() {
   const SPECIAL_ROLES = ["Berger", "Second", "Responsable", "Conseiller", "Super Admin"];
   const isSpecial = memberData && SPECIAL_ROLES.includes(memberData.status);
   const isIntegration = userInfo?.role?.toLowerCase().startsWith("integration_");
+  const isCellules = userInfo?.context_type === "cellules";
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,11 +292,12 @@ export default function ProfilePage() {
       // Check if email is changing in Supabase Auth
       const session = await getSafeSession();
       const currentUser = session?.user;
+      const cleanProfileEmail = (isCellules ? userInfo?.email : memberData.email).toLowerCase().trim();
 
       let emailMessage = "";
-      if (currentUser && memberData.email.toLowerCase().trim() !== currentUser.email?.toLowerCase().trim()) {
+      if (!isCellules && currentUser && cleanProfileEmail !== currentUser.email?.toLowerCase().trim()) {
         const { data: authUpdate, error: authUpdateErr } = await supabase.auth.updateUser({
-          email: memberData.email.toLowerCase().trim()
+          email: cleanProfileEmail
         });
 
         if (authUpdateErr) throw authUpdateErr;
@@ -295,7 +313,7 @@ export default function ProfilePage() {
           .from("profiles")
           .update({
             display_name: displayName,
-            email: memberData.email.toLowerCase().trim(),
+            email: cleanProfileEmail,
             phone: memberData.phone || null,
             age: memberData.age || null,
             civility: memberData.civility || "M."
@@ -318,7 +336,7 @@ export default function ProfilePage() {
           .from("profiles")
           .update({
             display_name: displayName,
-            email: memberData.email.toLowerCase().trim(),
+            email: cleanProfileEmail,
             phone: memberData.phone || null,
             age: memberData.age || null,
             civility: memberData.civility || "M."
@@ -331,7 +349,7 @@ export default function ProfilePage() {
         if (userInfo?.role === "integration_responsable" && userInfo.church_id) {
           await supabase
             .from("churches")
-            .update({ integration_email: memberData.email.toLowerCase().trim() })
+            .update({ integration_email: cleanProfileEmail })
             .eq("id", userInfo.church_id);
         }
       } else {
@@ -344,7 +362,7 @@ export default function ProfilePage() {
               first_name: memberData.firstName,
               last_name: memberData.lastName,
               phone: memberData.phone,
-              email: memberData.email.toLowerCase().trim(),
+              email: cleanProfileEmail,
               age: memberData.age
             })
             .eq("id", memberData.id);
@@ -359,7 +377,7 @@ export default function ProfilePage() {
             .from("profiles")
             .update({
               display_name: displayName,
-              email: memberData.email.toLowerCase().trim(),
+              email: cleanProfileEmail,
               phone: memberData.phone || null,
               age: memberData.age || null,
               civility: memberData.civility || "M."
@@ -373,7 +391,7 @@ export default function ProfilePage() {
         ...userInfo,
         firstName: memberData.firstName,
         lastName: memberData.lastName,
-        email: memberData.email.toLowerCase().trim(),
+        email: cleanProfileEmail,
       };
       localStorage.setItem("poimen_user_info", JSON.stringify(newUserInfo));
       setUserInfo(newUserInfo);
@@ -618,12 +636,13 @@ export default function ProfilePage() {
                     <input 
                       type="email"
                       required
+                      disabled={isCellules}
                       value={memberData.email || ""}
                       onChange={(e) => setMemberData({...memberData, email: e.target.value})}
                       className="input w-full profile-input profile-input--icon"
                     />
                   </div>
-                  <p className="profile-field-hint">L'email sert d'identifiant de connexion et de suivi.</p>
+                  <p className="profile-field-hint">{isCellules ? "Email de contact Cellules. L’identifiant Auth dédié est géré séparément pour préserver les mots de passe distincts." : "L'email sert d'identifiant de connexion et de suivi."}</p>
                 </div>
               </div>
 
@@ -661,7 +680,7 @@ export default function ProfilePage() {
                 </div>
                 <div>
                   <h3 className="profile-card-title">Sécurité & Mot de passe</h3>
-                  <p className="profile-card-desc">Mettez à jour votre mot de passe pour sécuriser votre compte.</p>
+                  <p className="profile-card-desc">{isCellules ? "Modifiez le mot de passe de votre compte Cellules. Vos mots de passe Famille de disciples et Intégration restent inchangés." : "Mettez à jour votre mot de passe pour sécuriser votre compte."}</p>
                 </div>
               </div>
 

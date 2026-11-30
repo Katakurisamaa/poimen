@@ -3,7 +3,7 @@
 import PoimenLogo from "@/components/brand/PoimenLogo";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, LogIn, MapPin, AlertCircle, ShieldCheck, Users, UserRoundCheck, Play } from "lucide-react";
+import { Eye, EyeOff, LogIn, MapPin, AlertCircle, ShieldCheck, Users, UserRoundCheck } from "lucide-react";
 import { supabase, getSafeUser } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { adminSignUp, authenticateFamilyLeader } from "@/app/actions/auth";
@@ -133,7 +133,7 @@ export default function LoginPage() {
       localStorage.removeItem("selected_family");
     }
 
-    router.push("/dashboard");
+    router.push(context.context_type === "cellules" ? "/dashboard/cellules" : "/dashboard");
   };
 
   const continueWithContexts = async (contexts: UserContextRecord[]) => {
@@ -465,28 +465,9 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div style={{ marginTop: 22, paddingTop: 18, borderTop: "1px solid var(--border)", textAlign: "center" }}>
-            <Link
-              href="/presentation"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                width: "100%",
-                padding: "11px 16px",
-                borderRadius: 12,
-                background: "rgba(212, 160, 60, 0.08)",
-                border: "1px solid rgba(212, 160, 60, 0.25)",
-                color: "var(--gold-light)",
-                fontSize: 12.5,
-                fontWeight: 600,
-                textDecoration: "none",
-                transition: "all 0.2s ease"
-              }}
-            >
-              <Play size={13} fill="currentColor" />
-              Lancer la présentation du bilan (sans connexion)
+          <div style={{ marginTop: 14, textAlign: "center" }}>
+            <Link href="/cellules/connexion" style={{ color: "var(--gold-light)", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>
+              Connexion dédiée aux Cellules de maison
             </Link>
           </div>
         </div>

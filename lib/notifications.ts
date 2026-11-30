@@ -2,7 +2,7 @@
 
 export interface NotificationItem {
   id: string;
-  type: "new_assignment" | "call_delayed";
+  type: "new_assignment" | "call_delayed" | "house_cell_request" | "pending_approval";
   title: string;
   message: string;
   guestId: string;

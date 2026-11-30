@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Plus, MapPin, Key, Trash2, Edit2, Globe, ShieldCheck, Users, Link as LinkIcon, Check, Copy, X, CheckCircle2, XCircle, Church } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { createChurchInvitation } from "@/app/actions/church";
+import { listHouseCellAdminOptions } from "@/app/actions/cellules";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 
 export default function SuperAdminDashboard() {
@@ -25,6 +26,7 @@ function AdminContent() {
   const [churches, setChurches] = useState<any[]>([]);
   const [pendingBergeries, setPendingBergeries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cellDepartmentStatusError, setCellDepartmentStatusError] = useState(false);
 
   useEffect(() => {
     // Sync activeTab with URL param
@@ -41,12 +43,21 @@ function AdminContent() {
 
   const fetchData = async () => {
     setLoading(true);
-    const [chRes, pRes] = await Promise.all([
+    const [chRes, pRes, cellRes] = await Promise.all([
       supabase.from("churches").select("*, bergeries(*)").order("name"),
       supabase.from("bergeries").select("*, churches(name)").eq("status", "pending"),
+      listHouseCellAdminOptions(),
     ]);
 
-    if (chRes.data) setChurches(chRes.data);
+    if (cellRes.success) {
+      const managers = new Map<string, any>();
+      (cellRes.churches || []).forEach((church: any) => managers.set(church.id, church.houseCellsManager || null));
+      setCellDepartmentStatusError(false);
+      if (chRes.data) setChurches(chRes.data.map((church: any) => ({ ...church, houseCellsManager: managers.get(church.id) || null })));
+    } else {
+      setCellDepartmentStatusError(true);
+      if (chRes.data) setChurches(chRes.data.map((church: any) => ({ ...church, houseCellsManager: null })));
+    }
     if (pRes.data) setPendingBergeries(pRes.data);
     setLoading(false);
   };
@@ -410,6 +421,28 @@ function AdminContent() {
                     ))}
                   </div>
                 )}
+              </div>
+
+              <div style={{ margin: "0 24px 24px", padding: "18px 20px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface-soft)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 7 }}>
+                    <Users size={17} style={{ color: "var(--gold)" }} />
+                    <strong style={{ color: "var(--cream)", fontSize: 14 }}>Département Cellules de maison</strong>
+                    <span className={`badge ${church.houseCellsManager ? "badge-green" : cellDepartmentStatusError ? "badge-sky" : "badge-gold"}`}>
+                      {cellDepartmentStatusError ? "Statut indisponible" : church.houseCellsManager ? "Configuré" : "À configurer"}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>
+                    {cellDepartmentStatusError
+                      ? "Le responsable du département n’a pas pu être chargé."
+                      : church.houseCellsManager
+                        ? `Responsable : ${church.houseCellsManager.display_name || church.houseCellsManager.email || "Compte Cellules"}. Ce département peut gérer plusieurs cellules dans ${church.name}.`
+                        : `Aucun département Cellules n’est encore créé dans ${church.name}. Une seule configuration est autorisée par église.`}
+                  </p>
+                </div>
+                <button className="btn btn-subtle btn-sm" onClick={() => router.push(`/dashboard/admin/cellules-access?churchId=${encodeURIComponent(church.id)}`)}>
+                  <Users size={14} />{church.houseCellsManager ? "Voir la configuration" : "Créer le département"}
+                </button>
               </div>
             </div>
           ))}
