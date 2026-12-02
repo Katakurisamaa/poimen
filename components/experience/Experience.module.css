@@ -169,7 +169,7 @@
   --ux-muted: var(--brand-muted);
   --ux-line: #ffffff26;
   --gold: #f7abb9;
-  --brand-mark: #edcc91;
+  --brand-mark: #f7abb9;
   background: var(--brand-field);
   color: var(--cream);
 }

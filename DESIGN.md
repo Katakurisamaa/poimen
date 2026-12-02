@@ -13,8 +13,8 @@ colors:
   brand-field: "#291920"
   brand-ink: "#faf2f5"
   brand-muted: "#dfc9d0"
-  brand-mark: "#9c7137"
-  brand-mark-dark: "#edcc91"
+  brand-mark: "#8e1f3a"
+  brand-mark-dark: "#f7abb9"
   rail-selected: "#442633"
   canvas: "#f6f5f6"
   canvas-recessed: "#ece8ea"
@@ -193,7 +193,7 @@ components:
 
 Poimén incarne sa devise « simplicité accrue, intuitif et beauté » dans une palette franche, lumineuse et immédiatement lisible à tout âge. Les fonds adoptent un blanc craie pur sans dominante beige, les cartes s’affichent en blanc franc pour un contraste maximal, les surfaces de marque reposent sur un bordeaux nuit profond et le grenat royal guide l’action principale.
 
-Le monogramme doré et les aplats bordeaux nuit posent un repère familier dès l’entrée comme dans la navigation latérale, tandis que la clarté des surfaces craie laisse respirer les noms, les compteurs et les statuts pastoraux sur téléphone comme sur grand écran.
+Le monogramme grenat royal et les aplats bordeaux nuit posent un repère familier dès l’entrée comme dans la navigation latérale, tandis que la clarté des surfaces craie laisse respirer les noms, les compteurs et les statuts pastoraux sur téléphone comme sur grand écran.
 
 **Key Characteristics:**
 
@@ -213,7 +213,7 @@ La palette associe la neutralité lumineuse de la craie à la chaleur institutio
 ### Secondary
 
 - **Bordeaux nuit.** Le panneau d’accueil et le rail de navigation latérale accueillent une encre claire nacrée et un ton poudré lisible pour le texte secondaire. La destination active prend un aplat bordeaux velours rehaussé.
-- **Doré du monogramme.** Réservé exclusivement au monogramme Poimén et aux signes d’identité ICC, jamais dispersé sur les boutons métier.
+- **Monogramme Grenat royal.** Le « P » en houlette reprend le grenat royal (`#8e1f3a` en clair, `#f7abb9` sur fond sombre/bordeaux nuit) et l’icône d’application associe un fond grenat royal plein (`#8e1f3a`) à un « P » blanc craie (`#faf2f5`).
 
 ### Neutral
 

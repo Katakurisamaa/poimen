@@ -12,16 +12,16 @@ const { POIMEN_P_MARK, POIMEN_P_VIEWBOX } = module.exports;
 const pPath = (color, width = 3.6) => `<path d="${POIMEN_P_MARK}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const svg = (box, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" fill="none"><title>Poimén</title>${body}</svg>`;
 
-const icon = svg('0 0 64 64', `<rect width="64" height="64" rx="16" fill="#1e1b18"/><g transform="translate(18, 14)">${pPath('#d4af37', 3.8)}</g>`);
+const icon = svg('0 0 64 64', `<rect width="64" height="64" rx="16" fill="#8e1f3a"/><g transform="translate(18, 14)">${pPath('#faf2f5', 3.8)}</g>`);
 const root = new URL('../', import.meta.url);
 await fs.mkdir(new URL('public/brand/', root), { recursive: true });
 
 for (const [name, ink, accent] of [
-  ['light', '#1e1b18', '#9a7432'],
-  ['dark', '#f4eee3', '#d4af37'],
+  ['light', '#21171b', '#8e1f3a'],
+  ['dark', '#f8eff1', '#f7abb9'],
   ['mono', 'currentColor', 'currentColor']
 ]) {
-  const content = `<g>${pPath(accent)}<text x="24.5" y="32" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-weight="700" font-size="28" fill="${ink}" letter-spacing="-0.6px">oimén</text></g>`;
+  const content = `<g>${pPath(accent)}<text x="24.5" y="32" font-family="'Bricolage Grotesque', system-ui, -apple-system, sans-serif" font-weight="700" font-size="28" fill="${ink}" letter-spacing="-0.8px">oimén</text></g>`;
   await fs.writeFile(new URL(`public/brand/poimen-${name}.svg`, root), svg('-1 -1 132 38', content));
 }
 
@@ -33,7 +33,7 @@ for (const size of [192, 512]) {
   await sharp(Buffer.from(icon)).resize(size, size).png().toFile(filePath);
 }
 
-const apple = svg('0 0 64 64', `<rect width="64" height="64" fill="#1e1b18"/><g transform="translate(18, 14)">${pPath('#d4af37', 3.8)}</g>`);
+const apple = svg('0 0 64 64', `<rect width="64" height="64" fill="#8e1f3a"/><g transform="translate(18, 14)">${pPath('#faf2f5', 3.8)}</g>`);
 await fs.writeFile(new URL('app/apple-icon.png', root), await sharp(Buffer.from(apple)).resize(180, 180).png().toBuffer());
 
 const sizes = [16, 32, 48];

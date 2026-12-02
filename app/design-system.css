@@ -4,7 +4,7 @@
   --brand-field: #291920;
   --brand-ink: #faf2f5;
   --brand-muted: #dfc9d0;
-  --brand-mark: #9c7137;
+  --brand-mark: #8e1f3a;
   --rail-selected: #442633;
   --radius: 14px;
   --radius-sm: 10px;
@@ -92,7 +92,7 @@ html[data-theme="dark"], html[data-theme="dark"] body {
   --action-bg: #f7abb9;
   --action-hover: #ffc0cc;
   --action-ink: #42111d;
-  --brand-mark: #edcc91;
+  --brand-mark: #f7abb9;
   --shadow-soft: 0 2px 6px #0f0a0c85;
   --shadow-dialog: 0 26px 72px #0b0709a8;
   --overlay: #100a0cb8;

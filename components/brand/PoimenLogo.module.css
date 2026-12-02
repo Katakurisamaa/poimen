@@ -9,7 +9,7 @@
   user-select: none;
   text-shadow: none;
   color: var(--cream);
-  font-family: var(--font-body);
+  font-family: var(--font-display);
   transition: color 0.2s ease;
 }
 
@@ -18,7 +18,7 @@
   align-items: flex-end;
   line-height: 1;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
 }
 
 /* Version navigation (sidebar, topbar, en-têtes) */
@@ -90,13 +90,11 @@
 .signature {
   display: block;
   margin-top: 10px;
-  font-family: inherit;
+  font-family: var(--font-body);
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.5;
-  text-transform: uppercase;
   text-align: center;
 }
 

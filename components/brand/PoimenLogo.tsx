@@ -29,7 +29,7 @@ export default function PoimenLogo({
       aria-hidden={decorative || undefined}
     >
       <span className={styles.wordmark}>
-        {/* Le P stylisé en doré : première lettre du mot */}
+        {/* Le P stylisé en grenat royal : première lettre du mot */}
         <svg 
           className={styles.pMark} 
           viewBox={POIMEN_P_VIEWBOX} 

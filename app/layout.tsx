@@ -28,8 +28,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#1b1417" },
     { media: "(prefers-color-scheme: light)", color: "#f6f5f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1417" },
   ],
 };
 
@@ -54,11 +54,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${hanken.variable} ${bricolage.variable}`} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="fr" data-theme="light" className={`${hanken.variable} ${bricolage.variable}`} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var s=localStorage.getItem("poimen_theme");var sysDark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var t=(s==="dark"||s==="light")?s:(sysDark?"dark":"light");document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;document.documentElement.classList.toggle("dark",t==="dark");document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=t;document.body.style.colorScheme=t;document.body.classList.toggle("dark",t==="dark");});}catch(e){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=d;document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=d;});}`,
+            __html: `try{var s=localStorage.getItem("poimen_theme");var t=(s==="dark"||s==="light")?s:"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;document.documentElement.classList.toggle("dark",t==="dark");document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=t;document.body.style.colorScheme=t;document.body.classList.toggle("dark",t==="dark");});}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme="light";document.body.style.colorScheme="light";});}`,
           }}
         />
       </head>

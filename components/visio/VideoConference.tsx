@@ -270,7 +270,7 @@ export default function VideoConference({
   }, [participantIdProp, roomName, fallbackParticipantId]);
 
   // Theme state synchronized with Poimen global theme system
-  const [currentTheme, setCurrentTheme] = useState<"light" | "dark">("dark");
+  const [currentTheme, setCurrentTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     const readCurrentTheme = (): "light" | "dark" => {
@@ -283,9 +283,6 @@ export default function VideoConference({
         const saved = localStorage.getItem("poimen_theme");
         if (saved === "light" || saved === "dark") return saved;
       } catch {}
-      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-        return "dark";
-      }
       return "light";
     };
 

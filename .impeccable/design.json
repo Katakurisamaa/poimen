@@ -159,31 +159,31 @@
         ]
       },
       "brand-mark": {
-        "role": "secondary",
-        "displayName": "Doré du monogramme",
+        "role": "primary",
+        "displayName": "Monogramme Grenat royal",
         "tonalRamp": [
-          "oklch(15% 0.051 72.3)",
-          "oklch(26% 0.092 72.3)",
-          "oklch(38% 0.092 72.3)",
-          "oklch(49% 0.092 72.3)",
-          "oklch(61% 0.092 72.3)",
-          "oklch(72% 0.092 72.3)",
-          "oklch(84% 0.092 72.3)",
-          "oklch(95% 0.051 72.3)"
+          "oklch(15% 0.080 12.2)",
+          "oklch(26% 0.146 12.2)",
+          "oklch(38% 0.146 12.2)",
+          "oklch(49% 0.146 12.2)",
+          "oklch(61% 0.146 12.2)",
+          "oklch(72% 0.146 12.2)",
+          "oklch(84% 0.146 12.2)",
+          "oklch(95% 0.080 12.2)"
         ]
       },
       "brand-mark-dark": {
-        "role": "secondary",
-        "displayName": "Doré du monogramme en mode sombre",
+        "role": "primary",
+        "displayName": "Monogramme Rose pétale sombre",
         "tonalRamp": [
-          "oklch(15% 0.046 81.7)",
-          "oklch(26% 0.084 81.7)",
-          "oklch(38% 0.084 81.7)",
-          "oklch(49% 0.084 81.7)",
-          "oklch(61% 0.084 81.7)",
-          "oklch(72% 0.084 81.7)",
-          "oklch(84% 0.084 81.7)",
-          "oklch(95% 0.046 81.7)"
+          "oklch(15% 0.050 7.1)",
+          "oklch(26% 0.091 7.1)",
+          "oklch(38% 0.091 7.1)",
+          "oklch(49% 0.091 7.1)",
+          "oklch(61% 0.091 7.1)",
+          "oklch(72% 0.091 7.1)",
+          "oklch(84% 0.091 7.1)",
+          "oklch(95% 0.050 7.1)"
         ]
       },
       "rail-selected": {
