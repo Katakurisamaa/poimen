@@ -3,10 +3,11 @@
 import PoimenLogo from "@/components/brand/PoimenLogo";
 
 import { useState } from "react";
-import { Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { SUPER_ADMIN_EMAIL } from "@/lib/auth-contexts";
+import styles from "../../Access.module.css";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
@@ -69,48 +70,37 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "var(--bg)", position: "relative", overflow: "hidden" }}>
-      {/* Ambient glows */}
-      <div style={{ position: "absolute", top: "10%", left: "20%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,160,60,0.06) 0%, transparent 70%)", pointerEvents: "none" }} />
+    <main className={styles.authPage}>
+      <div className={styles.authShell}>
+        <div className={styles.authBrand}><PoimenLogo size="lg" /></div>
+        <section className={styles.authPanel} aria-labelledby="admin-title">
+          <h1 id="admin-title" className={styles.authHeading}>Administration centrale</h1>
+          <p className={styles.hint}>Connectez-vous avec votre compte administrateur.</p>
+          {error && <p className={styles.authError} role="alert">{error}</p>}
 
-      <div style={{ width: "100%", maxWidth: 400, position: "relative", zIndex: 1 }} className="fade-in">
-        <div style={{ textAlign: "center", marginBottom: 44 }}>
-          <div style={{ width: 48, height: 48, borderRadius: "50%", background: "var(--gold-glow)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", margin: "0 auto 12px" }}>
-            <ShieldCheck size={28} />
-          </div>
-          <h1 style={{ margin: "0 0 18px", lineHeight: 1 }}><PoimenLogo  /></h1>
-          <p style={{ fontSize: 10, color: "var(--muted)", letterSpacing: 3, textTransform: "uppercase", marginTop: 6 }}>Administration Centrale</p>
-        </div>
-
-        <div className="glass" style={{ padding: "32px 28px", border: "1px solid var(--gold-glow)" }}>
-          <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700, textAlign: "center", marginBottom: 28 }}>Connexion Super Admin</h2>
-
-          {error && (
-            <div className="fade-in" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid var(--red)", color: "var(--red)", padding: 12, borderRadius: 8, fontSize: 12, marginBottom: 20, textAlign: "center" }}>
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <form onSubmit={submit} className={styles.form} aria-busy={loading}>
             <div>
-              <label className="form-label">Identifiant Admin</label>
-              <input className="input" type="email" placeholder="admin@poimen.org" value={email} onChange={e => setEmail(e.target.value)} required />
+              <label htmlFor="admin-email">Adresse e-mail</label>
+              <input id="admin-email" type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required />
             </div>
             <div>
-              <label className="form-label">Mot de passe</label>
-              <div style={{ position: "relative" }}>
-                <input className="input" type={show ? "text" : "password"} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required style={{ paddingRight: 40 }} />
-                <button type="button" onClick={() => setShow(!show)} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+              <label htmlFor="admin-password">Mot de passe</label>
+              <div className={styles.password}>
+                <input id="admin-password" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
+                <button type="button" className={styles.close} aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={show} onClick={() => setShow(!show)}>
+                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
             </div>
-            
-            <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: "100%", padding: "12px 0", fontSize: 13, justifyContent: "center", marginTop: 4, opacity: loading ? 0.7 : 1 }}>
-              {loading ? <span className="spinner" /> : <><LogIn size={16} /> Authentification</>}
+            <button type="submit" className={styles.submit} disabled={loading}>
+              {loading ? "Connexion en cours…" : "Se connecter"}
+              {loading ? <Loader2 className={styles.spinner} size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
             </button>
-            <Link href="/" style={{ textAlign: "center", fontSize: 11, color: "var(--muted)", textDecoration: "none", marginTop: 12 }}>Retour à l'accueil</Link>
           </form>
-        </div>
+        </section>
+
+        <Link className={styles.authBack} href="/"><ArrowLeft size={16} aria-hidden="true" /> Retour à l’accueil</Link>
       </div>
-    </div>
+    </main>
   );
 }

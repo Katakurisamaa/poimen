@@ -529,9 +529,8 @@ function VisioContent() {
         <>
           <div className={styles.lobby}>
             <header className={styles.header}>
-              <div className={styles.eyebrow}><Video size={16} aria-hidden="true" /> Visio <span aria-hidden="true">/</span> {isIntegration ? "Intégration" : isFamily ? workspace.familyName || "Famille" : "Votre espace"}</div>
-              <h1>Un moment pour se retrouver.</h1>
-              <p>Choisissez votre salle et lancez la conversation.</p>
+              <h1 className="page-title">Visio et entretiens</h1>
+              <p>Choisis une salle pour retrouver l’équipe ou démarrer un entretien.</p>
             </header>
 
             <nav className={`${styles.roomTypes} ${allowedTabs.length === 4 ? styles.fourRoomTypes : ""}`} aria-label="Type de salle">

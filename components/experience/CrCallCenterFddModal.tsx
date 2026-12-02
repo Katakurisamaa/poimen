@@ -352,7 +352,7 @@ export default function CrCallCenterFddModal({
 
     try {
       const isDark = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
-      const bgColor = isDark ? "#1c2737" : "#ffffff";
+      const bgColor = isDark ? "#261c21" : "#ffffff";
 
       if (typeof document !== "undefined" && (document as any).fonts?.ready) {
         await (document as any).fonts.ready;

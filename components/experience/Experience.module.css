@@ -9,7 +9,7 @@
 .ui button:disabled { opacity: .5; cursor: wait; }
 .ui :is(button,a,input):focus-visible, .personName:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
 .ui svg { flex-shrink: 0; }
-.kicker { display: block; color: var(--ux-muted); font-size: 10px; font-weight: 650; letter-spacing: .13em; margin-bottom: 9px; }
+.kicker { display: block; color: var(--ux-muted); font-size: 12.5px; font-weight: 650; letter-spacing: .13em; margin-bottom: 9px; }
 .help { font-size: 13px; color: var(--ux-muted); line-height: 1.7; }
 .sectionHeading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
 .sectionHeading p { color: var(--ux-muted); font-size: 13px; margin-top: 10px; }
@@ -24,7 +24,7 @@
 .secondary:hover { background: var(--gold-glow); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
 .avatar { display: inline-grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border: 1px solid var(--ux-line); border-radius: 50%; background: var(--bg); color: var(--ux-muted); font-size: 12px; }
-.roleBadge { display: inline-block; padding: 5px 10px; border: 1px solid var(--ux-line); border-radius: 7px; color: var(--ux-muted); font-size: 11px; white-space: nowrap; }
+.roleBadge { display: inline-block; padding: 5px 10px; border: 1px solid var(--ux-line); border-radius: 7px; color: var(--ux-muted); font-size: 12.5px; white-space: nowrap; }
 .headerRight { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .contextInfo { min-width: 0; overflow: hidden; }
 .contextChevron { flex-shrink: 0; }
@@ -32,22 +32,22 @@
 .brandLink { display: flex; align-items: center; min-height: 48px; padding: 0 10px; }
 .railContext { display: flex; align-items: center; gap: 9px; padding: 22px 14px; font-size: 12px; color: var(--ux-muted); overflow-wrap: anywhere; }
 .rail > nav { flex: 1; overflow-y: auto; }
-.navCaption { display: block; padding: 18px 14px 9px; color: var(--ux-muted); font-size: 9px; font-weight: 650; letter-spacing: .15em; }
+.navCaption { display: block; padding: 18px 14px 9px; color: var(--ux-muted); font-size: 12px; font-weight: 650; letter-spacing: .15em; }
 .navLink { display: flex; align-items: center; gap: 12px; min-height: 47px; margin-bottom: 5px; border-radius: 11px; padding: 12px 14px; color: var(--ux-muted); font-size: 13px; border: 1px solid transparent; }
 .navLink:hover { background: var(--bg); color: var(--cream); }
 .navLink.selected { color: var(--cream); background: var(--gold-glow); border-color: color-mix(in srgb, var(--gold) 22%, transparent); font-weight: 650; }
 .navLink.selected svg { color: var(--gold); }
-.navLink small { display: block; margin-top: 3px; font-weight: 400; font-size: 11px; color: var(--ux-muted); }
+.navLink small { display: block; margin-top: 3px; font-weight: 400; font-size: 12.5px; color: var(--ux-muted); }
 .railAccount { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--ux-line); padding-top: 16px; margin-top: 12px; }
 .railAccount > div { flex: 1; min-width: 0; }
 .railAccount strong { display: block; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
-.railAccount small { display: block; font-size: 10px; color: var(--ux-muted); }
+.railAccount small { display: block; font-size: 12.5px; color: var(--ux-muted); }
 .railAccount .iconButton { width: 34px; }
 .bottomNav { display: none; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 82px; padding: 12px 140px 12px 36px; background: var(--surface-solid); border-bottom: 1px solid var(--ux-line); }
 .contextButton { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 10px 6px 0; border: 0; border-radius: 10px; color: var(--cream); background: transparent; text-align: left; }
 .contextButton > span:nth-child(2) { min-width: 0; }
-.contextButton small { display: block; color: var(--ux-muted); font-size: 10px; margin-bottom: 3px; }
+.contextButton small { display: block; color: var(--ux-muted); font-size: 12.5px; margin-bottom: 3px; }
 .contextButton strong { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }
 .contextIcon { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--ux-line); border-radius: 12px; color: var(--gold); }
 .mobileMenu { display: none; }
@@ -65,34 +65,33 @@
 .notice > svg { color: var(--gold); }
 .notice[role="alert"] { border-color: var(--red); }
 .notice[role="alert"] > svg { color: var(--red); }
-.today { padding: 28px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface-solid); box-shadow: var(--shadow-soft); }
-.todayMark { display: grid; place-items: center; height: 52px; width: 52px; border: 1px solid var(--ux-line); background: var(--bg); color: var(--gold); border-radius: 16px; }
-.priorityGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
-.priorityCard { display: flex; flex-direction: column; gap: 8px; min-height: 192px; border: 1px solid var(--border); background: var(--surface-solid); padding: 22px; border-radius: 20px; color: var(--cream); box-shadow: var(--shadow-soft); transition: border-color .18s, transform .18s; }
-.priorityCard:hover { border-color: var(--gold); transform: translateY(-2px); }
-.priorityCard > span { display: flex; align-items: center; gap: 9px; color: var(--ux-muted); font-size: 9px; font-weight: 650; letter-spacing: .07em; }
-.priorityCard > strong { margin-top: 8px; font-size: 36px; font-weight: 550; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.priorityCard > h3 { margin-top: 10px; font-size: 18px; }
-.priorityCard > p { color: var(--ux-muted); font-size: 12px; }
-.priorityCard > small { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; color: var(--cream); font-size: 11px; }
+.today { padding: 26px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-solid); }
+.priorityGrid { display: grid; }
+.priorityRow { display: flex; align-items: center; gap: 13px; min-height: 70px; padding: 10px 8px; border-top: 1px solid var(--border-light); color: var(--cream); transition: background-color var(--ui-quick) ease; }
+.priorityRow:last-child { border-bottom: 1px solid var(--border-light); }
+.priorityRow:is(:hover, :focus-visible) { background: var(--surface-soft); }
+.priorityRow > svg { color: var(--gold); }
+.priorityIcon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 10px; background: var(--tint); color: var(--gold); }
+.priorityText { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.priorityText strong { font-size: 15px; font-weight: 680; overflow-wrap: anywhere; }
+.priorityText small { font-size: 13px; color: var(--ux-muted); overflow-wrap: anywhere; }
+.priorityCount { font-weight: 700; font-size: 21px; font-variant-numeric: tabular-nums; color: var(--gold); }
 .contactQueue { margin-top: 24px; }
 .contactQueue > a { display: flex; align-items: center; gap: 12px; min-height: 65px; padding: 12px 0; border-bottom: 1px solid var(--ux-line); color: var(--cream); }
 .contactQueue > a > span:nth-child(2) { flex: 1; }
 .contactQueue strong { display: block; font-size: 13px; font-weight: 550; }
-.contactQueue small { display: block; color: var(--ux-muted); font-size: 11px; margin-top: 3px; }
+.contactQueue small { display: block; color: var(--ux-muted); font-size: 12.5px; margin-top: 3px; }
 .quickActions { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 22px; }
 .quickActions > a { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 12px; color: var(--cream); }
 .quickActions > a:hover { text-decoration: underline; text-underline-offset: 5px; }
 .peopleNavigation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .peopleNavigation a { padding: 11px 20px; border: 1px solid var(--ux-line); border-radius: 10px; color: var(--ux-muted); font-size: 13px; background: var(--surface-solid); }
-.peopleNavigation a[aria-current="page"] { background: var(--action-bg); color: var(--action-ink); border-color: var(--action-bg); }
-.peopleNavigation > span { margin-left: auto; font-size: 12px; color: var(--ux-muted); }
 .personName { display: inline; padding: 4px 0; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: default; text-align: left; text-decoration: none !important; }
 .personName:hover { text-decoration: none !important; }
 .personPanel { inset: 0 0 0 auto; width: min(560px, 100vw); height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 24px 0 0 24px; }
 .personPanel[open] { display: flex; flex-direction: column; }
 .panelHeader { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--ux-line); }
-.panelHeader .kicker { margin: 0; font-size: 9px; }
+.panelHeader .kicker { margin: 0; font-size: 12px; }
 .personIdentity { flex-shrink: 0; padding: 22px 26px 18px; }
 .personAvatar { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: var(--gold-glow); border: 1px solid var(--ux-line); color: var(--gold); margin-bottom: 14px; font-size: 18px; }
 .personIdentity h2 { font-size: 25px; margin-bottom: 10px; outline: none; overflow-wrap: anywhere; }
@@ -107,17 +106,17 @@
 .contactList { margin-bottom: 25px; }
 .contactList > a, .contactList > p { display: flex; align-items: center; gap: 12px; color: var(--cream); font-size: 13px; padding: 14px 0; border-bottom: 1px solid var(--ux-line); overflow-wrap: anywhere; }
 .contactList > a > span { flex: 1; min-width: 0; }
-.contactList small { display: block; color: var(--ux-muted); margin-top: 4px; font-size: 10px; }
+.contactList small { display: block; color: var(--ux-muted); margin-top: 4px; font-size: 12.5px; }
 .contactList > a:hover { color: var(--gold); }
 .note { padding: 15px; background: var(--bg); border-radius: 12px; margin-bottom: 10px !important; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .journey { margin: 20px 0; }
 .journey > div { display: flex; align-items: center; gap: 14px; min-height: 70px; border-bottom: 1px solid var(--ux-line); font-size: 13px; }
 .journey svg { color: var(--gold); }
-.journey small { display: block; color: var(--ux-muted); font-size: 11px; margin-top: 4px; }
+.journey small { display: block; color: var(--ux-muted); font-size: 12.5px; margin-top: 4px; }
 .timeline { margin-top: 24px; }
 .timeline > div { display: flex; gap: 15px; margin-left: 5px; border-left: 1px solid var(--ux-line); padding: 0 0 25px 16px; position: relative; }
 .timelineDot { position: absolute; top: 5px; left: -4px; height: 7px; width: 7px; border-radius: 50%; background: var(--gold); }
-.timeline time { display: block; font-size: 11px; color: var(--ux-muted); }
+.timeline time { display: block; font-size: 12.5px; color: var(--ux-muted); }
 .timeline strong { display: block; font-size: 13px; font-weight: 550; margin-top: 5px; }
 .timeline p { color: var(--ux-muted); font-size: 12px; margin-top: 5px; }
 .panelFooter { flex-shrink: 0; padding: 16px 24px; border-top: 1px solid var(--ux-line); background: var(--surface-solid); }
@@ -125,7 +124,7 @@
 @media (max-width: 1024px) {
   .rail { display: none; }
   .bottomNav { position: fixed; inset: auto 0 0; z-index: 60; display: flex; justify-content: space-around; gap: 2px; padding: 7px max(8px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--ux-line); background: var(--surface-solid); }
-  .bottomNav > a, .bottomNav > button { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 5px; flex: 1; min-width: 0; max-width: 150px; min-height: 53px; border: 0; border-radius: 12px; color: var(--ux-muted); background: transparent; font-size: 10px; padding: 2px 2px; }
+  .bottomNav > a, .bottomNav > button { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 5px; flex: 1; min-width: 0; max-width: 150px; min-height: 53px; border: 0; border-radius: 12px; color: var(--ux-muted); background: transparent; font-size: 12.5px; padding: 2px 2px; }
   .bottomNav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; text-align: center; }
   .bottomNav > .selected { color: var(--gold); background: var(--gold-glow); font-weight: 650; }
   .mobileMenu { display: inline-flex; }
@@ -144,26 +143,17 @@
   .contextButton { flex: 1; min-width: 0; padding: 4px 4px 4px 0; gap: 6px; }
   .contextInfo { min-width: 0; overflow: hidden; flex: 1; }
   .contextButton strong { font-size: 13px; max-width: calc(100vw - 180px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .contextButton small { font-size: 10px; max-width: calc(100vw - 180px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .contextButton small { font-size: 12.5px; max-width: calc(100vw - 180px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .contextChevron { flex-shrink: 0; margin-left: 2px; }
   .headerRight { gap: 6px; flex-shrink: 0; }
   .today { padding: 20px 16px; border-radius: 18px; }
   .today .sectionHeading h2 { font-size: 23px; }
   .today .sectionHeading p { font-size: 12px; }
-  .todayMark { display: none; }
-  .priorityGrid { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .priorityCard { min-height: 166px; padding: 14px; }
-  .priorityCard > span { font-size: 8px; letter-spacing: 0; gap: 7px; }
-  .priorityCard > span > svg { width: 16px; height: 16px; }
-  .priorityCard > strong { font-size: 30px; }
-  .priorityCard > p { font-size: 11px; }
-  .priorityCard > small { font-size: 10px; }
-  .priorityCard:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 140px; }
+  .priorityRow { gap: 9px; }
   .quickActions { gap: 6px 18px; }
-  .quickActions > a { font-size: 11px; }
+  .quickActions > a { font-size: 12.5px; }
   .menuDialog { inset: auto 0 0; width: 100%; max-height: 90dvh; margin: 0; border-radius: 24px 24px 0 0; padding: 22px 18px max(22px, env(safe-area-inset-bottom)); }
   .menuDialog h2 { font-size: 23px; }
-  .peopleNavigation > span { display: none; }
   .personPanel { border-radius: 0; border: 0; }
   .personIdentity { padding: 18px 20px 15px; }
   .personAvatar { display: none; }
@@ -174,30 +164,40 @@
   .notices { right: 16px; }
 }
 /* Workspace components use the same surfaces and motion as the legacy views. */
-.ui { --ux-line: var(--border); --ux-muted: var(--muted); }
-.rail { background: var(--surface-solid); }
-.topbar { background: var(--surface); backdrop-filter: blur(16px); }
-.navLink, .iconButton, .primary, .secondary, .peopleNavigation a, .bottomNav > a, .bottomNav > button {
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms var(--ease-ui);
+.rail {
+  --cream: var(--brand-ink);
+  --ux-muted: var(--brand-muted);
+  --ux-line: #ffffff26;
+  --gold: #f7abb9;
+  --brand-mark: #edcc91;
+  background: var(--brand-field);
+  color: var(--cream);
 }
-.navLink.selected { background: var(--gold-glow); box-shadow: inset 3px 0 var(--gold); }
-.primary { box-shadow: 0 3px 8px color-mix(in srgb, var(--action-bg) 16%, transparent); }
-.primary:active, .secondary:active { transform: scale(.98); }
+.railContext { padding: 14px 12px; margin: 20px 2px 6px; border-block: 1px solid var(--ux-line); }
+.rail .avatar { background: #3b222d; color: var(--cream); }
+.rail :is(.navLink, .iconButton):hover { background: #ffffff12; color: var(--cream); }
+.navCaption { font-size: 12px; letter-spacing: .015em; }
+.navLink { font-size: 14px; }
+.rail .navLink.selected { background: var(--rail-selected); border-color: #ffffff30; }
+.topbar { background: var(--surface-solid); }
+.navLink, .iconButton, .primary, .secondary, .peopleNavigation a, .bottomNav > a, .bottomNav > button {
+  transition: background-color var(--ui-quick) ease, border-color var(--ui-quick) ease, color var(--ui-quick) ease;
+}
+.navLink.selected { background: var(--tint); }
+.primary:hover:not(:disabled) { background: var(--action-hover); filter: none; }
+.primary:active, .secondary:active { filter: brightness(.94); }
 .dialog, .menuDialog, .personPanel { box-shadow: var(--shadow-dialog); overscroll-behavior: contain; }
-.dialog[open], .menuDialog[open], .notice { animation: surfaceEnter 240ms var(--ease-ui) both; }
-.personPanel[open] { animation: panelEnter 260ms var(--ease-ui) both; }
-.dialog::backdrop, .menuDialog::backdrop, .personPanel::backdrop { background: var(--overlay); animation: backdropEnter 180ms ease; }
-.today { box-shadow: var(--shadow-soft); background: linear-gradient(120deg, var(--gold-glow), transparent 55%), var(--surface-solid); }
-.priorityCard { background: var(--surface-solid); }
-.priorityCard > strong { letter-spacing: -.045em; }
-.contextIcon, .todayMark { background: var(--gold-glow); border-color: transparent; }
+.dialog[open], .menuDialog[open], .notice { animation: surfaceEnter var(--ui-overlay) var(--ease-ui) both; }
+.personPanel[open] { animation: panelEnter var(--ui-overlay) var(--ease-ui) both; }
+.dialog::backdrop, .menuDialog::backdrop, .personPanel::backdrop { background: var(--overlay); backdrop-filter: none; animation: backdropEnter var(--ui-quick) ease; }
+.contextIcon { background: var(--gold-glow); border-color: transparent; }
 .roleBadge { background: var(--bg); border-radius: 999px; }
 @media (min-width: 1025px) {
   .rail { padding-top: 26px; }
-  .topbar { min-height: 78px; }
+  .topbar { min-height: 70px; }
 }
 @media (max-width: 1024px) {
-  .bottomNav { background: var(--surface); backdrop-filter: blur(16px); box-shadow: 0 -4px 24px #00000006; }
+  .bottomNav { background: var(--surface-solid); }
   .railAccount .iconButton { width: 44px; }
 }
 @media (max-width: 600px) {
@@ -205,8 +205,7 @@
   .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .actions > button { width: 100%; }
 }
-@media (hover: none) { .priorityCard:hover { transform: none; } }
-@keyframes surfaceEnter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes panelEnter { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+@keyframes surfaceEnter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes panelEnter { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 @keyframes backdropEnter { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ui, .ui *, .ui::backdrop { animation: none !important; transition: none !important; } }

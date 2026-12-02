@@ -1,0 +1,17 @@
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+.state p { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
+.state p svg { flex: none; }
+.state p[role="alert"] { color: var(--red); }
+.warning { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--red-bg); color: var(--red); font-size: 14px; }
+.warning svg { flex: none; }
+.spinner { animation: spin 850ms linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

@@ -12,7 +12,15 @@ export default async function PublicCellRequestPage({ params, searchParams }: { 
   const cell = result.cell as any;
   const churchName = Array.isArray(cell.churches) ? cell.churches[0]?.name : cell.churches?.name;
   return <main className={styles.page}>
-    <header className={styles.hero}><Link className={styles.backLink} href="/cellules"><ArrowLeft size={15} />Toutes les cellules</Link><div className={styles.logo}><Users size={22} /></div><span className={styles.kicker}>DEMANDE POUR UNE CELLULE DE MAISON</span><h1>{cell.name}</h1><p>{churchName || "Poimén"}</p></header>
-    <section className={styles.requestPanel}><div className={styles.cellSummary}><div><span className={styles.kicker}>RENCONTRE</span><h2>{cell.meeting_day ? `${cell.meeting_day}${cell.meeting_time ? ` · ${String(cell.meeting_time).slice(0, 5)}` : ""}` : "Rejoignez une rencontre"}</h2><p><MapPin size={15} />{[cell.meeting_area, cell.city].filter(Boolean).join(", ")}</p></div>{cell.description && <p className={styles.description}>{cell.description}</p>}</div><PublicCellRequestForm publicCode={String(cell.public_code)} cellName={String(cell.name)} source={source} /></section>
+    <header className={styles.hero}>
+      <Link className={styles.backLink} href="/cellules"><ArrowLeft size={16} />Toutes les cellules</Link>
+      <div className={styles.heroTop}>
+        <div className={styles.logo} aria-hidden="true"><Users size={21} /></div>
+        <span className={styles.kicker}>Demande pour une cellule de maison</span>
+      </div>
+      <h1>{cell.name}</h1>
+      <p>{churchName || "Poimén"}</p>
+    </header>
+    <section className={styles.requestPanel}><div className={styles.cellSummary}><div><span className={styles.kicker}>Rencontre</span><h2>{cell.meeting_day ? `${cell.meeting_day}${cell.meeting_time ? ` · ${String(cell.meeting_time).slice(0, 5)}` : ""}` : "Rejoignez une rencontre"}</h2><p><MapPin size={15} />{[cell.meeting_area, cell.city].filter(Boolean).join(", ")}</p></div>{cell.description && <p className={styles.description}>{cell.description}</p>}</div><PublicCellRequestForm publicCode={String(cell.public_code)} cellName={String(cell.name)} source={source} /></section>
   </main>;
 }

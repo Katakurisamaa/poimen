@@ -1,0 +1,57 @@
+.hub {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+  gap: 44px 66px;
+  max-width: 1080px;
+  margin: clamp(24px, 8vh, 86px) auto 0;
+  padding: clamp(26px, 5vw, 58px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-solid);
+}
+.hub .intro h1 {
+  max-width: 13ch;
+  margin-top: 40px;
+  color: var(--cream);
+  font-family: var(--font-display) !important;
+  font-size: 47px;
+  font-weight: 670 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -.038em !important;
+  text-wrap: balance;
+}
+.intro p { max-width: 32ch; margin-top: 16px; font-size: 16px; color: var(--muted); }
+.directory { display: grid; align-content: center; gap: 4px; min-width: 0; }
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 84px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--cream);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  transition: background-color var(--ui-quick) ease, border-color var(--ui-quick) ease;
+}
+.option + .option { border-top-color: var(--border-light); }
+.option:is(:hover, :focus-visible) { background: var(--tint); border-color: var(--border); }
+.optionText { min-width: 0; overflow-wrap: anywhere; }
+.optionText strong { display: block; font-size: 17px; font-weight: 680; }
+.optionText small { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.35; }
+.icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--tint); color: var(--gold); }
+.arrow { color: var(--gold); }
+.footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; border-top: 1px solid var(--border-light); padding-top: 10px; }
+.footer > span { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+.footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); font-weight: 650; }
+.footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) {
+  .hub { grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 10px; padding: 22px 16px; }
+  .hub .intro h1 { max-width: none; margin-top: 22px; font-size: 34px; }
+  .intro p { max-width: none; margin-top: 9px; font-size: 15px; }
+  .option { padding-inline: 8px; }
+}

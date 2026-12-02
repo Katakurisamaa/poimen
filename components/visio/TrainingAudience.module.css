@@ -1,11 +1,11 @@
 .page {
-  --training-bg: #101924;
-  --training-card: #192634;
-  --training-line: #384756;
-  --training-text: #f6f4ed;
-  --training-muted: #c2cfdb;
-  --training-accent: #f2cc79;
-  min-height: 100dvh; background: radial-gradient(ellipse at 15% 0%, #26394e, transparent 650px), var(--training-bg);
+  --training-bg: #1b1417;
+  --training-card: #261c21;
+  --training-line: #4a3840;
+  --training-text: #f8eff1;
+  --training-muted: #c7b3b9;
+  --training-accent: #f7abb9;
+  min-height: 100dvh; background: radial-gradient(ellipse at 15% 0%, #3a232d, transparent 650px), var(--training-bg);
   color: var(--training-text); padding: clamp(16px, 4vw, 56px); font: 16px/1.5 var(--font-body), sans-serif;
 }
 .heading, .layout, .error { width: min(100%, 730px); margin-inline: auto; }
@@ -44,7 +44,7 @@
 .choices progress::-webkit-progress-bar { background: var(--training-line); }
 .choices progress::-webkit-progress-value { background: var(--training-accent); border-radius: 7px; }
 .choices progress::-moz-progress-bar { background: var(--training-accent); border-radius: 7px; }
-.reactions blockquote, .correction { margin: 0; padding: 12px; border-radius: 9px; background: #23374a; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reactions blockquote, .correction { margin: 0; padding: 12px; border-radius: 10px; background: #32252b; white-space: pre-wrap; overflow-wrap: anywhere; }
 .error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border-radius: 9px; color: #ffd1d4; background: #482432; }
 .error p { margin: 0; }
 .error button { padding: 6px 10px; border: 1px solid currentColor; border-radius: 7px; }

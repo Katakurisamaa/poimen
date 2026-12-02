@@ -534,7 +534,7 @@ export default function MeditationPage() {
             className={styles.btnSecondary}
             title="Copier le texte formaté pour la légende WhatsApp"
           >
-            {copiedWhatsApp ? <Check size={15} style={{ color: "#10B981" }} /> : <Copy size={15} />}
+            {copiedWhatsApp ? <Check size={15} style={{ color: "var(--green)" }} /> : <Copy size={15} />}
             <span>{copiedWhatsApp ? "Copié !" : "Texte"}</span>
           </button>
 
@@ -670,9 +670,9 @@ export default function MeditationPage() {
                 type="button"
                 onClick={handleResetToSample}
                 className={styles.btnSecondary}
-                style={{ fontSize: 12 }}
+                style={{ fontSize: 13 }}
               >
-                <RefreshCw size={13} />
+                <RefreshCw size={14} />
                 <span>Restaurer le modèle de référence Noé</span>
               </button>
 
@@ -680,9 +680,9 @@ export default function MeditationPage() {
                 type="button"
                 onClick={handleClearSlots}
                 className={styles.btnSecondary}
-                style={{ fontSize: 12, color: "#EF4444" }}
+                style={{ fontSize: 13, color: "var(--red)" }}
               >
-                <Trash2 size={13} />
+                <Trash2 size={14} />
                 <span>Vider la semaine</span>
               </button>
             </div>
@@ -997,7 +997,7 @@ export default function MeditationPage() {
                   onClick={handleCopyWhatsApp}
                   className={styles.btnSecondary}
                 >
-                  {copiedWhatsApp ? <Check size={15} style={{ color: "#10B981" }} /> : <Copy size={15} />}
+                  {copiedWhatsApp ? <Check size={15} style={{ color: "var(--green)" }} /> : <Copy size={15} />}
                   <span>{copiedWhatsApp ? "Copié !" : "Copier Texte"}</span>
                 </button>
               </div>

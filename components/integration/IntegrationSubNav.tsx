@@ -15,14 +15,14 @@ export default function IntegrationSubNav() {
   const canSeeReport = ["integration_responsable", "integration_second"].includes(workspace.role.toLowerCase());
 
   return (
-    <nav className={styles.navWrapper} aria-label="Sous-navigation Département Intégration">
+    <nav className={styles.navWrapper} aria-label="Services et bilan de l’intégration">
       <div className={styles.pillGroup}>
         <Link
           href="/dashboard/planning-integration"
           aria-current={isPlanning ? "page" : undefined}
           className={`${styles.pill} ${isPlanning ? styles.pillActive : ""}`}
         >
-          <Calendar size={14} />
+          <Calendar size={14} aria-hidden="true" />
           <span>Services du mois</span>
         </Link>
 
@@ -31,7 +31,7 @@ export default function IntegrationSubNav() {
           aria-current={isPositionnement ? "page" : undefined}
           className={`${styles.pill} ${isPositionnement ? styles.pillActive : ""}`}
         >
-          <Church size={14} />
+          <Church size={14} aria-hidden="true" />
           <span>Positions au culte</span>
         </Link>
         {canSeeReport && <Link
@@ -39,7 +39,7 @@ export default function IntegrationSubNav() {
           aria-current={isReport ? "page" : undefined}
           className={`${styles.pill} ${isReport ? styles.pillActive : ""}`}
         >
-          <BarChart3 size={14} />
+          <BarChart3 size={14} aria-hidden="true" />
           <span>Bilan mensuel</span>
         </Link>}
       </div>

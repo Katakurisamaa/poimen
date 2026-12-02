@@ -79,9 +79,9 @@ export function FollowupViewNav<T extends string>({ current, primary, secondary,
   return (
     <nav className={styles.navigation} aria-label="Vues du suivi">
       {primary.map(optionButton)}
-      <Disclosure label="Autres vues" active={secondary.some(option => option.id === current)}>
+      {secondary.length > 0 && <Disclosure label={secondary.find(option => option.id === current)?.label ?? "Autres vues"} active={secondary.some(option => option.id === current)}>
         {secondary.map(optionButton)}
-      </Disclosure>
+      </Disclosure>}
     </nav>
   );
 }

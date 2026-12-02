@@ -38,6 +38,39 @@ export function nextThursdayDateString(date = new Date()): string {
   return localDateString(new Date(date.getFullYear(), date.getMonth(), date.getDate() + daysUntilThursday));
 }
 
+const cellDateFormatter = new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" });
+const cellDayPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export function cellCalendarDate(value: string | Date = new Date()): string {
+  if (typeof value === "string" && cellDayPattern.test(value)) return value;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (!Number.isFinite(date.getTime())) return "";
+  const parts = cellDateFormatter.formatToParts(date);
+  return ["year", "month", "day"].map(part => parts.find(item => item.type === part)?.value ?? "").join("-");
+}
+
+export function shiftCellDate(value: string, days: number) {
+  const date = new Date(`${value}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function currentCellThursday(now = new Date()) {
+  const today = cellCalendarDate(now);
+  const day = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return shiftCellDate(today, 3 - ((day + 6) % 7));
+}
+
+export function isMemberOnCellSheet(member: CellRow, date: string, row?: CellRow) {
+  if (row && ((row.status && row.status !== "not_reported") || row.comment)) return true;
+  const joined = member.joined_at ? cellCalendarDate(member.joined_at) : "";
+  if (joined && joined > date) return false;
+  if (member.status === "active") return !member.created_at || joined !== "" || cellCalendarDate(member.created_at) <= date || Boolean(row);
+  const ended = member.reviewed_at ? cellCalendarDate(member.reviewed_at) : "";
+  if (joined && ended && ended <= date) return false;
+  return Boolean(row || (joined && ended && ended > date));
+}
+
 export function dateLabel(value?: string): string {
   if (!value) return "";
   const iso = value.slice(0, 10);
@@ -650,4 +683,109 @@ export function buildCsvReport(headers: string[], rows: (string | number | null 
     ...rows.map(row => row.map(escapeCsvCell).join(sep)),
   ];
   return `\uFEFF${lines.join("\r\n")}`;
+}
+
+export type CellReportMode = "week" | "month" | "year";
+
+export function cellReportPeriod(mode: CellReportMode, anchor: string) {
+  const year = anchor.slice(0, 4);
+  const month = anchor.slice(0, 7);
+  if (mode === "year") return { start: `${year}-01-01`, end: `${year}-12-31`, label: year };
+  if (mode === "month") return { start: `${month}-01`, end: shiftCellDate(`${shiftYearMonth(month, 1)}-01`, -1), label: monthLabel(month) };
+  const day = new Date(`${anchor}T12:00:00Z`).getUTCDay();
+  const start = shiftCellDate(anchor, -((day + 6) % 7));
+  const end = shiftCellDate(start, 6);
+  return { start, end, label: `${dateLabel(start)} – ${dateLabel(end)}` };
+}
+
+export function shiftCellReportAnchor(mode: CellReportMode, anchor: string, direction: -1 | 1) {
+  if (mode === "week") return shiftCellDate(anchor, 7 * direction);
+  return `${shiftYearMonth(anchor.slice(0, 7), (mode === "year" ? 12 : 1) * direction)}-01`;
+}
+
+type CellReportCounts = { present: number; absent: number; excused: number; pending: number; held: number; cancelled: number; visitors: number };
+const blankCellCounts = (): CellReportCounts => ({ present: 0, absent: 0, excused: 0, pending: 0, held: 0, cancelled: 0, visitors: 0 });
+
+function addCellCounts(total: CellReportCounts, counts: CellReportCounts) {
+  total.present += counts.present;
+  total.absent += counts.absent;
+  total.excused += counts.excused;
+  total.pending += counts.pending;
+  total.held += counts.held;
+  total.cancelled += counts.cancelled;
+  total.visitors += counts.visitors;
+}
+
+export function cellPresenceRate(counts: Pick<CellReportCounts, "present" | "absent" | "excused">) {
+  const reported = counts.present + counts.absent;
+  return reported ? Math.round(counts.present / reported * 100) : null;
+}
+
+export function computeCellAttendanceReport(
+  cells: CellRow[], members: CellRow[], meetings: CellRow[], attendance: CellRow[],
+  mode: CellReportMode, anchor: string,
+) {
+  const period = cellReportPeriod(mode, anchor);
+  const inPeriod = (day: string) => day >= period.start && day <= period.end;
+  const cellIds = new Set(cells.map(cell => cell.id));
+  const rosterByCell = new Map<string, CellRow[]>();
+  const attendanceByMeeting = new Map<string, Map<string, CellRow>>();
+  for (const member of members) {
+    if (!cellIds.has(member.cell_id)) continue;
+    const roster = rosterByCell.get(member.cell_id) ?? [];
+    roster.push(member);
+    rosterByCell.set(member.cell_id, roster);
+  }
+  for (const row of attendance) {
+    const sheet = attendanceByMeeting.get(row.meeting_id) ?? new Map<string, CellRow>();
+    sheet.set(row.member_id, row);
+    attendanceByMeeting.set(row.meeting_id, sheet);
+  }
+  const totals = { ...blankCellCounts(), members: 0 };
+  const byCell = new Map(cells.map(cell => [cell.id, { id: String(cell.id), name: String(cell.name || "Cellule"), city: String(cell.city || ""), members: 0, arrivals: 0, ...blankCellCounts() }]));
+  const trend = new Map<string, CellReportCounts>();
+  const arrivals: { id: string; name: string; cell: string; date: string }[] = [];
+  for (const [cellId, cell] of byCell) {
+    for (const member of rosterByCell.get(cellId) ?? []) {
+      if (member.status === "active") cell.members += 1;
+      if (!member.joined_at) continue;
+      const date = cellCalendarDate(member.joined_at);
+      if (!inPeriod(date)) continue;
+      arrivals.push({ id: String(member.id), name: [member.first_name, member.last_name].filter(Boolean).join(" "), cell: cell.name, date });
+      cell.arrivals += 1;
+    }
+    totals.members += cell.members;
+  }
+
+  for (const meeting of meetings) {
+    const cell = byCell.get(meeting.cell_id);
+    const date = String(meeting.meeting_date ?? "").slice(0, 10);
+    if (!cell || !inPeriod(date)) continue;
+    const counts = blankCellCounts();
+    if (meeting.held === false) counts.cancelled = 1;
+    else {
+      counts.held = 1;
+      counts.visitors = Number(meeting.visitor_count) || 0;
+      const sheet = attendanceByMeeting.get(meeting.id);
+      for (const member of rosterByCell.get(meeting.cell_id) ?? []) {
+        const row = sheet?.get(member.id);
+        if (!isMemberOnCellSheet(member, date, row)) continue;
+        if (row?.status === "present") counts.present += 1;
+        else if (row?.status === "absent") counts.absent += 1;
+        else if (row?.status === "excused") counts.excused += 1;
+        else counts.pending += 1;
+      }
+    }
+    addCellCounts(cell, counts);
+    addCellCounts(totals, counts);
+    const bucket = mode === "year" ? date.slice(0, 7) : date;
+    const point = trend.get(bucket) ?? blankCellCounts();
+    addCellCounts(point, counts);
+    trend.set(bucket, point);
+  }
+  return {
+    period, totals, cells: [...byCell.values()],
+    arrivals: arrivals.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, "fr")),
+    trend: [...trend].sort(([a], [b]) => a.localeCompare(b)).map(([date, counts]) => ({ date, ...counts })),
+  };
 }

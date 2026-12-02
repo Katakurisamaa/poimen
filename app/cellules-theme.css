@@ -1,27 +1,33 @@
-/* Shared by the church department, its login, public invitations and dialogs. */
+/* House Cells share the Poimén themes and carry a dedicated success action. */
 :root {
-  --cell-canvas: #f5f3ed;
-  --cell-panel: #ffffff;
-  --cell-field: #ffffff;
-  --cell-selected: #ece4ce;
-  --cell-text: #242e32;
-  --cell-muted: #46535a;
-  --cell-gold: #634607;
-  --cell-green: #165039;
-  --cell-red: #842e31;
-  --cell-blue: #204f68;
-  --cell-line: #b7c0c2;
+  --cell-canvas: var(--bg);
+  --cell-panel: var(--surface-solid);
+  --cell-field: var(--surface-soft);
+  --cell-selected: var(--tint);
+  --cell-text: var(--cream);
+  --cell-ink-soft: var(--cream-dim);
+  --cell-muted: var(--muted);
+  --cell-gold: var(--accent);
+  --cell-accent-bg: var(--action-bg);
+  --cell-accent-hover: var(--action-hover);
+  --cell-accent-ink: var(--action-ink);
+  --cell-green: var(--green);
+  --cell-green-hover: #20533e;
+  --cell-green-bg: var(--green-bg);
+  --cell-green-ink: #ffffff;
+  --cell-red: var(--red);
+  --cell-red-bg: var(--red-bg);
+  --cell-blue: var(--sky);
+  --cell-blue-bg: var(--sky-bg);
+  --cell-line: var(--border);
+  --cell-line-strong: var(--control-border);
+  --cell-inner-top: transparent;
+  --cell-hover-shadow: var(--shadow-soft);
+  --cell-ease: var(--ease-ui);
+  --cell-ease-enter: var(--ease-ui);
 }
+
 html[data-theme="dark"] {
-  --cell-canvas: #141b20;
-  --cell-panel: #20292e;
-  --cell-field: #192126;
-  --cell-selected: #39413b;
-  --cell-text: #f4f1ea;
-  --cell-muted: #bec8cb;
-  --cell-gold: #f1d385;
-  --cell-green: #a8e2bd;
-  --cell-red: #ffc0bc;
-  --cell-blue: #b7daea;
-  --cell-line: #54626a;
+  --cell-green-hover: #c1e7ce;
+  --cell-green-ink: #182b21;
 }

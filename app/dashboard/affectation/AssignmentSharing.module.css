@@ -24,7 +24,7 @@
   color: var(--cream-dim);
   border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--surface-solid, var(--bg));
+  background: var(--surface-solid);
   cursor: pointer;
   transition: border-color .15s ease, background .15s ease;
 }
@@ -46,7 +46,7 @@
   padding: clamp(14px, 2.5vw, 26px);
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--surface-solid, var(--bg));
+  background: var(--surface-solid);
 }
 
 .cardHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
@@ -77,8 +77,8 @@
 .preview { min-width: 0; display: grid; gap: 14px; }
 .previewHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
 .previewHeader h2 { margin: 0; font-size: 15px; color: var(--cream); }
-.previewHeader > span { font-size: 11px; color: var(--muted); }
-.preview > :global(.people-empty) { border: 1px dashed var(--border); border-radius: 14px; background: var(--surface-solid, var(--bg)); }
+.previewHeader > span { font-size: 12.5px; color: var(--muted); }
+.preview > :global(.people-empty) { border: 1px dashed var(--border); border-radius: 14px; background: var(--surface-solid); }
 
 @media (max-width: 680px) {
   .audienceOption { padding-inline: 10px; font-size: 12px; }

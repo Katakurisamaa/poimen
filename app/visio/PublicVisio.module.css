@@ -3,8 +3,8 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--bg, #070910);
-  color: var(--cream, #f8fafc);
+  background: var(--bg);
+  color: var(--cream);
   font-family: var(--font-body), sans-serif;
 }
 
@@ -23,16 +23,15 @@
 .prejoinCard {
   width: 100%;
   max-width: 480px;
-  background: var(--surface-solid, #0f121d);
-  border: 1px solid var(--ux-line, rgba(255, 255, 255, 0.1));
-  border-radius: 24px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 16px;
   padding: 36px 30px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 20px;
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45);
 }
 
 .brandRow {
@@ -44,7 +43,7 @@
 
 .brandSubtitle {
   font-size: 13px;
-  color: var(--ux-muted, #94a3b8);
+  color: var(--muted);
   margin: 0;
 }
 
@@ -53,10 +52,10 @@
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
-  background: rgba(212, 175, 55, 0.12);
-  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: var(--tint);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--gold, #d4af37);
+  color: var(--gold);
   font-size: 12px;
   font-weight: 700;
   max-width: 100%;
@@ -76,16 +75,16 @@
 .formBox label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--cream, #f8fafc);
+  color: var(--cream);
 }
 
 .inputName {
   width: 100%;
   padding: 14px 18px;
-  background: var(--bg, #070910);
-  border: 1px solid var(--ux-line, rgba(255, 255, 255, 0.12));
+  background: var(--bg);
+  border: 1px solid var(--control-border);
   border-radius: 14px;
-  color: var(--cream, #f8fafc);
+  color: var(--cream);
   font-size: 15px;
   outline: none;
   box-sizing: border-box;
@@ -93,30 +92,31 @@
 }
 
 .inputName:focus {
-  border-color: var(--gold, #d4af37);
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold-glow);
 }
 
 .btnJoin {
   width: 100%;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 16px 24px;
-  background: var(--gold, #d4af37);
-  color: #070910;
+  padding: 14px 24px;
+  background: var(--action-bg);
+  color: var(--action-ink);
   font-size: 15px;
   font-weight: 700;
   border-radius: 14px;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 18px rgba(212, 175, 55, 0.35);
+  transition: background-color 0.18s ease, transform 0.18s ease;
+  box-shadow: var(--shadow-soft);
 }
 
 .btnJoin:hover {
-  filter: brightness(1.1);
+  background: var(--action-hover);
   transform: translateY(-1px);
 }
 
@@ -128,7 +128,7 @@
 
 .infoFootnote {
   font-size: 12px;
-  color: var(--ux-muted, #94a3b8);
+  color: var(--ux-muted);
   line-height: 1.6;
   margin: 0;
 }
@@ -156,9 +156,9 @@
 .reloadedAlert {
   width: 100%;
   box-sizing: border-box;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #f87171;
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+  color: var(--red);
   padding: 14px 16px;
   border-radius: 14px;
   display: flex;
@@ -171,19 +171,19 @@
 
 .reloadedAlertIcon {
   flex-shrink: 0;
-  color: #ef4444;
+  color: var(--red);
   margin-top: 2px;
 }
 
 .reloadedAlertTitle {
   display: block;
   font-weight: 700;
-  color: #ef4444;
+  color: var(--red);
   margin-bottom: 3px;
 }
 
 .reloadedAlertText {
-  color: var(--cream, #f1f5f9);
+  color: var(--cream);
   font-size: 12.5px;
   line-height: 1.4;
   margin: 0;
@@ -191,12 +191,12 @@
 
 :global(html[data-theme="light"]) .reloadedAlert,
 :global(body[data-theme="light"]) .reloadedAlert {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
+  background: var(--red-bg);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  color: var(--red);
 }
 
 :global(html[data-theme="light"]) .reloadedAlertText,
 :global(body[data-theme="light"]) .reloadedAlertText {
-  color: #475569;
+  color: var(--cream-dim);
 }

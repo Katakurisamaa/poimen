@@ -3,29 +3,49 @@
 import PoimenLogo from "@/components/brand/PoimenLogo";
 import PwaInstallButton from "@/components/PwaInstallButton";
 
-import { useState, useEffect } from "react";
-import { Search, MapPin, Lock, ChevronRight, X, Loader2, Church, Flame } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useRef } from "react";
+import { ArrowRight, ArrowUpRight, Church, Loader2, Lock, Search, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import styles from "./Access.module.css";
+
+type ChurchOption = {
+  id: string;
+  name: string;
+  city?: string | null;
+  country?: string | null;
+  access_code?: string;
+};
+
+function normalizeSearch(value: string) {
+  return value.trim().toLocaleLowerCase("fr").normalize("NFD").replace(/\p{Diacritic}/gu, "");
+}
 
 export default function LandingPage() {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [churches, setChurches] = useState<any[]>([]);
-  const [selectedChurch, setSelectedChurch] = useState<any | null>(null);
+  const [churches, setChurches] = useState<ChurchOption[]>([]);
+  const [selectedChurch, setSelectedChurch] = useState<ChurchOption | null>(null);
   const [code, setCode] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [validating, setValidating] = useState(false);
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [directoryStatus, setDirectoryStatus] = useState<"loading" | "ready" | "error">("loading");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
-  const fetchChurches = async () => {
-    const { data } = await supabase.from("churches").select("*").order("name");
-    if (data) {
-      setTimeout(() => setChurches(data), 0);
+  async function fetchChurches() {
+    setDirectoryStatus("loading");
+    try {
+      const { data, error: loadError } = await supabase.from("churches").select("*").order("name");
+      if (loadError) throw loadError;
+      setChurches(data ?? []);
+      setDirectoryStatus("ready");
+    } catch {
+      setDirectoryStatus("error");
     }
-  };
+  }
 
   useEffect(() => {
     if (localStorage.getItem("poimen_logging_out") === "true") {
@@ -38,18 +58,24 @@ export default function LandingPage() {
       localStorage.removeItem("poimen_logging_out");
       window.dispatchEvent(new Event("storage"));
     }
-    setTimeout(() => {
-      fetchChurches();
-    }, 0);
+    const timer = window.setTimeout(() => void fetchChurches(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
-  const filteredChurches = churches.filter(c => 
-    c.name.toLowerCase().includes(search.toLowerCase()) || 
-    c.city.toLowerCase().includes(search.toLowerCase())
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!selectedChurch || !dialog || dialog.open) return;
+    dialog.showModal();
+    emailRef.current?.focus();
+  }, [selectedChurch]);
+
+  const query = normalizeSearch(search);
+  const filteredChurches = churches.filter(church =>
+    [church.name, church.city, church.country].some(value => normalizeSearch(value ?? "").includes(query)),
   );
 
   const handleValidateCode = async () => {
-    if (!selectedChurch) return;
+    if (!selectedChurch || validating) return;
     if (!email.trim()) {
       setError("L'adresse e-mail est obligatoire.");
       return;
@@ -108,7 +134,7 @@ export default function LandingPage() {
         setError("Code d'accès invalide. Veuillez réessayer.");
         setValidating(false);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Code verification error:", err);
       setError("Erreur de validation. Veuillez réessayer.");
       setValidating(false);
@@ -116,419 +142,123 @@ export default function LandingPage() {
   };
 
   return (
-    <>
-      {/* PWA Local App Install Button - Fixed Top Left, perfectly aligned with ThemeToggle */}
+    <main className={styles.page}>
       <PwaInstallButton className="pwa-top-left-btn" tooltipAlign="left" />
 
-      <div style={{ minHeight: "100dvh", background: "var(--bg)", color: "var(--cream)", padding: "60px 20px", overflowX: "hidden", position: "relative" }}>
-        {/* Background Decor - Divine Angelic Lights */}
-      <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", overflow: "hidden" }}>
-        {/* Liturgical Violet Aura */}
-        <motion.div 
-          animate={{
-            scale: [1, 1.12, 0.93, 1],
-            x: [0, 40, -30, 0],
-            y: [0, -50, 30, 0],
-          }}
-          transition={{
-            duration: 22,
-            repeat: Infinity,
-            ease: "easeInOut"
-          }}
-          style={{ 
-            position: "absolute", 
-            top: "-15%", 
-            right: "-10%", 
-            width: "60vw", 
-            height: "60vw", 
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(139,92,246,0.06) 0%, rgba(212,175,55,0.015) 50%, transparent 70%)",
-            filter: "blur(70px)"
-          }} 
-        />
-        
-        {/* Celestial Gold Aura */}
-        <motion.div 
-          animate={{
-            scale: [1, 0.92, 1.15, 1],
-            x: [0, -30, 40, 0],
-            y: [0, 40, -40, 0],
-          }}
-          transition={{
-            duration: 26,
-            repeat: Infinity,
-            ease: "easeInOut"
-          }}
-          style={{ 
-            position: "absolute", 
-            bottom: "-15%", 
-            left: "-10%", 
-            width: "55vw", 
-            height: "55vw", 
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(212,175,55,0.05) 0%, rgba(56,189,248,0.015) 50%, transparent 70%)",
-            filter: "blur(70px)"
-          }} 
-        />
-
-        {/* Dynamic Center Sparkle Glow */}
-        <div style={{ 
-          position: "absolute", 
-          top: "25%", 
-          left: "30%", 
-          width: "40vw", 
-          height: "40vw", 
-          background: "radial-gradient(circle, rgba(139,92,246,0.02) 0%, transparent 60%)",
-          filter: "blur(90px)"
-        }} />
-      </div>
-
-      <div style={{ maxWidth: 1000, margin: "0 auto", position: "relative", zIndex: 1 }}>
-        {/* Header */}
-        <header style={{ textAlign: "center", marginBottom: 50, position: "relative" }} className="fade-in">
-          {/* Sublime Liturgical Indicator */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 20, gap: 8 }}>
-            <Flame size={16} style={{ color: "var(--gold)", opacity: 0.7 }} className="animate-pulse" />
-            <div style={{ width: 1, height: 40, background: "linear-gradient(180deg, transparent, var(--gold))" }} />
-          </div>
-          
-          <h1 style={{ margin: "0 0 18px", lineHeight: 1 }}><PoimenLogo size="hero" signature /></h1>
-          
-          <p style={{ 
-            fontSize: 11, 
-            color: "var(--gold-light)", 
-            letterSpacing: 6, 
-            textTransform: "uppercase", 
-            fontWeight: 700,
-            opacity: 0.8,
-            margin: "0 auto",
-            maxWidth: 400
-          }}>
-            Plateforme des Familles de Disciples
-          </p>
-
-
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, margin: "24px auto 32px" }}>
-            <div style={{ height: 1, width: 45, background: "linear-gradient(90deg, transparent, var(--gold))" }} />
-            <div style={{ width: 6, height: 6, borderRadius: "50%", border: "1.5px solid var(--gold)" }} />
-            <div style={{ height: 1, width: 45, background: "linear-gradient(270deg, transparent, var(--gold))" }} />
-          </div>
-
-          <h2 style={{ 
-            fontSize: 22, 
-            fontWeight: 500, 
-            color: "var(--cream)", 
-            fontFamily: "var(--font-body)", 
-            letterSpacing: "0.02em" 
-          }}>
-            Sélectionnez votre église locale
-          </h2>
+      <div className={styles.shell}>
+        <header className={styles.masthead}>
+          <PoimenLogo size="lg" />
         </header>
 
-        {/* Search Bar */}
-        <div 
-          className="glass-compact fade-in d1" 
-          style={{ 
-            maxWidth: 480, 
-            margin: "0 auto 45px", 
-            display: "flex", 
-            alignItems: "center", 
-            gap: 14, 
-            padding: "14px 24px",
-            borderRadius: "50px",
-            border: isSearchFocused ? "1px solid var(--action-bg)" : "1px solid var(--border)",
-            background: "var(--surface-solid)",
-            boxShadow: isSearchFocused ? "0 0 20px rgba(231, 199, 126, 0.15), 0 8px 32px rgba(0,0,0,0.3)" : "0 8px 32px rgba(0,0,0,0.2)",
-            transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)"
-          }}
-        >
-          <Search size={20} style={{ color: isSearchFocused ? "var(--action-bg)" : "var(--muted)", transition: "color 0.2s", flexShrink: 0 }} />
-          <input 
-            type="text" 
-            placeholder="Rechercher une église..." 
-            className="landing-search-input"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            onFocus={() => setIsSearchFocused(true)}
-            onBlur={() => setIsSearchFocused(false)}
-          />
-        </div>
+        <div className={styles.layout}>
+          <section className={styles.intro} aria-labelledby="welcome-title">
+            <div className={styles.introCopy}>
+              <h1 id="welcome-title">Prendre soin.<br />Avancer ensemble.</h1>
+              <p>La plateforme des Familles de Disciples pour les églises ICC.</p>
+            </div>
+            <div className={styles.arches} aria-hidden="true"><span /><span /><span /></div>
+          </section>
 
-        {/* Church Grid */}
-        <div className="bento bento-3 fade-in d2">
-          {filteredChurches.map((church) => (
-            <motion.div 
-              key={church.id}
-              whileHover={{ scale: 1.03, y: -6 }}
-              whileTap={{ scale: 0.98 }}
-              className="arch-card"
-              style={{ 
-                cursor: "pointer", 
-                textAlign: "left", 
-                padding: "36px 24px 28px", 
-                display: "flex", 
-                flexDirection: "column", 
-                gap: 20 
-              }}
-              onClick={() => setSelectedChurch(church)}
-            >
-              {/* Arch ornament decor at top */}
-              <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: 80, height: 4, background: "linear-gradient(90deg, transparent, var(--gold), transparent)", borderRadius: "0 0 4px 4px" }} />
-              
-              <div style={{ 
-                width: 52, 
-                height: 52, 
-                borderRadius: "50%", 
-                background: "linear-gradient(135deg, rgba(212,175,55,0.15) 0%, rgba(139,92,246,0.05) 100%)", 
-                border: "1px solid rgba(212, 175, 55, 0.3)",
-                display: "flex", 
-                alignItems: "center", 
-                justifyContent: "center", 
-                color: "var(--gold-light)",
-                boxShadow: "0 0 15px rgba(212, 175, 55, 0.1)"
-              }}>
-                <Church size={24} />
-              </div>
-              
-              <div>
-                <h3 style={{ 
-                  fontSize: 20, 
-                  fontWeight: 700, 
-                  margin: 0, 
-                  color: "var(--cream)",
-                  fontFamily: "var(--font-display)",
-                  letterSpacing: "0.01em"
-                }}>
-                  {church.name}
-                </h3>
-                <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
-                  <MapPin size={13} style={{ color: "var(--gold)", opacity: 0.8 }} />
-                  {church.city}, {church.country}
-                </p>
-              </div>
-              
-              <div style={{ 
-                marginTop: "auto", 
-                display: "flex", 
-                justifyContent: "space-between", 
-                alignItems: "center",
-                paddingTop: 16,
-                borderTop: "1px solid var(--border-light)"
-              }}>
-                <span style={{ fontSize: 11, color: "var(--gold-light)", fontWeight: 600, textTransform: "uppercase", letterSpacing: 1.5, opacity: 0.8 }}>Entrer</span>
-                <div style={{ 
-                  width: 24, 
-                  height: 24, 
-                  borderRadius: "50%", 
-                  background: "rgba(212, 175, 55, 0.1)", 
-                  display: "flex", 
-                  alignItems: "center", 
-                  justifyContent: "center",
-                  color: "var(--gold-light)" 
-                }}>
-                  <ChevronRight size={14} />
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+          <section className={styles.directory} aria-labelledby="directory-title">
+            <h2 id="directory-title">Trouvez votre église</h2>
+            <p className={styles.hint}>Choisissez votre église locale pour accéder à son espace.</p>
 
-        {filteredChurches.length === 0 && (
-          <div style={{ textAlign: "center", padding: "60px 0", color: "var(--muted)", fontSize: 14 }}>
-            Aucune église locale trouvée pour "{search}"
-          </div>
-        )}
-      </div>
+            <div className={styles.search}>
+              <Search size={20} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Nom de l’église ou ville"
+                placeholder="Nom de l’église ou ville"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                autoComplete="off"
+              />
+              {search && (
+                <button type="button" aria-label="Effacer la recherche" onClick={() => setSearch("")}>
+                  <X size={18} />
+                </button>
+              )}
+            </div>
 
-      {/* Super Admin Access */}
-      <footer style={{ marginTop: 90, textAlign: "center", padding: "30px 0 10px", borderTop: "1px solid rgba(212, 175, 55, 0.1)", position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 14, alignItems: "center" }}>
-        <a 
-          href="/login/admin" 
-          style={{ 
-            fontSize: 10, 
-            color: "var(--gold-light)", 
-            textDecoration: "none", 
-            letterSpacing: 2, 
-            textTransform: "uppercase",
-            fontWeight: 600,
-            opacity: 0.5,
-            transition: "all 0.25s ease" 
-          }}
-          onMouseEnter={e => { 
-            e.currentTarget.style.opacity = "0.9"; 
-            e.currentTarget.style.textShadow = "0 0 8px rgba(212,175,55,0.4)"; 
-          }}
-          onMouseLeave={e => { 
-            e.currentTarget.style.opacity = "0.5"; 
-            e.currentTarget.style.textShadow = "none"; 
-          }}
-        >
-          Accès Administration Centrale
-        </a>
-      </footer>
-
-      {/* Code Modal */}
-      <AnimatePresence>
-        {selectedChurch && (
-          <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              style={{ position: "absolute", inset: 0, background: "rgba(2, 1, 6, 0.85)", backdropFilter: "blur(12px)" }}
-              onClick={() => { setSelectedChurch(null); setCode(""); setError(""); }}
-            />
-            
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0, y: 30 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 30 }}
-              className="glass"
-              style={{ 
-                width: "100%", 
-                maxWidth: 420, 
-                padding: "44px 40px", 
-                position: "relative", 
-                zIndex: 101, 
-                border: "1px solid var(--gold)",
-                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.8)",
-                maxHeight: "90vh",
-                overflowY: "auto"
-              }}
-              onClick={e => e.stopPropagation()}
-            >
-              <button 
-                onClick={() => { setSelectedChurch(null); setCode(""); setError(""); }}
-                style={{ 
-                  position: "absolute", 
-                  top: 20, 
-                  right: 20, 
-                  background: "none", 
-                  border: "none", 
-                  color: "var(--muted)", 
-                  cursor: "pointer",
-                  transition: "color 0.2s ease" 
-                }}
-                onMouseEnter={e => e.currentTarget.style.color = "var(--gold)"}
-                onMouseLeave={e => e.currentTarget.style.color = "var(--muted)"}
-              >
-                <X size={20} />
-              </button>
-
-              <div style={{ textAlign: "center", marginBottom: 36 }}>
-                <div style={{ 
-                  width: 68, 
-                  height: 68, 
-                  borderRadius: "50%", 
-                  background: "linear-gradient(135deg, rgba(212,175,55,0.2) 0%, rgba(139,92,246,0.08) 100%)", 
-                  border: "1px solid rgba(212, 175, 55, 0.4)",
-                  display: "flex", 
-                  alignItems: "center", 
-                  justifyContent: "center", 
-                  color: "var(--gold-light)", 
-                  margin: "0 auto 20px",
-                  boxShadow: "0 0 20px rgba(212,175,55,0.15)"
-                }}>
-                  <Lock size={30} />
-                </div>
-                <h3 style={{ fontSize: 26, fontWeight: 700, margin: 0, color: "var(--cream)", fontFamily: "var(--font-display)" }}>Code d'accès</h3>
-                <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 10, lineHeight: 1.5 }}>
-                  Veuillez entrer le code de sécurité pour accéder à l'église locale <strong style={{ color: "var(--gold-light)" }}>{selectedChurch.name}</strong>
-                </p>
-              </div>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
-                  <label className="form-label" style={{ color: "var(--cream-dim)", fontSize: 12, fontWeight: 600 }}>Adresse e-mail *</label>
-                  <input 
-                    type="email" 
-                    placeholder="votre@email.com" 
-                    className="input" 
-                    style={{ 
-                      height: 48,
-                      borderRadius: "var(--radius-sm)",
-                      border: "1px solid rgba(212, 175, 55, 0.3)",
-                      background: "var(--surface-solid)",
-                      color: "var(--cream)",
-                      padding: "0 14px",
-                      fontSize: 14
-                    }}
-                    value={email}
-                    onChange={e => { setEmail(e.target.value); setError(""); }}
-                    required
-                  />
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
-                  <label className="form-label" style={{ color: "var(--cream-dim)", fontSize: 12, fontWeight: 600 }}>Code de l'église *</label>
-                  <input 
-                    type="text" 
-                    placeholder="CODE D'ACCÈS" 
-                    className="input" 
-                    style={{ 
-                      textAlign: "center", 
-                      fontSize: 18, 
-                      letterSpacing: 4, 
-                      textTransform: "uppercase", 
-                      height: 48,
-                      borderRadius: "var(--radius-sm)",
-                      border: "1px solid rgba(212, 175, 55, 0.3)",
-                      background: "var(--surface-solid)",
-                      color: "var(--gold-light)",
-                      fontWeight: 700
-                    }}
-                    value={code}
-                    onChange={e => { setCode(e.target.value.toUpperCase()); setError(""); }}
-                    onKeyDown={e => e.key === "Enter" && handleValidateCode()}
-                    required
-                  />
-                  {error && <p style={{ color: "var(--red)", fontSize: 12, textAlign: "center", marginTop: 10, fontWeight: 500 }}>{error}</p>}
-                </div>
-
-                <button 
-                  className="btn btn-primary" 
-                  style={{ width: "100%", height: 52, justifyContent: "center", borderRadius: "var(--radius-sm)", marginTop: 8 }}
-                  onClick={handleValidateCode}
-                  disabled={validating || !code || !email}
-                >
-                  {validating ? <Loader2 className="animate-spin" /> : "Vérifier et entrer"}
+            {directoryStatus === "loading" && <p className={styles.empty} role="status">Chargement des églises…</p>}
+            {directoryStatus === "error" && (
+              <div className={styles.empty}>
+                <p role="alert">Impossible de charger les églises.</p>
+                <button type="button" className={styles.textButton} onClick={() => void fetchChurches()}>
+                  Réessayer
                 </button>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+            )}
+            {directoryStatus === "ready" && filteredChurches.length === 0 && (
+              <p className={styles.empty} role="status">
+                {query ? "Aucune église trouvée. Essayez un autre nom ou une autre ville." : "Aucune église disponible pour le moment."}
+              </p>
+            )}
+            {directoryStatus === "ready" && filteredChurches.length > 0 && (
+              <ul className={styles.churchList}>
+                {filteredChurches.map(church => (
+                  <li key={church.id}>
+                    <button className={styles.churchRow} type="button" onClick={() => setSelectedChurch(church)}>
+                      <span className={styles.rowIcon}><Church size={20} aria-hidden="true" /></span>
+                      <span className={styles.rowText}>
+                        <strong>{church.name}</strong>
+                        <small>{[church.city, church.country].filter(Boolean).join(", ")}</small>
+                      </span>
+                      <ArrowUpRight className={styles.rowArrow} size={19} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-      <style jsx global>{`
-        .animate-spin { animation: spin 1s linear infinite; }
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        
-        div.glass-compact input.landing-search-input {
-          background: transparent !important;
-          border: none !important;
-          outline: none !important;
-          box-shadow: none !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          font-size: 15px !important;
-          color: var(--cream) !important;
-          width: 100% !important;
-          height: auto !important;
-          min-height: unset !important;
-          line-height: 1.5 !important;
-        }
-        div.glass-compact input.landing-search-input:focus {
-          background: transparent !important;
-          border: none !important;
-          box-shadow: none !important;
-          outline: none !important;
-        }
-        div.glass-compact input.landing-search-input::placeholder {
-          color: var(--muted) !important;
-          opacity: 0.8 !important;
-        }
-      `}</style>
+            <footer className={styles.footer}>
+              <Link href="/login/admin">Administration centrale <ArrowUpRight size={14} aria-hidden="true" /></Link>
+            </footer>
+          </section>
+        </div>
       </div>
-    </>
+
+      <dialog
+        ref={dialogRef}
+        className={styles.dialog}
+        aria-labelledby="access-title"
+        aria-describedby="access-description"
+        onClose={() => {
+          setSelectedChurch(null);
+          setCode("");
+          setError("");
+        }}
+        onCancel={event => {
+          if (validating) event.preventDefault();
+        }}
+      >
+        {selectedChurch && (
+          <>
+            <button type="button" className={styles.close} aria-label="Fermer" disabled={validating} onClick={() => dialogRef.current?.close()}>
+              <X size={20} />
+            </button>
+            <span className={styles.rowIcon}><Lock size={19} aria-hidden="true" /></span>
+            <h2 id="access-title">{selectedChurch.name}</h2>
+            <p id="access-description" className={styles.hint}>Saisissez votre adresse e-mail et le code d’accès de votre église.</p>
+
+            <form className={styles.form} onSubmit={event => { event.preventDefault(); void handleValidateCode(); }} aria-busy={validating}>
+              <div>
+                <label htmlFor="church-email">Adresse e-mail</label>
+                <input ref={emailRef} id="church-email" type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setError(""); }} required />
+              </div>
+              <div>
+                <label htmlFor="church-code">Code de l’église</label>
+                <input id="church-code" type="text" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={event => { setCode(event.target.value.toUpperCase()); setError(""); }} required />
+              </div>
+              {error && <p className={styles.error} role="alert">{error}</p>}
+              <button type="submit" className={styles.submit} disabled={validating || !code || !email}>
+                {validating ? "Vérification en cours…" : "Vérifier et entrer"}
+                {validating ? <Loader2 className={styles.spinner} size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
+              </button>
+            </form>
+          </>
+        )}
+      </dialog>
+    </main>
   );
 }

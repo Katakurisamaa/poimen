@@ -5,7 +5,7 @@ import { createClient as createServerClient } from "@/lib/supabase-server";
 import { belgianLocality } from "@/lib/belgian-locality";
 import { cellulesAuthEmail } from "@/lib/cellules-login";
 import { SUPER_ADMIN_EMAIL } from "@/lib/auth-contexts";
-import { localDateString, normalizeCellPhone } from "@/lib/cellules-helpers";
+import { isMemberOnCellSheet, localDateString, normalizeCellPhone } from "@/lib/cellules-helpers";
 
 type StaffRole = "responsable" | "pilote" | "copilote";
 type MemberStatus = "pending" | "contacting" | "active" | "not_joined" | "declined" | "transferred" | "inactive";
@@ -264,6 +264,21 @@ function cellOperationError(access: { manager: boolean; cellRoles: StaffRole[] }
   return canOperate ? null : "Le pilote ou le copilote autorisé de cette cellule peut gérer les membres et les présences.";
 }
 
+function cellAttendanceError(access: { cellRoles: StaffRole[] }) {
+  return access.cellRoles.includes("pilote") || access.cellRoles.includes("copilote") ? null : "Le pilote ou le copilote de cette cellule peut modifier la feuille de présence.";
+}
+
+async function loadCellPages<T>(loadPage: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const rows: T[] = [];
+  const size = 500;
+  for (let start = 0; ; start += size) {
+    const { data, error } = await loadPage(start, start + size - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < size) return { data: rows, error: null };
+  }
+}
+
 async function grantCellContext(db: any, userId: string, email: string, name: string, churchId: string, role: "responsable_cellules" | "pilote_cellules") {
   const { data: existing, error: lookupError } = await db.from("user_contexts")
     .select("id,active")
@@ -478,9 +493,9 @@ export async function listCelluleWorkspace(churchId: string) {
   }
 
   const [membersResult, meetingsResult, staffResult] = await Promise.all([
-    db.from("house_cell_members").select("*").in("cell_id", ids).order("created_at", { ascending: false }),
-    db.from("house_cell_meetings").select("*").in("cell_id", ids).order("meeting_date", { ascending: false }).limit(2000),
-    db.from("house_cell_staff").select("id,cell_id,user_id,role,active,profiles(id,display_name,email)").in("cell_id", ids).eq("active", true),
+    loadCellPages((start, end) => db.from("house_cell_members").select("*").in("cell_id", ids).order("created_at", { ascending: false }).order("id").range(start, end)),
+    loadCellPages((start, end) => db.from("house_cell_meetings").select("*").in("cell_id", ids).order("meeting_date", { ascending: false }).order("id").range(start, end)),
+    loadCellPages((start, end) => db.from("house_cell_staff").select("id,cell_id,user_id,role,active,profiles(id,display_name,email)").in("cell_id", ids).eq("active", true).order("id").range(start, end)),
   ]);
   if (membersResult.error || meetingsResult.error || staffResult.error) {
     return { success: false as const, error: "Certaines données des cellules n’ont pas pu être chargées." };
@@ -489,10 +504,10 @@ export async function listCelluleWorkspace(churchId: string) {
   // Chunk meeting IDs when loading attendance to stay well below PostgREST URL limits.
   const meetingIds = (meetingsResult.data || []).map((meeting: any) => meeting.id);
   const attendanceRows: any[] = [];
-  const CHUNK_SIZE = 200;
+  const CHUNK_SIZE = 100;
   for (let i = 0; i < meetingIds.length; i += CHUNK_SIZE) {
     const chunk = meetingIds.slice(i, i + CHUNK_SIZE);
-    const { data: chunkData, error: chunkError } = await db.from("house_cell_attendance").select("*").in("meeting_id", chunk);
+    const { data: chunkData, error: chunkError } = await loadCellPages((start, end) => db.from("house_cell_attendance").select("*").in("meeting_id", chunk).order("id").range(start, end));
     if (chunkError) return { success: false as const, error: "Impossible de charger les présences." };
     if (chunkData?.length) attendanceRows.push(...chunkData);
   }
@@ -969,7 +984,7 @@ export async function createHouseCellMeeting(
 ) {
   const access = await celluleAccess(churchId, cellId);
   if (!access.ok) return { success: false as const, error: access.error };
-  const operationError = cellOperationError(access);
+  const operationError = cellAttendanceError(access);
   if (operationError) return { success: false as const, error: operationError };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { success: false as const, error: "Date de rencontre invalide." };
   if (new Date(`${input.date}T12:00:00Z`).getUTCDay() !== 4) return { success: false as const, error: "Les rencontres de cellule ont lieu le jeudi." };
@@ -988,18 +1003,24 @@ export async function createHouseCellMeeting(
   };
 
   let { data: meeting, error } = await access.db.from("house_cell_meetings")
-    .upsert({ ...baseMeeting, visitor_count: visitorCount }, { onConflict: "cell_id,meeting_date" })
-    .select("*").single();
+    .upsert({ ...baseMeeting, visitor_count: visitorCount }, { onConflict: "cell_id,meeting_date", ignoreDuplicates: true })
+    .select("*").maybeSingle();
   if (error && isSchemaFallbackError(error)) {
     ({ data: meeting, error } = await access.db.from("house_cell_meetings")
-      .upsert(baseMeeting, { onConflict: "cell_id,meeting_date" })
-      .select("*").single());
+      .upsert(baseMeeting, { onConflict: "cell_id,meeting_date", ignoreDuplicates: true })
+      .select("*").maybeSingle());
+  }
+  if (!error && !meeting) {
+    ({ data: meeting, error } = await access.db.from("house_cell_meetings").select("*")
+      .eq("church_id", churchId).eq("cell_id", cellId).eq("meeting_date", input.date).maybeSingle());
+    if (!error && meeting) return { success: true as const, meeting };
   }
   if (error || !meeting) return { success: false as const, error: "La rencontre n’a pas pu être créée." };
 
-  const { data: members } = await access.db.from("house_cell_members").select("id").eq("cell_id", cellId).eq("status", "active");
-  if (members?.length) {
-    const attendance = members.map((member: any) => ({ meeting_id: meeting.id, member_id: member.id, status: "not_reported", updated_by: access.user.id }));
+  const { data: members } = await access.db.from("house_cell_members").select("id,status,joined_at,created_at").eq("cell_id", cellId).eq("status", "active");
+  const roster = (members ?? []).filter(member => isMemberOnCellSheet(member, input.date));
+  if (roster.length) {
+    const attendance = roster.map(member => ({ meeting_id: meeting.id, member_id: member.id, status: "not_reported", updated_by: access.user.id }));
     const result = await access.db.from("house_cell_attendance").upsert(attendance, { onConflict: "meeting_id,member_id", ignoreDuplicates: true });
     if (result.error) return { success: false as const, error: "Rencontre créée, mais la feuille de présence n’a pas pu être préparée." };
   }
@@ -1015,7 +1036,7 @@ export async function updateHouseCellMeeting(
   if (!UUID_RE.test(cellId) || !UUID_RE.test(meetingId)) return { success: false as const, error: "Rencontre invalide." };
   const access = await celluleAccess(churchId, cellId);
   if (!access.ok) return { success: false as const, error: access.error };
-  const operationError = cellOperationError(access);
+  const operationError = cellAttendanceError(access);
   if (operationError) return { success: false as const, error: operationError };
 
   const basePayload: Record<string, any> = {};
@@ -1071,7 +1092,7 @@ export async function deleteHouseCellMeeting(churchId: string, cellId: string, m
   if (!UUID_RE.test(cellId) || !UUID_RE.test(meetingId)) return { success: false as const, error: "Rencontre invalide." };
   const access = await celluleAccess(churchId, cellId);
   if (!access.ok) return { success: false as const, error: access.error };
-  const operationError = cellOperationError(access);
+  const operationError = cellAttendanceError(access);
   if (operationError) return { success: false as const, error: operationError };
 
   const [{ data: meeting }, { data: presentRows }] = await Promise.all([
@@ -1099,12 +1120,12 @@ export async function deleteHouseCellMeeting(churchId: string, cellId: string, m
   return { success: true as const };
 }
 
-export async function updateHouseCellAttendance(churchId: string, cellId: string, meetingId: string, memberId: string, status: AttendanceStatus, comment = "") {
+export async function updateHouseCellAttendance(churchId: string, cellId: string, meetingId: string, memberId: string, status: AttendanceStatus | null, comment?: string) {
   const access = await celluleAccess(churchId, cellId);
   if (!access.ok) return { success: false as const, error: access.error };
-  const operationError = cellOperationError(access);
+  const operationError = cellAttendanceError(access);
   if (operationError) return { success: false as const, error: operationError };
-  if (!["present", "absent", "excused", "not_reported"].includes(status)) return { success: false as const, error: "Présence invalide." };
+  if (status === null ? typeof comment !== "string" : !["present", "absent", "excused", "not_reported"].includes(status)) return { success: false as const, error: "Présence invalide." };
 
   let memberRes: any = await access.db.from("house_cell_members")
     .select("id,email,phone,source_invite_id")
@@ -1124,9 +1145,11 @@ export async function updateHouseCellAttendance(churchId: string, cellId: string
   if (!meeting || !member) return { success: false as const, error: "La rencontre ou le membre n’appartient pas à cette cellule." };
 
   const { error } = await access.db.from("house_cell_attendance").upsert({
-    meeting_id: meetingId, member_id: memberId, status,
-    comment: String(comment || "").trim().slice(0, 500) || null, updated_by: access.user.id,
-  }, { onConflict: "meeting_id,member_id" });
+    meeting_id: meetingId, member_id: memberId,
+    ...(status !== null ? { status } : {}),
+    ...(comment !== undefined ? { comment: String(comment || "").trim().slice(0, 500) || null } : {}),
+    updated_by: access.user.id,
+  }, { onConflict: "meeting_id,member_id", defaultToNull: false });
   if (error) return { success: false as const, error: "La présence n’a pas pu être enregistrée." };
 
   if (meeting.meeting_date) {
@@ -1150,16 +1173,17 @@ export async function bulkUpdateHouseCellAttendance(
   cellId: string,
   meetingId: string,
   entries: { memberId: string; status: AttendanceStatus; comment?: string }[],
+  onlyUnreported = false,
 ) {
   if (!UUID_RE.test(cellId) || !UUID_RE.test(meetingId)) return { success: false as const, error: "Feuille invalide." };
   if (!Array.isArray(entries) || entries.length === 0) return { success: true as const };
   const access = await celluleAccess(churchId, cellId);
   if (!access.ok) return { success: false as const, error: access.error };
-  const operationError = cellOperationError(access);
+  const operationError = cellAttendanceError(access);
   if (operationError) return { success: false as const, error: operationError };
 
   for (const entry of entries) {
-    if (!UUID_RE.test(entry.memberId) || !["present", "absent", "excused", "not_reported"].includes(entry.status)) {
+    if (!UUID_RE.test(entry.memberId) || !["present", "absent", "excused", "not_reported"].includes(entry.status) || (onlyUnreported && entry.status !== "absent")) {
       return { success: false as const, error: "Données de présence invalides." };
     }
   }
@@ -1177,6 +1201,21 @@ export async function bulkUpdateHouseCellAttendance(
   const validSet = new Set((validMembers || []).map((m: any) => m.id));
   if (validSet.size !== uniqueMemberIds.length) {
     return { success: false as const, error: "Un ou plusieurs membres n’appartiennent pas à cette cellule." };
+  }
+
+  if (onlyUnreported) {
+    if (meeting.held === false) return { success: false as const, error: "Cette rencontre est annulée." };
+    const updated = await access.db.from("house_cell_attendance")
+      .update({ status: "absent", updated_by: access.user.id })
+      .eq("meeting_id", meetingId).eq("status", "not_reported").in("member_id", uniqueMemberIds).select("member_id");
+    if (updated.error) return { success: false as const, error: "Le pointage n’a pas pu être terminé." };
+    const inserted = await access.db.from("house_cell_attendance").upsert(uniqueMemberIds.map(memberId => ({
+      meeting_id: meetingId, member_id: memberId, status: "absent", updated_by: access.user.id,
+    })), { onConflict: "meeting_id,member_id", ignoreDuplicates: true }).select("member_id");
+    const changed = [...(updated.data ?? []), ...(inserted.data ?? [])];
+    if (changed.length) await syncHouseCellAttendanceToInvites(access.db, churchId, meeting.meeting_date, validMembers, changed.map(row => ({ memberId: row.member_id, present: false })));
+    if (inserted.error) return { success: false as const, error: "Une partie du pointage a été enregistrée. Réessayez pour terminer." };
+    return { success: true as const, updatedMemberIds: changed.map(row => row.member_id as string) };
   }
 
   const rows = entries.map(entry => ({

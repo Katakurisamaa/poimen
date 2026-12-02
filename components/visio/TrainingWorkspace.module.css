@@ -21,7 +21,7 @@
 .libraryCard:hover { background: var(--gold-glow); border-color: var(--gold); }
 .libraryCard > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .libraryCard small { display: block; font-size: 12px; color: var(--muted-text); }
-.status { flex: 0 0 auto; padding: 4px 7px; color: var(--muted-text); font-size: 11px; border-radius: 7px; background: var(--bg); }
+.status { flex: 0 0 auto; padding: 4px 7px; color: var(--muted-text); font-size: 12.5px; border-radius: 7px; background: var(--bg); }
 .status[data-live="true"] { color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--surface-solid)); }
 .share {
   display: grid; gap: 11px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-solid);
@@ -39,7 +39,7 @@
 }
 .stepIndex { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--gold-glow); color: var(--gold); font-weight: 750; }
 .stepCopy { overflow-wrap: anywhere; }
-.stepCopy small { display: block; margin-bottom: 2px; color: var(--muted-text); font-size: 11px; }
+.stepCopy small { display: block; margin-bottom: 2px; color: var(--muted-text); font-size: 12.5px; }
 .stepOrder { display: flex; gap: 4px; }
 .stepOrder button { min-width: 36px; width: 36px; height: 36px; }
 .stepActions { grid-column: 2 / -1; }
@@ -51,7 +51,7 @@
 .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .metrics p { display: grid; gap: 3px; padding: 10px; border-radius: 9px; background: var(--surface-solid); }
 .metrics strong { font-size: 23px; font-variant-numeric: tabular-nums; }
-.metrics span { display: flex; align-items: center; gap: 5px; color: var(--muted-text); font-size: 11px; }
+.metrics span { display: flex; align-items: center; gap: 5px; color: var(--muted-text); font-size: 12.5px; }
 .result { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .result button { justify-content: flex-start; text-align: left; min-height: 0; padding: 0; overflow-wrap: anywhere; }
 .result span { color: var(--muted-text); font-size: 12px; }

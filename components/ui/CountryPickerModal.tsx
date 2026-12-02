@@ -292,68 +292,39 @@ export default function CountryPickerModal({
   if (!isOpen || typeof window === "undefined") return null;
 
   return createPortal(
-    <div 
-      className="modal-overlay fade-in" 
+    <div
+      className="poimen-country-overlay fade-in"
       onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.75)",
-        backdropFilter: "blur(8px)",
-        zIndex: 9999,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "16px"
-      }}
     >
-      <div 
-        className="custom-modal"
+      <div
+        className="poimen-country-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="country-picker-title"
         onClick={e => e.stopPropagation()}
-        style={{
-          width: "100%",
-          maxWidth: 480,
-          maxHeight: "88vh",
-          background: "var(--bg-surface, #14171f)",
-          border: "1px solid rgba(212, 175, 55, 0.35)",
-          borderRadius: 16,
-          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px rgba(212, 175, 55, 0.15)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          color: "var(--cream, #fff)"
-        }}
       >
-        {/* Mobile Drag Handle */}
-        <div style={{
-          width: 44,
-          height: 5,
-          borderRadius: 999,
-          background: "var(--muted, #8b949e)",
-          opacity: 0.35,
-          margin: "12px auto 0",
-        }} />
+        <div className="poimen-country-handle" aria-hidden="true" />
 
         {/* Header */}
-        <div style={{ padding: "18px 22px 14px", borderBottom: "1px solid rgba(255, 255, 255, 0.08)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 34, height: 34, borderRadius: "50%", background: "rgba(212, 175, 55, 0.15)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold, #d4af37)" }}>
+        <div className="poimen-country-header">
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 25%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", flexShrink: 0 }}>
               <Globe size={18} />
             </div>
             <div>
-              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "var(--gold-light, #f3e5ab)" }}>
+              <h3 id="country-picker-title" style={{ fontSize: 17, fontWeight: 700, margin: 0, color: "var(--cream)", letterSpacing: "-0.015em" }}>
                 Pays de résidence
               </h3>
-              <p style={{ fontSize: 11, color: "var(--muted, #94a3b8)", margin: "2px 0 0" }}>
+              <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "2px 0 0" }}>
                 {ALL_UNIQUE_COUNTRIES.length} pays et territoires disponibles
               </p>
             </div>
           </div>
-          <button 
+          <button
             type="button"
             onClick={onClose}
             className="btn-icon"
-            style={{ color: "var(--muted, #94a3b8)", padding: 6, borderRadius: 8, background: "rgba(255,255,255,0.05)" }}
+            style={{ width: 42, height: 42, minWidth: 42, minHeight: 42, borderRadius: 10 }}
             aria-label="Fermer"
           >
             <X size={18} />
@@ -361,55 +332,21 @@ export default function CountryPickerModal({
         </div>
 
         {/* Search Input */}
-        <div style={{ padding: "14px 20px 12px" }}>
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            width: "100%",
-            padding: "10px 14px",
-            background: "color-mix(in srgb, var(--cream, #fff) 4%, var(--bg-deep, #0f131a))",
-            border: "1px solid var(--ux-line, rgba(212, 175, 55, 0.25))",
-            borderRadius: 14,
-            boxSizing: "border-box",
-            transition: "all 0.2s ease"
-          }}>
-            <Search size={16} style={{ color: "var(--gold, #d4af37)", flexShrink: 0, opacity: 0.9 }} />
-            <input 
+        <div style={{ padding: "14px 20px 12px", background: "var(--surface-soft)", borderBottom: "1px solid var(--border)" }}>
+          <div className="poimen-country-search">
+            <Search size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
+            <input
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Rechercher un pays (ex: Canada, France, Gabon...)"
+              placeholder="Rechercher un pays (ex : Belgique, France, Gabon…)"
               autoFocus
-              style={{
-                background: "transparent",
-                border: "none",
-                outline: "none",
-                boxShadow: "none",
-                padding: 0,
-                margin: 0,
-                color: "var(--cream, #fff)",
-                fontFamily: "inherit",
-                fontSize: 14,
-                width: "100%",
-                lineHeight: 1.5
-              }}
             />
             {search && (
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setSearch("")}
-                style={{
-                  background: "color-mix(in srgb, var(--cream, #fff) 8%, transparent)",
-                  border: "none",
-                  color: "var(--muted, #94a3b8)",
-                  cursor: "pointer",
-                  padding: 4,
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center"
-                }}
+                className="poimen-country-clear"
                 aria-label="Effacer la recherche"
               >
                 <X size={14} />
@@ -420,11 +357,11 @@ export default function CountryPickerModal({
 
         {/* Suggestions rapides si pas de recherche */}
         {!search && (
-          <div style={{ padding: "0 20px 12px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: "var(--gold)", letterSpacing: 1, textTransform: "uppercase", marginBottom: 8 }}>
+          <div style={{ padding: "14px 20px 12px", borderBottom: "1px solid var(--border-light)" }}>
+            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)", marginBottom: 8 }}>
               Fréquemment choisis
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 100, overflowY: "auto" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 112, overflowY: "auto" }}>
               {frequentList.map(c => {
                 const isSelected = value?.toLowerCase() === c.name.toLowerCase();
                 return (
@@ -435,19 +372,7 @@ export default function CountryPickerModal({
                       onChange(c.name);
                       onClose();
                     }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                      padding: "5px 10px",
-                      borderRadius: 20,
-                      fontSize: 12,
-                      background: isSelected ? "var(--gold-glow, rgba(212, 175, 55, 0.25))" : "rgba(255,255,255,0.04)",
-                      border: `1px solid ${isSelected ? "var(--gold)" : "rgba(255,255,255,0.1)"}`,
-                      color: isSelected ? "var(--gold-light, #f3e5ab)" : "var(--cream, #fff)",
-                      cursor: "pointer",
-                      transition: "all 0.15s"
-                    }}
+                    className={`poimen-country-chip ${isSelected ? "is-selected" : ""}`}
                   >
                     <span>{c.flag}</span>
                     <span>{c.name}</span>
@@ -459,26 +384,26 @@ export default function CountryPickerModal({
         )}
 
         {/* Full List */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "4px 16px 16px" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "8px 14px 18px" }}>
           {filteredCountries.length === 0 ? (
             <div style={{ padding: "30px 16px", textAlign: "center", color: "var(--muted)" }}>
-              <p style={{ margin: "0 0 12px", fontSize: 13 }}>Aucun pays répertorié sous "{search}"</p>
-              <button 
-                type="button" 
+              <p style={{ margin: "0 0 14px", fontSize: 14 }}>Aucun pays répertorié sous « {search} »</p>
+              <button
+                type="button"
                 className="btn btn-outline"
-                style={{ fontSize: 12, padding: "8px 16px", margin: "0 auto", borderColor: "var(--gold)", color: "var(--gold-light)" }}
+                style={{ fontSize: 13.5, padding: "10px 16px", margin: "0 auto" }}
                 onClick={() => {
                   onChange(search.trim());
                   onClose();
                 }}
               >
-                Utiliser "{search}" comme pays de résidence
+                Utiliser « {search} » comme pays de résidence
               </button>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: "var(--muted)", letterSpacing: 1, textTransform: "uppercase", padding: "6px 10px 4px" }}>
-                {search ? `Résultats (${filteredCountries.length})` : "Tous les pays (A-Z)"}
+              <div style={{ fontSize: 12, fontWeight: 650, color: "var(--muted)", padding: "6px 10px 6px" }}>
+                {search ? `Résultats (${filteredCountries.length})` : "Tous les pays (A–Z)"}
               </div>
               {filteredCountries.map(c => {
                 const isSelected = value?.toLowerCase() === c.name.toLowerCase();
@@ -490,32 +415,14 @@ export default function CountryPickerModal({
                       onChange(c.name);
                       onClose();
                     }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "8px 12px",
-                      borderRadius: 8,
-                      background: isSelected ? "rgba(212, 175, 55, 0.15)" : "transparent",
-                      border: isSelected ? "1px solid rgba(212, 175, 55, 0.35)" : "1px solid transparent",
-                      color: isSelected ? "var(--gold-light, #f3e5ab)" : "var(--cream, #fff)",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      transition: "background 0.12s"
-                    }}
-                    onMouseEnter={e => {
-                      if (!isSelected) e.currentTarget.style.background = "rgba(255, 255, 255, 0.05)";
-                    }}
-                    onMouseLeave={e => {
-                      if (!isSelected) e.currentTarget.style.background = "transparent";
-                    }}
+                    className={`poimen-country-row ${isSelected ? "is-selected" : ""}`}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                      <span style={{ fontSize: 20 }}>{c.flag}</span>
-                      <span style={{ fontSize: 13.5, fontWeight: isSelected ? 600 : 400 }}>{c.name}</span>
+                      <span style={{ fontSize: 20, lineHeight: 1 }}>{c.flag}</span>
+                      <span style={{ fontSize: 14, fontWeight: isSelected ? 680 : 500 }}>{c.name}</span>
                     </div>
                     {isSelected && (
-                      <Check size={16} style={{ color: "var(--gold)" }} />
+                      <Check size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
                     )}
                   </button>
                 );
@@ -525,21 +432,153 @@ export default function CountryPickerModal({
         </div>
       </div>
 
-      <style jsx global>{`
+      <style jsx>{`
+        .poimen-country-overlay {
+          position: fixed;
+          inset: 0;
+          background: var(--overlay);
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        }
+        .poimen-country-dialog {
+          width: 100%;
+          max-width: 480px;
+          max-height: 86dvh;
+          background: var(--surface-solid);
+          border: 1px solid var(--border);
+          border-radius: 18px;
+          box-shadow: var(--shadow-dialog);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          color: var(--cream);
+        }
+        .poimen-country-handle {
+          display: none;
+        }
+        .poimen-country-header {
+          padding: 18px 20px 14px;
+          border-bottom: 1px solid var(--border);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .poimen-country-search {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+          min-height: 44px;
+          padding: 8px 14px;
+          background: var(--surface-solid);
+          border: 1px solid var(--control-border);
+          border-radius: 10px;
+          box-sizing: border-box;
+        }
+        .poimen-country-search:focus-within {
+          border-color: var(--accent);
+          box-shadow: 0 0 0 3px var(--gold-glow);
+        }
+        .poimen-country-search input {
+          background: transparent !important;
+          border: none !important;
+          outline: none !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          min-height: auto !important;
+          color: var(--cream) !important;
+          font-family: inherit;
+          font-size: 15px !important;
+          width: 100%;
+        }
+        .poimen-country-clear {
+          background: var(--surface-soft);
+          border: none;
+          color: var(--muted);
+          cursor: pointer;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .poimen-country-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 36px;
+          padding: 6px 12px;
+          border-radius: 999px;
+          font-size: 13px;
+          font-weight: 550;
+          background: var(--surface-soft);
+          border: 1px solid var(--border);
+          color: var(--cream);
+          cursor: pointer;
+          transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+        }
+        .poimen-country-chip:hover {
+          background: var(--card-hover);
+          border-color: var(--accent);
+        }
+        .poimen-country-chip.is-selected {
+          background: var(--tint);
+          border-color: var(--accent);
+          color: var(--accent);
+          font-weight: 680;
+        }
+        .poimen-country-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          min-height: 44px;
+          padding: 9px 12px;
+          border-radius: 10px;
+          background: transparent;
+          border: 1px solid transparent;
+          color: var(--cream);
+          cursor: pointer;
+          text-align: left;
+          transition: background-color 120ms ease, border-color 120ms ease;
+        }
+        .poimen-country-row:hover {
+          background: var(--card-hover);
+        }
+        .poimen-country-row.is-selected {
+          background: var(--tint);
+          border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+          color: var(--accent);
+        }
         @media (max-width: 768px) {
-          .modal-overlay {
-            align-items: flex-end !important;
-            padding: 0 !important;
+          .poimen-country-overlay {
+            align-items: flex-end;
+            padding: 0;
           }
-          .custom-modal {
-            max-width: 100% !important;
-            border-radius: 20px 20px 0 0 !important;
-            border-bottom: none !important;
-            max-height: 85vh !important;
-            animation: slideUpModal 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+          .poimen-country-dialog {
+            max-width: 100%;
+            border-radius: 22px 22px 0 0;
+            border-bottom: none;
+            max-height: 86dvh;
+            padding-bottom: env(safe-area-inset-bottom);
+            animation: slideUpCountry 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+          }
+          .poimen-country-handle {
+            display: block;
+            width: 42px;
+            height: 4px;
+            border-radius: 999px;
+            background: var(--control-border);
+            margin: 12px auto 0;
           }
         }
-        @keyframes slideUpModal {
+        @keyframes slideUpCountry {
           from { transform: translateY(100%); }
           to { transform: translateY(0); }
         }

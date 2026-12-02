@@ -26,7 +26,7 @@ export type PollSnapshot = {
 };
 export type PollCommand =
   | { action: "save"; draft: PollDraft }
-  | { action: "launch" | "close" | "reopen" | "results" | "answer" | "duplicate" | "remove"; pollId: string }
+  | { action: "launch" | "close" | "reopen" | "results" | "answer" | "publish-correction" | "duplicate" | "remove"; pollId: string }
   | { action: "create-training"; title: string; template?: "integration" }
   | { action: "duplicate-training"; trainingId: string; title: string }
   | { action: "rename-training"; trainingId: string; title: string }

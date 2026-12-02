@@ -1,17 +1,17 @@
 .container {
-  --visio-surface: #fff;
-  --visio-soft: #f7f7f3;
-  --visio-ink: #26332f;
-  --visio-muted: #647069;
-  --visio-line: #e0e5de;
-  --visio-accent: #80601e;
-  --visio-tint: #f7efda;
-  --visio-button: #805e19;
-  --visio-button-ink: #fffdf6;
-  --visio-success: #237050;
-  --visio-success-bg: #eaf5ee;
-  --visio-danger: #b03940;
-  --visio-danger-bg: #fff0f1;
+  --visio-surface: var(--surface-solid);
+  --visio-soft: var(--surface-soft);
+  --visio-ink: var(--cream);
+  --visio-muted: var(--muted);
+  --visio-line: var(--border);
+  --visio-accent: var(--accent);
+  --visio-tint: var(--tint);
+  --visio-button: var(--action-bg);
+  --visio-button-ink: var(--action-ink);
+  --visio-success: var(--green);
+  --visio-success-bg: var(--green-bg);
+  --visio-danger: var(--red);
+  --visio-danger-bg: var(--red-bg);
   width: 100%;
   min-width: 0;
   max-width: 1180px;
@@ -20,21 +20,6 @@
   color: var(--visio-ink);
 }
 
-:global(html[data-theme="dark"]) .container {
-  --visio-surface: #19232c;
-  --visio-soft: #202d36;
-  --visio-ink: #edf3ef;
-  --visio-muted: #b1bfb9;
-  --visio-line: #34453f;
-  --visio-accent: #e7c77e;
-  --visio-tint: #302e25;
-  --visio-button: #e7c77e;
-  --visio-button-ink: #252b26;
-  --visio-success: #8ddbb5;
-  --visio-success-bg: #1e3c31;
-  --visio-danger: #ffb2b8;
-  --visio-danger-bg: #40282e;
-}
 
 .lobby { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 /* Scoped overrides keep global heading and form rules out of this lobby. */
@@ -48,10 +33,8 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.container .lobby h1 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -.035em; line-height: 1.2 !important; margin: 10px 0 8px; }
+.container .lobby h1 { margin: 0 0 7px; }
 .header > p { margin: 0; color: var(--visio-muted); font-size: 15px; line-height: 1.6; }
-.eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--visio-accent); font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
-.header .eyebrow > span { color: var(--visio-line); }
 
 .roomTypes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .fourRoomTypes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -62,24 +45,24 @@
 .roomTypeActive .typeIcon { background: var(--visio-surface); color: var(--visio-accent); }
 .typeText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .typeText > span { font-size: 15px; }
-.typeText small { color: var(--visio-muted); font-size: 11px; line-height: 1.4; }
+.typeText small { color: var(--visio-muted); font-size: 12.5px; line-height: 1.4; }
 .typeIndicator { display: grid; place-items: center; width: 17px; height: 17px; margin-left: auto; flex-shrink: 0; border: 1px solid var(--visio-line); border-radius: 50%; }
 .roomTypeActive .typeIndicator { background: var(--visio-accent); border-color: var(--visio-accent); color: var(--visio-surface); }
 
 .roomLayout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.sessionCard { min-width: 0; display: flex; flex-direction: column; background: var(--visio-surface); border: 1px solid var(--visio-line); border-radius: 24px; overflow: hidden; box-shadow: 0 8px 28px #15291e06; }
-.roomIntro { position: relative; padding: 26px 28px 18px; background: radial-gradient(ellipse at top right, var(--visio-tint), transparent 75%); }
+.sessionCard { min-width: 0; display: flex; flex-direction: column; background: var(--visio-surface); border: 1px solid var(--visio-line); border-radius: 16px; overflow: hidden; }
+.roomIntro { position: relative; padding: 26px 28px 18px; }
 .sessionTopline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; min-height: 22px; }
 .roomEmblem { display: grid; place-items: center; width: 68px; height: 68px; margin: 24px 0 18px; border: 1px solid var(--visio-line); border-radius: 22px; color: var(--visio-accent); background: var(--visio-surface); box-shadow: 0 6px 16px #15291e05; }
 .container .lobby .roomIntro h2 { font-size: 25px; line-height: 1.22; letter-spacing: -.025em; }
-.churchName { display: block; margin-top: 7px; font-size: 11px; color: var(--visio-muted); letter-spacing: .06em; }
+.churchName { display: block; margin-top: 7px; font-size: 12.5px; color: var(--visio-muted); letter-spacing: .06em; }
 .roomDescription { margin: 14px 0 0; max-width: 44ch; color: var(--visio-muted); font-size: 14px; line-height: 1.65; }
-.liveBadge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 30px; background: var(--visio-success-bg); color: var(--visio-success); font-size: 11px; }
+.liveBadge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 30px; background: var(--visio-success-bg); color: var(--visio-success); font-size: 12.5px; }
 .liveBadge > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .joinArea { margin-top: auto; padding: 14px 28px 24px; }
 .joinArea .btnPrimary { width: 100%; }
 .joinArea .btnPrimary > span { flex: 1; text-align: left; }
-.joinArea p { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: var(--visio-muted); font-size: 11px; line-height: 1.6; }
+.joinArea p { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: var(--visio-muted); font-size: 12.5px; line-height: 1.6; }
 .joinArea p svg { flex-shrink: 0; margin-top: 2px; }
 
 .btnPrimary,
@@ -108,13 +91,13 @@
 .linkDetails summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; cursor: pointer; list-style: none; font-size: 12px; color: var(--visio-muted); }
 .linkDetails summary::-webkit-details-marker { display: none; }
 .linkDetails[open] summary svg { transform: rotate(90deg); }
-.container .lobby .inviteCard .linkNote { display: flex; align-items: flex-start; gap: 6px; border-top: 1px solid var(--visio-line); padding-top: 14px; margin: 8px 0 0; font-size: 11px; line-height: 1.55; }
+.container .lobby .inviteCard .linkNote { display: flex; align-items: flex-start; gap: 6px; border-top: 1px solid var(--visio-line); padding-top: 14px; margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; }
 .linkNote svg { flex-shrink: 0; margin-top: 2px; }
 .pollShortcut { display: flex; align-items: center; gap: 12px; width: 100%; padding: 18px; border: 1px solid var(--visio-line); border-radius: 18px; background: var(--visio-soft); color: var(--visio-ink); text-align: left; cursor: pointer; }
 .pollIcon { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 13px; background: var(--visio-surface); color: var(--visio-accent); }
 .pollShortcut > span:nth-child(2) { flex: 1; min-width: 0; }
 .pollShortcut > span > span { display: block; font-size: 14px; }
-.pollShortcut small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.5; color: var(--visio-muted); }
+.pollShortcut small { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.5; color: var(--visio-muted); }
 .pollShortcutActive,
 .pollShortcut:hover { border-color: var(--visio-accent); }
 .pollShortcutActive > svg { transform: rotate(90deg); }
@@ -124,7 +107,7 @@
 .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .container .lobby .sectionHeading h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; }
 .sectionHeading p { font-size: 12px; color: var(--visio-muted); line-height: 1.5; margin: 6px 0 0; }
-.roomCount { display: inline-flex; align-items: center; justify-content: center; min-width: 23px; min-height: 23px; padding: 2px 6px; font-size: 11px; border-radius: 8px; background: var(--visio-soft); color: var(--visio-muted); }
+.roomCount { display: inline-flex; align-items: center; justify-content: center; min-width: 23px; min-height: 23px; padding: 2px 6px; font-size: 12.5px; border-radius: 8px; background: var(--visio-soft); color: var(--visio-muted); }
 .newRoomButton { flex-shrink: 0; background: var(--visio-tint); color: var(--visio-accent); border-color: transparent; font-size: 12px; }
 .createRoomForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 20px; padding: 18px; background: var(--visio-soft); border-radius: 14px; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -135,7 +118,7 @@
 .container .lobby input:focus { border-color: var(--visio-accent) !important; outline: 2px solid var(--visio-accent) !important; outline-offset: 2px; box-shadow: none !important; }
 .container .lobby .linkDetails input { font-size: 13px; text-overflow: ellipsis; }
 .guestField { padding: 0 28px 10px; }
-.formHint { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--visio-muted); font-size: 11px; line-height: 1.5; }
+.formHint { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--visio-muted); font-size: 12.5px; line-height: 1.5; }
 .formHint svg { flex-shrink: 0; margin-top: 1px; }
 .createRoomForm > .formHint { grid-column: 1 / -1; }
 .customRoomItems { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; margin-top: 18px; }
@@ -146,7 +129,7 @@
 .savedRoomIcon { color: var(--visio-accent); }
 .savedRoomText { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 5px; }
 .savedRoomText > span { font-size: 14px; overflow-wrap: anywhere; }
-.savedRoomText small { font-size: 10px; color: var(--visio-muted); }
+.savedRoomText small { font-size: 12.5px; color: var(--visio-muted); }
 .selectionCheck { color: var(--visio-accent); }
 .deleteRoomButton { width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; border: 0; border-radius: 10px; background: transparent; color: var(--visio-muted); cursor: pointer; }
 .deleteRoomButton:hover,
@@ -160,8 +143,8 @@
 .emptyRoomIcon { display: grid; place-items: center; width: 60px; height: 60px; color: var(--visio-accent); background: var(--visio-tint); border-radius: 20px; }
 .roomError { color: var(--visio-danger); background: var(--visio-danger-bg); padding: 12px; border-radius: 12px; margin: 16px 0 0; font-size: 13px; line-height: 1.6; }
 .lobbyFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 22px; padding: 2px 0; color: var(--visio-muted); }
-.lobbyFooter > span { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; }
-.lobbyFooter p { width: 100%; text-align: center; font-size: 11px; margin: 0; }
+.lobbyFooter > span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.lobbyFooter p { width: 100%; text-align: center; font-size: 12.5px; margin: 0; }
 .meetingLayout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .meetingLayout > * { min-width: 0; }
 
@@ -181,7 +164,7 @@
   .lobby { gap: 18px; }
   .container .lobby h1 { font-size: 27px; max-width: 19ch; margin-top: 9px; }
   .header > p { font-size: 13px; }
-  .header .eyebrow { font-size: 10px; }
+  .header .eyebrow { font-size: 12.5px; }
   .roomTypes { gap: 8px; }
   .fourRoomTypes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roomType { flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 92px; padding: 12px 6px; border-radius: 14px; text-align: center; }
@@ -193,13 +176,13 @@
   .roomLayout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .sessionCard { border-radius: 20px; }
   .roomIntro { padding: 20px 20px 14px; }
-  .sessionTopline .eyebrow { font-size: 9px; }
+  .sessionTopline .eyebrow { font-size: 12px; }
   .roomEmblem { float: right; width: 44px; height: 44px; border-radius: 14px; margin: 16px 0 8px 12px; }
   .roomEmblem svg { width: 26px; height: 26px; }
   .container .lobby .roomIntro h2 { font-size: 22px; margin-top: 18px; }
   .roomDescription { margin-top: 10px; font-size: 13px; line-height: 1.6; }
   .joinArea { padding: 10px 20px 18px; }
-  .joinArea p { font-size: 11px; }
+  .joinArea p { font-size: 12.5px; }
   .guestField { padding: 0 20px 12px; }
   .inviteCard { padding: 20px; border-radius: 18px; }
   .asideIcon { float: right; margin: 0 0 10px 12px; }
@@ -211,15 +194,15 @@
   .savedRooms { padding: 18px 16px; border-radius: 18px; }
   .sectionHeading { flex-wrap: wrap; gap: 12px; }
   .container .lobby .sectionHeading h2 { font-size: 17px; }
-  .sectionHeading p { font-size: 11px; }
+  .sectionHeading p { font-size: 12.5px; }
   .newRoomButton { min-height: 42px; padding: 9px 12px; }
   .customRoomItems { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
   .createRoomForm { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .createRoomForm .btnPrimary { min-height: 46px; }
   .field label { font-size: 12px; }
   .lobbyFooter { gap: 10px 16px; }
-  .lobbyFooter > span { font-size: 10px; }
-  .lobbyFooter p { font-size: 10px; }
+  .lobbyFooter > span { font-size: 12.5px; }
+  .lobbyFooter p { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

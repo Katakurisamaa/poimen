@@ -45,6 +45,37 @@ const cellulesProximity = loadTs('lib/cellules-proximity.ts');
 const cellulesHelpers = loadTs('lib/cellules-helpers.ts');
 const authContexts = loadTs('lib/auth-contexts.ts');
 
+test('cell attendance reports keep Brussels dates, pending statuses and cancelled meetings distinct', () => {
+  assert.equal(cellulesHelpers.currentCellThursday(new Date('2026-11-29T23:30:00Z')), '2026-12-03');
+  const cells = [{ id: 'one', name: 'Oliviers' }, { id: 'two', name: 'Sources' }];
+  const members = [
+    { id: 'a', cell_id: 'one', status: 'active', joined_at: '2026-11-25T23:15:00Z' },
+    { id: 'b', cell_id: 'one', status: 'active', joined_at: '2026-11-26T23:15:00Z' },
+    { id: 'c', cell_id: 'one', status: 'inactive', joined_at: '2026-11-01T10:00:00Z', reviewed_at: '2026-11-27T10:00:00Z' },
+    { id: 'd', cell_id: 'one', status: 'active', joined_at: '2026-11-01T10:00:00Z' },
+    { id: 'e', cell_id: 'one', status: 'active', joined_at: '2026-11-01T10:00:00Z' },
+    { id: 'f', cell_id: 'two', status: 'active', joined_at: '2026-11-01T10:00:00Z' },
+  ];
+  const meetings = [{ id: 'x', cell_id: 'one', meeting_date: '2026-11-26', held: true }, { id: 'y', cell_id: 'two', meeting_date: '2026-11-26', held: false }];
+  const rows = [
+    { meeting_id: 'x', member_id: 'a', status: 'present' },
+    { meeting_id: 'x', member_id: 'b', status: 'not_reported' },
+    { meeting_id: 'x', member_id: 'c', status: 'excused' },
+    { meeting_id: 'x', member_id: 'e', status: 'absent' },
+    { meeting_id: 'y', member_id: 'f', status: 'present' },
+  ];
+  const week = cellulesHelpers.computeCellAttendanceReport(cells, members, meetings, rows, 'week', '2026-11-26');
+  assert.equal(week.totals.members, 5);
+  assert.equal(week.totals.present, 1);
+  assert.equal(week.totals.pending, 1);
+  assert.equal(week.totals.excused, 1);
+  assert.equal(week.totals.cancelled, 1);
+  assert.equal(cellulesHelpers.cellPresenceRate(week.totals), 50);
+  assert.equal(week.arrivals.find(entry => entry.id === 'a').date, '2026-11-26');
+  assert.equal(week.arrivals.find(entry => entry.id === 'b').date, '2026-11-27');
+  assert.equal(cellulesHelpers.computeCellAttendanceReport(cells, members, meetings, rows, 'year', '2026-12-01').trend[0].date, '2026-11');
+});
+
 function createActionsHarness({
   user = null,
   serviceResult = () => ({ data: null, error: null }),

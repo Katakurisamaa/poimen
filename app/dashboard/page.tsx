@@ -14,6 +14,8 @@ import { filterElapsedDateKeys } from "@/lib/date-utils";
 import TodayActions, { type TodayData } from "@/components/experience/TodayActions";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
+import PoimenLogo from "@/components/brand/PoimenLogo";
+import styles from "./WorkspaceHub.module.css";
 
 const STATS = [
   { label: "Membres", value: "0", sub: "Total actifs", trend: "up", color: "var(--gold-light)", icon: Users },
@@ -1059,14 +1061,14 @@ export default function DashboardPage() {
   const isOnlyResponsable = userRoleVal.includes("responsable") || userRoleVal === "integration_conseiller" || userRoleVal === "conseiller";
 
   const DYNAMIC_STATS = isIntegration ? [
-    { label: "Équipe", value: String(familyStats.membersCount), sub: "Membres actifs", trend: "up", color: "var(--gold-light)", icon: Users },
+    { label: "Équipe", value: String(familyStats.membersCount), sub: "Membres actifs", trend: "up", color: "var(--accent)", icon: Users },
     { label: "Invités", value: String(familyStats.invitesCount), sub: isOnlyResponsable ? "Mes affectations" : "En cours d'intégration", trend: "up", color: "var(--sky)", icon: UserPlus },
-    { label: "Contact", value: `${familyStats.activitiesCount}%`, sub: "Appels aboutis", trend: "up", color: "var(--purple)", icon: Phone },
+    { label: "Contact", value: `${familyStats.activitiesCount}%`, sub: "Appels aboutis", trend: "up", color: "var(--violet)", icon: Phone },
     { label: "Suivis Requis", value: String(familyStats.alertsCount), sub: "Appels en attente", trend: "down", color: "var(--red)", icon: AlertTriangle },
   ] : [
-    { label: "Membres", value: String(familyStats.membersCount), sub: isOnlyResponsable ? "Mes affectations" : "Total actifs", trend: "up", color: "var(--gold-light)", icon: Users },
+    { label: "Membres", value: String(familyStats.membersCount), sub: isOnlyResponsable ? "Mes affectations" : "Total actifs", trend: "up", color: "var(--accent)", icon: Users },
     { label: "Invités", value: String(familyStats.invitesCount), sub: isOnlyResponsable ? "Mes affectations" : "Nouveaux", trend: "up", color: "var(--sky)", icon: UserPlus },
-    { label: "Participation", value: `${familyStats.activitiesCount}%`, sub: "Présence moyenne", trend: "up", color: "var(--purple)", icon: TrendingUp },
+    { label: "Participation", value: `${familyStats.activitiesCount}%`, sub: "Présence moyenne", trend: "up", color: "var(--violet)", icon: TrendingUp },
     { label: "Alertes Suivi", value: String(familyStats.alertsCount), sub: "Membres à risque", trend: "down", color: "var(--red)", icon: AlertTriangle },
   ];
 
@@ -1262,122 +1264,69 @@ export default function DashboardPage() {
 
   if (!myBergerie && !isIntegration && activeSpace === "hub") {
     return (
-      <div style={{ minHeight: "80dvh", display: "flex", flexDirection: "column", justifyItems: "center", justifyContent: "center", alignItems: "center", padding: "40px 20px", position: "relative" }}>
-        {/* Ambient glows */}
-        <div style={{ position: "absolute", top: "10%", left: "20%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
-        <div style={{ position: "absolute", bottom: "10%", right: "20%", width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,160,60,0.04) 0%, transparent 70%)", pointerEvents: "none" }} />
+      <section className={styles.hub} aria-labelledby="space-title">
+        <header className={styles.intro}>
+          <PoimenLogo size="lg" />
+          <h1 id="space-title">Choisissez votre espace</h1>
+          <p>Retrouvez votre Famille de Disciples ou le département dans lequel vous servez.</p>
+        </header>
 
-        <div style={{ maxWidth: 1240, width: "100%", textAlign: "center", zIndex: 1 }} className="fade-in">
-          <span style={{ fontSize: 11, color: "var(--gold)", letterSpacing: 3, textTransform: "uppercase", fontWeight: 700, marginBottom: 8, display: "block" }}>
-            {church?.name}
-          </span>
-          <h1 style={{ fontSize: "clamp(26px, 4vw, 36px)", fontWeight: 550, margin: "0 0 10px 0", letterSpacing: "-.035em", color: "var(--cream)" }}>
-            Choisissez votre Espace
-          </h1>
-          <p style={{ color: "var(--cream-dim)", fontSize: 15, maxWidth: 650, margin: "0 auto 40px auto", lineHeight: 1.6 }}>
-            Accédez à votre Famille de Disciples ou aux départements d'Intégration et des Cellules de maison de votre église.
-          </p>
+        <div className={styles.directory} aria-label="Espaces disponibles">
+          <button type="button" className={styles.option} onClick={() => setActiveSpace("family")}>
+            <span className={styles.icon}><Users size={22} aria-hidden="true" /></span>
+            <span className={styles.optionText}>
+              <strong>Familles de Disciples</strong>
+              <small>Rejoindre votre famille ou proposer une nouvelle bergerie.</small>
+            </span>
+            <ChevronRight className={styles.arrow} size={20} aria-hidden="true" />
+          </button>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, width: "100%" }}>
-            {/* Card 1: Espace Communautaire */}
-            <motion.div 
-              whileHover={{ scale: 1.03, y: -4 }}
-              whileTap={{ scale: 0.98 }}
-              className="arch-card"
-              style={{ padding: "36px 28px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 20, border: "1px solid var(--border)", background: "var(--surface-solid)", borderRadius: 22, boxShadow: "var(--shadow-soft)" }}
-              onClick={() => setActiveSpace("family")}
-            >
-              <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--gold-glow)", border: "1.5px solid rgba(212,175,55,0.3)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)" }}>
-                <Users size={28} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px 0", color: "var(--cream)", letterSpacing: "-.02em" }}>Espace Communautaire</h3>
-                <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
-                  Rejoignez votre Famille de Disciples (Berger, Second, Responsable) ou proposez la création d'une nouvelle bergerie.
-                </p>
-              </div>
-              <button className="btn btn-primary btn-sm" style={{ width: "100%", marginTop: "auto", height: 42, justifyContent: "center", borderRadius: 12 }}>Accéder</button>
-            </motion.div>
+          <button type="button" className={styles.option} onClick={() => { setActiveSpace("integration"); fetchIntegrationList(); }}>
+            <span className={styles.icon}><UserPlus size={22} aria-hidden="true" /></span>
+            <span className={styles.optionText}>
+              <strong>Intégration et suivi</strong>
+              <small>Accueillir les nouveaux arrivants et gérer les affectations.</small>
+            </span>
+            <ChevronRight className={styles.arrow} size={20} aria-hidden="true" />
+          </button>
 
-            {/* Card 2: Intégration */}
-            <motion.div 
-              whileHover={{ scale: 1.03, y: -4 }}
-              whileTap={{ scale: 0.98 }}
-              className="arch-card"
-              style={{ padding: "36px 28px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 20, border: "1px solid var(--border)", background: "var(--surface-solid)", borderRadius: 22, boxShadow: "var(--shadow-soft)" }}
-              onClick={() => {
-                setActiveSpace("integration");
-                fetchIntegrationList();
-              }}
-            >
-              <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--gold-glow)", border: "1.5px solid rgba(212,175,55,0.3)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)" }}>
-                <UserPlus size={28} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px 0", color: "var(--cream)", letterSpacing: "-.02em" }}>Intégration & Suivi</h3>
-                <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
-                  Espace réservé à l'équipe d'intégration pour le suivi des nouveaux arrivants et la gestion des affectations.
-                </p>
-              </div>
-              <button className="btn btn-primary btn-sm" style={{ width: "100%", marginTop: "auto", height: 42, justifyContent: "center", borderRadius: 12 }}>Accéder</button>
-            </motion.div>
-
-            {/* Card 3: Cellules de maison */}
-            <motion.div
-              whileHover={{ scale: 1.03, y: -4 }}
-              whileTap={{ scale: 0.98 }}
-              className="arch-card"
-              style={{ padding: "36px 28px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 20, border: "1px solid var(--border)", background: "var(--surface-solid)", borderRadius: 22, boxShadow: "var(--shadow-soft)" }}
-              onClick={() => { window.location.href = `/cellules/connexion?churchId=${encodeURIComponent(church?.id || "")}`; }}
-            >
-              <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--green-glow)", border: "1.5px solid rgba(16,185,129,0.3)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)" }}>
-                <Home size={28} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px 0", color: "var(--cream)", letterSpacing: "-.02em" }}>Cellules de maison</h3>
-                <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
-                  Espace du responsable et des pilotes pour suivre les membres, les demandes et les présences du jeudi.
-                </p>
-              </div>
-              <button className="btn btn-primary btn-sm" style={{ width: "100%", marginTop: "auto", height: 42, justifyContent: "center", borderRadius: 12 }}>Accéder</button>
-            </motion.div>
-          </div>
-
-          <div style={{ marginTop: 40 }}>
-            <button 
-              onClick={() => window.location.href = "/"}
-              className="btn btn-outline btn-sm"
-              style={{ borderColor: "rgba(255,255,255,0.15)", color: "var(--muted)", borderRadius: 10 }}
-            >
-              Changer d'église
-            </button>
-          </div>
+          <a className={styles.option} href={`/cellules/connexion?churchId=${encodeURIComponent(church?.id || "")}`}>
+            <span className={styles.icon}><Home size={22} aria-hidden="true" /></span>
+            <span className={styles.optionText}>
+              <strong>Cellules de maison</strong>
+              <small>Suivre les membres, les demandes et les présences du jeudi.</small>
+            </span>
+            <ChevronRight className={styles.arrow} size={20} aria-hidden="true" />
+          </a>
         </div>
-      </div>
+
+        <footer className={styles.footer}>
+          <span><MapPin size={16} aria-hidden="true" />{church?.name}</span>
+          <a href="/">Changer d’église</a>
+        </footer>
+      </section>
     );
   }
+
 
   if (!myBergerie && !isIntegration && activeSpace === "integration") {
     return (
       <div style={{ minHeight: "80dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 20px", position: "relative" }}>
-        {/* Ambient glows */}
-        <div style={{ position: "absolute", top: "10%", left: "20%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.06) 0%, transparent 70%)", pointerEvents: "none" }} />
-
-        <div className="custom-modal arch-card glass fade-in" style={{ width: "100%", maxWidth: 440, padding: "40px 36px", border: "1px solid var(--border)", background: "var(--surface-solid)", boxShadow: "var(--shadow-dialog)", position: "relative", zIndex: 1 }}>
+        <div className="custom-modal arch-card glass fade-in" style={{ width: "100%", maxWidth: 440, padding: "36px 32px", border: "1px solid var(--border)", background: "var(--surface-solid)", boxShadow: "var(--shadow-dialog)", position: "relative", zIndex: 1 }}>
           <div style={{ textAlign: "center", marginBottom: 28 }}>
-            <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--bg-deep)", border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--action-bg)", margin: "0 auto 16px" }}>
+            <div style={{ width: 56, height: 56, borderRadius: 16, background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", margin: "0 auto 16px" }}>
               <Shield size={26} />
             </div>
-            <h2 style={{ fontSize: 22, fontWeight: 550, margin: 0, letterSpacing: "-.03em", color: "var(--cream)" }}>Espace Intégration</h2>
-            <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>Authentification des responsables et conseillers</p>
+            <h2 style={{ fontSize: 22, fontWeight: 680, margin: 0, letterSpacing: "-.025em", color: "var(--cream)" }}>Espace Intégration</h2>
+            <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 4 }}>Authentification des responsables et conseillers</p>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <div>
               <label className="form-label" style={{ marginBottom: 6, display: "block" }}>Sélectionnez votre Nom + Prénom *</label>
               {integrationList.length === 0 ? (
-                <div style={{ fontSize: 12, color: "var(--muted)", padding: "10px 12px", background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.1)", borderRadius: 8 }}>
-                  Aucun membre de l'équipe enregistré. Contactez l'administrateur.
+                <div style={{ fontSize: 13, color: "var(--muted)", padding: "12px 14px", background: "var(--surface-soft)", border: "1px dashed var(--border)", borderRadius: 10 }}>
+                  Aucun membre de l&apos;équipe enregistré. Contactez l&apos;administrateur.
                 </div>
               ) : (
                 <CustomSelect 
@@ -1443,43 +1392,22 @@ export default function DashboardPage() {
   if (!myBergerie && !isIntegration && activeSpace === "family") {
     return (
       <>
-        {/* Background ambient sacred lights */}
-        <div style={{ position: "fixed", top: "5%", left: "10%", width: 500, height: 500, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.06) 0%, transparent 70%)", pointerEvents: "none", zIndex: 0 }} />
-        <div style={{ position: "fixed", bottom: "5%", right: "10%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,175,55,0.04) 0%, transparent 70%)", pointerEvents: "none", zIndex: 0 }} />
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 36, position: "relative", zIndex: 1 }} className="fade-in">
-          <div style={{ textAlign: "center", padding: "30px 0 10px" }}>
-            <div style={{ fontSize: 11, color: "var(--gold)", letterSpacing: 3, textTransform: "uppercase", fontWeight: 700, marginBottom: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 32, position: "relative", zIndex: 1 }} className="fade-in">
+          <div style={{ textAlign: "center", padding: "24px 0 8px" }}>
+            <div style={{ fontSize: 13.5, color: "var(--accent)", fontWeight: 650, marginBottom: 6 }}>
               Bienvenue à {church?.name}
             </div>
-            <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", fontWeight: 550, letterSpacing: "-.035em", margin: 0, color: "var(--cream)" }}>
+            <h1 style={{ fontSize: "clamp(26px, 4vw, 36px)", fontWeight: 680, letterSpacing: "-.03em", margin: 0, color: "var(--cream)" }}>
               Espace Communautaire
             </h1>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12 }}>
-              <div style={{ height: 1, width: 40, background: "linear-gradient(90deg, transparent, var(--gold))" }} />
-              <div style={{ width: 5, height: 5, borderRadius: "50%", border: "1px solid var(--gold)" }} />
-              <div style={{ height: 1, width: 40, background: "linear-gradient(270deg, transparent, var(--gold))" }} />
-            </div>
-            <p style={{ color: "var(--cream-dim)", maxWidth: 620, margin: "16px auto 0", fontSize: "14px", lineHeight: "1.6" }}>
+            <p style={{ color: "var(--muted)", maxWidth: 620, margin: "12px auto 0", fontSize: "15px", lineHeight: "1.6" }}>
               Rejoignez une Famille de Disciples existante ou demandez la création d&apos;une nouvelle bergerie pour guider le troupeau.
             </p>
             <div style={{ marginTop: 20, display: "flex", justifyContent: "center", gap: 12 }}>
               <button 
                 onClick={() => setActiveSpace("hub")}
                 className="btn btn-outline"
-                style={{ 
-                  borderColor: "rgba(212, 175, 55, 0.35)", 
-                  color: "var(--gold)", 
-                  fontSize: 13, 
-                  fontWeight: 600,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  height: 42,
-                  borderRadius: 12,
-                  padding: "0 24px",
-                  cursor: "pointer"
-                }}
+                style={{ fontSize: 14, padding: "0 20px" }}
               >
                 Retour aux espaces
               </button>
@@ -1487,42 +1415,40 @@ export default function DashboardPage() {
           </div>
 
           <div className="bento bento-2-1">
-            <div className="glass glass-flush" style={{ border: "1px solid rgba(212, 175, 55, 0.2)" }}>
+            <div className="glass glass-flush" style={{ border: "1px solid var(--border)" }}>
               {/* Header */}
-              <div className="community-filters-header" style={{ padding: "24px 28px", borderBottom: "1px solid rgba(212, 175, 55, 0.15)", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface)", gap: 20 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-                  <div style={{ color: "var(--gold)" }}><Users size={18} /></div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "var(--cream)", letterSpacing: "0.01em" }}>Familles de Disciples</h3>
+              <div className="community-filters-header" style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface-soft)", gap: 20, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                  <div style={{ color: "var(--accent)" }}><Users size={18} /></div>
+                  <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: "var(--cream)" }}>Familles de Disciples</h3>
                 </div>
                 <div className="community-filters-actions" style={{ display: "flex", gap: 12, alignItems: "center", flex: 1, maxWidth: 500 }}>
                   <div style={{ position: "relative", flex: 1 }}>
-                    <Search size={18} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--cream-dim)" }} />
-                    <input type="text" placeholder="Rechercher une famille..." className="input search-bar-premium" style={{ paddingLeft: 42, background: "var(--bg-deep)" }} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                    <Search size={18} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} />
+                    <input type="text" placeholder="Rechercher une famille..." className="input search-bar-premium" style={{ paddingLeft: 42 }} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                   </div>
-                  <button className="btn btn-primary btn-sm" style={{ height: 42, whiteSpace: "nowrap" }} onClick={() => setIsCreating(true)}>
+                  <button className="btn btn-primary btn-sm" style={{ minHeight: 44, whiteSpace: "nowrap" }} onClick={() => setIsCreating(true)}>
                     <Plus size={16} /> <span className="hide-mobile">Nouvelle Famille</span>
                   </button>
                 </div>
               </div>
 
               {/* Grid Content */}
-              <div style={{ padding: 28 }}>
+              <div style={{ padding: 24 }}>
                 {filteredBergeries.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "60px 0", color: "var(--muted)" }}>
-                    <div style={{ opacity: 0.3, marginBottom: 20 }}><Users size={48} style={{ margin: "0 auto" }} /></div>
-                    <p style={{ marginBottom: 20, fontSize: 14 }}>{searchQuery ? "Aucune famille ne correspond à votre recherche." : "Aucune famille n'est encore active dans cette église."}</p>
+                  <div style={{ textAlign: "center", padding: "48px 0", color: "var(--muted)" }}>
+                    <div style={{ opacity: 0.35, marginBottom: 16 }}><Users size={44} style={{ margin: "0 auto" }} /></div>
+                    <p style={{ marginBottom: 18, fontSize: 14 }}>{searchQuery ? "Aucune famille ne correspond à votre recherche." : "Aucune famille n'est encore active dans cette église."}</p>
                     <button className="btn btn-primary" onClick={() => setIsCreating(true)}><Plus size={18} /> Créer la première famille</button>
                   </div>
                 ) : (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 24 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 20 }}>
                     {filteredBergeries.map((b, idx) => (
                       <motion.div 
                         key={b.id} 
-                        initial={{ opacity: 0, y: 10 }} 
+                        initial={{ opacity: 0, y: 8 }} 
                         animate={{ opacity: 1, y: 0 }} 
-                        transition={{ delay: idx * 0.05 }} 
-                        whileHover={{ scale: 1.03, y: -4 }}
-                        whileTap={{ scale: 0.98 }}
+                        transition={{ delay: idx * 0.04 }} 
                         className="arch-card" 
                         style={{ 
                           cursor: "pointer", 
@@ -1530,35 +1456,31 @@ export default function DashboardPage() {
                           display: "flex", 
                           flexDirection: "column", 
                           alignItems: "center", 
-                          padding: "28px 20px 20px",
-                          gap: 16 
+                          padding: "24px 18px 18px",
+                          gap: 14 
                         }} 
                         onClick={() => selectFamily(b)}
                       >
-                        {/* Gothic arch gold line decor at top */}
-                        <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: 60, height: 3, background: "linear-gradient(90deg, transparent, var(--gold), transparent)", borderRadius: "0 0 3px 3px" }} />
-                        
                         <div style={{ 
                           width: 48, 
                           height: 48, 
-                          borderRadius: "50%", 
-                          background: "var(--gold-glow)", 
-                          border: "1px solid rgba(212, 175, 55, 0.3)",
+                          borderRadius: 14, 
+                          background: "var(--tint)", 
+                          border: "1px solid color-mix(in srgb, var(--accent) 28%, var(--border))",
                           display: "flex", 
                           alignItems: "center", 
                           justifyContent: "center", 
-                          color: "var(--gold-light)",
-                          boxShadow: "0 0 15px rgba(212, 175, 55, 0.1)"
+                          color: "var(--accent)",
                         }}>
                           <Users size={22} />
                         </div>
                         
                         <div>
                           <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4, color: "var(--cream)" }}>{b.name}</div>
-                          <div style={{ fontSize: 10, color: "var(--gold-light)", letterSpacing: 1.5, textTransform: "uppercase", fontWeight: 600, opacity: 0.7 }}>Famille de Disciples</div>
+                          <div style={{ fontSize: 12.5, color: "var(--muted)", fontWeight: 550 }}>Famille de Disciples</div>
                         </div>
                         
-                        <button className="btn btn-ghost btn-sm" style={{ width: "100%", marginTop: 8 }} onClick={(e) => { e.stopPropagation(); selectFamily(b); }}>Rejoindre</button>
+                        <button className="btn btn-ghost btn-sm" style={{ width: "100%", marginTop: 4 }} onClick={(e) => { e.stopPropagation(); selectFamily(b); }}>Rejoindre</button>
                       </motion.div>
                     ))}
                   </div>
@@ -1566,30 +1488,30 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               {pendingRequest && (
-                <div className="glass" style={{ border: "1px solid var(--orange)", background: "rgba(245,158,11,0.06)", boxShadow: "0 10px 30px rgba(245,158,11,0.05)" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+                <div className="glass" style={{ border: "1px solid color-mix(in srgb, var(--orange) 36%, var(--border))", background: "var(--orange-bg)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
                     <Clock3 style={{ color: "var(--orange)" }} size={18} />
-                    <span style={{ fontWeight: 700, color: "var(--cream)", fontSize: 14 }}>Demande en cours d'analyse</span>
+                    <span style={{ fontWeight: 700, color: "var(--cream)", fontSize: 14.5 }}>Demande en cours d&apos;analyse</span>
                   </div>
-                  <p style={{ fontSize: 13, color: "var(--cream-dim)", margin: 0, lineHeight: 1.5 }}>
-                    Votre demande pour la bergerie <strong>{pendingRequest.name}</strong> en tant que <strong>{pendingRequest.creator_role}</strong> est actuellement en attente d'approbation par le Super Admin.
+                  <p style={{ fontSize: 13.5, color: "var(--cream-dim)", margin: 0, lineHeight: 1.55 }}>
+                    Votre demande pour la bergerie <strong>{pendingRequest.name}</strong> en tant que <strong>{pendingRequest.creator_role}</strong> est en attente d&apos;approbation par l&apos;administrateur.
                   </p>
                 </div>
               )}
               
-              <div className="glass" style={{ border: "1px solid rgba(212, 175, 55, 0.15)" }}>
-                <h4 style={{ fontSize: 14, fontWeight: 700, marginBottom: 16, color: "var(--gold-light)", letterSpacing: "0.5px", textTransform: "uppercase" }}>Pourquoi rejoindre une famille ?</h4>
-                <ul style={{ padding: 0, margin: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 14 }}>
+              <div className="glass" style={{ border: "1px solid var(--border)" }}>
+                <h4 style={{ fontSize: 15, fontWeight: 700, marginBottom: 14, color: "var(--cream)" }}>Pourquoi rejoindre une famille ?</h4>
+                <ul style={{ padding: 0, margin: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 12 }}>
                   {[
                     "Un accompagnement spirituel personnalisé",
                     "Des temps de partage authentiques et fraternels",
                     "Une croissance coordonnée dans la foi",
                     "Soutien pastoral et intercession mutuelle"
                   ].map((t, i) => (
-                    <li key={i} style={{ fontSize: 13, display: "flex", alignItems: "flex-start", gap: 10, color: "var(--cream-dim)", lineHeight: 1.4 }}>
-                      <CheckCircle2 size={15} style={{ color: "var(--green)", marginTop: 2, flexShrink: 0 }} /> 
+                    <li key={i} style={{ fontSize: 13.5, display: "flex", alignItems: "flex-start", gap: 10, color: "var(--cream-dim)", lineHeight: 1.45 }}>
+                      <CheckCircle2 size={16} style={{ color: "var(--green)", marginTop: 2, flexShrink: 0 }} /> 
                       <span>{t}</span>
                     </li>
                   ))}
@@ -1672,55 +1594,54 @@ export default function DashboardPage() {
 
         {/* Modal: Propose New Family */}
         {typeof window !== "undefined" && isCreating && createPortal(
-          <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center", padding: "20px" }}>
-            <div style={{ position: "absolute", inset: 0, background: "rgba(2,1,6,0.85)", backdropFilter: "blur(12px)" }} onClick={() => setIsCreating(false)} />
-            <div className="arch-card" style={{ width: "100%", maxWidth: 440, padding: "40px 36px", position: "relative", zIndex: 101, border: "1.5px solid rgba(212, 175, 55, 0.35)", boxShadow: "0 30px 70px rgba(0, 0, 0, 0.8), 0 0 40px rgba(139, 92, 246, 0.15)", display: "flex", flexDirection: "column", maxHeight: "90vh", overflowY: "auto" }}>
-              <button onClick={() => setIsCreating(false)} style={{ position: "absolute", top: 20, right: 20, background: "none", border: "none", color: "var(--muted)", cursor: "pointer", transition: "color 0.2s ease" }} onMouseEnter={e => e.currentTarget.style.color = "var(--cream)"} onMouseLeave={e => e.currentTarget.style.color = "var(--muted)"}><X size={20} /></button>
+          <div className="modal-overlay" onClick={() => setIsCreating(false)}>
+            <div className="custom-modal arch-card" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 460, position: "relative", display: "flex", flexDirection: "column" }}>
+              <button onClick={() => setIsCreating(false)} className="btn-icon" style={{ position: "absolute", top: 18, right: 18, width: 40, height: 40, minWidth: 40, minHeight: 40 }} aria-label="Fermer"><X size={18} /></button>
               
               <div style={{ textAlign: "center", marginBottom: 24 }}>
-                <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--gold-glow)", border: "1px solid rgba(212,175,55,0.25)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", margin: "0 auto 12px" }}>
+                <div style={{ width: 48, height: 48, borderRadius: 14, background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", margin: "0 auto 12px" }}>
                   <UserPlus size={20} />
                 </div>
-                <h3 style={{ fontSize: 22, fontWeight: 700, margin: 0, fontFamily: "var(--font-display)", color: "var(--gold-light)" }}>Proposer une Bergerie</h3>
-                <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>Soumis à validation par l'administration centrale</p>
+                <h3 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: "var(--cream)" }}>Proposer une Bergerie</h3>
+                <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 4 }}>Soumis à validation par l&apos;administration centrale</p>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
                   <label className="form-label">Nom de la famille</label>
-                  <input type="text" placeholder="Ex: Famille Béthanie" className="input" value={newBergerie.name} onChange={e => setNewBergerie({...newBergerie, name: e.target.value})} style={{ height: 40 }} />
+                  <input type="text" placeholder="Ex : Famille Béthanie" className="input" value={newBergerie.name} onChange={e => setNewBergerie({...newBergerie, name: e.target.value})} />
                 </div>
                 <div>
                   <label className="form-label">Civilité du leader</label>
                   <div style={{ display: "flex", gap: 8 }}>
                     {["M.", "Mme."].map(c => (
-                      <button key={c} type="button" className={`btn btn-sm ${newBergerie.civility === c ? "btn-primary" : "btn-subtle"}`} onClick={() => setNewBergerie({...newBergerie, civility: c})} style={{ flex: 1, height: 36 }}>{c}</button>
+                      <button key={c} type="button" className={`btn btn-sm ${newBergerie.civility === c ? "btn-primary" : "btn-subtle"}`} onClick={() => setNewBergerie({...newBergerie, civility: c})} style={{ flex: 1 }}>{c}</button>
                     ))}
                   </div>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                   <div>
                     <label className="form-label">Prénom</label>
-                    <input className="input" placeholder="Ex: Pierre" value={newBergerie.firstName} onChange={e => setNewBergerie({...newBergerie, firstName: e.target.value})} style={{ height: 40 }} />
+                    <input className="input" placeholder="Ex : Pierre" value={newBergerie.firstName} onChange={e => setNewBergerie({...newBergerie, firstName: e.target.value})} />
                   </div>
                   <div>
                     <label className="form-label">Nom</label>
-                    <input className="input" placeholder="Ex: Kael" value={newBergerie.lastName} onChange={e => setNewBergerie({...newBergerie, lastName: e.target.value})} style={{ height: 40 }} />
+                    <input className="input" placeholder="Ex : Kael" value={newBergerie.lastName} onChange={e => setNewBergerie({...newBergerie, lastName: e.target.value})} />
                   </div>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                   <div>
                     <label className="form-label">E-mail</label>
-                    <input className="input" type="email" placeholder="pierre@email.com" value={newBergerie.email} disabled style={{ height: 40, opacity: 0.7, background: "rgba(255, 255, 255, 0.05)" }} />
+                    <input className="input" type="email" placeholder="pierre@email.com" value={newBergerie.email} disabled style={{ opacity: 0.7 }} />
                   </div>
                   <div>
-                    <label className="form-label">Code d'accès secret</label>
-                    <input className="input" type="text" placeholder="Ex: KAEL52" value={newBergerie.code} onChange={e => setNewBergerie({...newBergerie, code: e.target.value})} style={{ height: 40, letterSpacing: 1.5 }} />
+                    <label className="form-label">Code d&apos;accès secret</label>
+                    <input className="input" type="text" placeholder="Ex : KAEL52" value={newBergerie.code} onChange={e => setNewBergerie({...newBergerie, code: e.target.value})} style={{ letterSpacing: 1.5 }} />
                   </div>
                 </div>
                 <div>
                   <label className="form-label">Rôle pastoral</label>
-                  <select className="input" value={newBergerie.creator_role} onChange={e => setNewBergerie({...newBergerie, creator_role: e.target.value})} style={{ height: 40 }}>
+                  <select className="input" value={newBergerie.creator_role} onChange={e => setNewBergerie({...newBergerie, creator_role: e.target.value})}>
                     <option value="Berger">Berger (Responsable principal)</option>
                     <option value="Second">Second du berger</option>
                     <option value="Responsable">Responsable de brebis</option>
@@ -1728,8 +1649,8 @@ export default function DashboardPage() {
                 </div>
 
                 <div style={{ display: "flex", gap: 12, paddingTop: 10 }}>
-                  <button className="btn btn-subtle" style={{ flex: 1, height: 44 }} onClick={() => setIsCreating(false)}>Annuler</button>
-                  <button className="btn btn-primary" style={{ flex: 1, height: 44, justifyContent: "center" }} onClick={handleCreateRequest} disabled={!newBergerie.name || !newBergerie.code || !newBergerie.email}>Soumettre</button>
+                  <button className="btn btn-subtle" style={{ flex: 1 }} onClick={() => setIsCreating(false)}>Annuler</button>
+                  <button className="btn btn-primary" style={{ flex: 1, justifyContent: "center" }} onClick={handleCreateRequest} disabled={!newBergerie.name || !newBergerie.code || !newBergerie.email}>Soumettre</button>
                 </div>
               </div>
             </div>
@@ -1747,12 +1668,12 @@ export default function DashboardPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }} className="fade-in">
       
       {/* Welcome & Top Controls */}
-      <div style={{ borderBottom: "1px solid rgba(212, 175, 55, 0.12)", paddingBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+      <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
         <div>
-          <div style={{ fontSize: 10, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 2.5, fontWeight: 700 }}>{dateStr}</div>
-          <h2 className="page-title" style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>{dateStr}</div>
+          <h2 className="page-title" style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             Bonjour, {userInfo ? userInfo.firstName : "Utilisateur"}
-            <span className="badge badge-gold" style={{ fontSize: 9, padding: "3px 10px", border: "1px solid rgba(212,175,55,0.3)" }}>
+            <span className="badge badge-gold" style={{ fontSize: 12, padding: "4px 10px" }}>
               {(() => {
                 const r = (userInfo?.role || "").toLowerCase().trim();
                 if (r === "integration_responsable") return "Responsable";
@@ -1766,21 +1687,10 @@ export default function DashboardPage() {
 
         {isIntegration && (
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary"
             onClick={() => window.location.href = "/dashboard/planning-integration"}
-            style={{
-              background: "linear-gradient(135deg, var(--gold), #b45309)",
-              border: "none",
-              color: "#000",
-              fontWeight: 800,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "8px 16px",
-              boxShadow: "0 2px 10px rgba(212, 175, 55, 0.2)"
-            }}
           >
-            <Calendar size={16} /> Planning du Mois
+            <Calendar size={16} /> Planning du mois
           </button>
         )}
       </div>
@@ -1807,12 +1717,12 @@ export default function DashboardPage() {
       </div>
 
       {/* Engagement */}
-      <div className="glass d2" style={{ border: "1px solid rgba(212, 175, 55, 0.18)" }}>
+      <div className="glass d2" style={{ border: "1px solid var(--border)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "var(--gold-light)" }}>
-            {isIntegration ? "Statut de l'Intégration" : "Engagement Global"}
+          <span style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)" }}>
+            {isIntegration ? "Statut de l'Intégration" : "Engagement global"}
           </span>
-          <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 600 }}>
+          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
             {isIntegration ? `${familyStats.invitesCount} invités` : (isOnlyResponsable ? `${familyStats.membersCount} membres sous ma responsabilité` : `${familyStats.membersCount} membres actifs`)}
           </span>
         </div>
@@ -1836,20 +1746,17 @@ export default function DashboardPage() {
         border: "1px solid var(--border)", 
         background: "var(--surface-solid)",
         boxShadow: "var(--shadow-soft)",
-        borderRadius: 20,
+        borderRadius: 16,
         position: "relative",
         overflow: "hidden"
       }}>
-        {/* Glow behind section */}
-        <div style={{ position: "absolute", top: "-20%", right: "-10%", width: 200, height: 200, borderRadius: "50%", background: "radial-gradient(circle, rgba(139,92,246,0.1) 0%, pointer-events 70%)", pointerEvents: "none" }} />
-        
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
           <div>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "var(--gold)" }}>
-              {isIntegration ? "🔥 Sortie d'évangélisation & Suivi" : "🔥 Sortie d'évangélisation"}
-            </span>
-            <p style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-              Données mensuelles des actions d'évangélisation et conquêtes d'âmes
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "var(--cream)" }}>
+              {isIntegration ? "Sortie d'évangélisation & Suivi" : "Sortie d'évangélisation"}
+            </h3>
+            <p style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 0" }}>
+              Données mensuelles des actions d&apos;évangélisation et conquêtes d&apos;âmes
             </p>
           </div>
           
@@ -1858,98 +1765,63 @@ export default function DashboardPage() {
             onClick={() => window.location.href = "/dashboard/evangelisation"}
             style={{ gap: 6, borderRadius: 10 }}
           >
-            <Plus size={14} /> Déposer un Rapport
+            <Plus size={15} /> Déposer un rapport
           </button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
-          {/* Card 1: Âme(s) évangélisée(s) */}
-          <div style={{ background: "var(--card)", border: "1px solid var(--border)", padding: "16px 20px", borderRadius: 12, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ 
-              width: 40, height: 40, borderRadius: 10, 
-              background: "rgba(212,175,55,0.1)", 
-              border: "1px solid rgba(212,175,55,0.2)",
-              display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
-              color: "var(--gold)", flexShrink: 0
-            }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
+          <div style={{ background: "var(--surface-soft)", border: "1px solid var(--border)", padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", flexShrink: 0 }}>
               <Users size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Âme(s) évangélisée(s)</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--cream)", marginTop: 2 }}>{familyStats.totalReached}</div>
-              <div style={{ fontSize: 9, color: "var(--muted)", marginTop: 1 }}>Ce mois</div>
+              <div style={{ fontSize: 12.5, color: "var(--cream-dim)", fontWeight: 600 }}>Âmes évangélisées</div>
+              <div style={{ fontSize: 22, fontWeight: 750, color: "var(--cream)", fontVariantNumeric: "tabular-nums", marginTop: 2 }}>{familyStats.totalReached}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Ce mois</div>
             </div>
           </div>
 
-          {/* Card 2: Appel au salut */}
-          <div style={{ background: "var(--card)", border: "1px solid var(--border)", padding: "16px 20px", borderRadius: 12, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ 
-              width: 40, height: 40, borderRadius: 10, 
-              background: "rgba(16,185,129,0.1)", 
-              border: "1px solid rgba(16,185,129,0.2)",
-              display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
-              color: "var(--green)", flexShrink: 0
-            }}>
-              <Target size={18} className="animate-pulse" />
+          <div style={{ background: "var(--surface-soft)", border: "1px solid var(--border)", padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: "var(--green-bg)", border: "1px solid color-mix(in srgb, var(--green) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)", flexShrink: 0 }}>
+              <Target size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Appel au salut</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--green)", marginTop: 2 }}>{familyStats.totalSalvation}</div>
-              <div style={{ fontSize: 9, color: "var(--muted)", marginTop: 1 }}>Ce mois</div>
+              <div style={{ fontSize: 12.5, color: "var(--cream-dim)", fontWeight: 600 }}>Appel au salut</div>
+              <div style={{ fontSize: 22, fontWeight: 750, color: "var(--green)", fontVariantNumeric: "tabular-nums", marginTop: 2 }}>{familyStats.totalSalvation}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Ce mois</div>
             </div>
           </div>
 
-          {/* Card 3: Invitation donnée */}
-          <div style={{ background: "var(--card)", border: "1px solid var(--border)", padding: "16px 20px", borderRadius: 12, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ 
-              width: 40, height: 40, borderRadius: 10, 
-              background: "rgba(139,92,246,0.1)", 
-              border: "1px solid rgba(139,92,246,0.2)",
-              display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
-              color: "var(--purple-light)", flexShrink: 0
-            }}>
+          <div style={{ background: "var(--surface-soft)", border: "1px solid var(--border)", padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: "var(--violet-bg)", border: "1px solid color-mix(in srgb, var(--violet) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--violet)", flexShrink: 0 }}>
               <CalendarCheck size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Invitation donnée</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--purple-light)", marginTop: 2 }}>{familyStats.totalInvitations}</div>
-              <div style={{ fontSize: 9, color: "var(--muted)", marginTop: 1 }}>Ce mois</div>
+              <div style={{ fontSize: 12.5, color: "var(--cream-dim)", fontWeight: 600 }}>Invitations données</div>
+              <div style={{ fontSize: 22, fontWeight: 750, color: "var(--violet)", fontVariantNumeric: "tabular-nums", marginTop: 2 }}>{familyStats.totalInvitations}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Ce mois</div>
             </div>
           </div>
 
-          {/* Card 4: Âme(s) Contactée(s) */}
-          <div style={{ background: "var(--card)", border: "1px solid var(--border)", padding: "16px 20px", borderRadius: 12, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ 
-              width: 40, height: 40, borderRadius: 10, 
-              background: "rgba(56,189,248,0.1)", 
-              border: "1px solid rgba(56,189,248,0.2)",
-              display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
-              color: "var(--sky)", flexShrink: 0
-            }}>
+          <div style={{ background: "var(--surface-soft)", border: "1px solid var(--border)", padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: "var(--sky-bg)", border: "1px solid color-mix(in srgb, var(--sky) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--sky)", flexShrink: 0 }}>
               <Phone size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Âme(s) Contactée(s)</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--sky)", marginTop: 2 }}>{familyStats.totalContacted}</div>
-              <div style={{ fontSize: 9, color: "var(--muted)", marginTop: 1 }}>Ce mois</div>
+              <div style={{ fontSize: 12.5, color: "var(--cream-dim)", fontWeight: 600 }}>Âmes contactées</div>
+              <div style={{ fontSize: 22, fontWeight: 750, color: "var(--sky)", fontVariantNumeric: "tabular-nums", marginTop: 2 }}>{familyStats.totalContacted}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Ce mois</div>
             </div>
           </div>
 
-          {/* Card 5: Ame(s) venue(s) au culte par évangélisation */}
-          <div style={{ background: "var(--card)", border: "1px solid var(--border)", padding: "16px 20px", borderRadius: 12, display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ 
-              width: 40, height: 40, borderRadius: 10, 
-              background: "rgba(16,185,129,0.1)", 
-              border: "1px solid rgba(16,185,129,0.2)",
-              display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center",
-              color: "var(--green)", flexShrink: 0
-            }}>
+          <div style={{ background: "var(--surface-soft)", border: "1px solid var(--border)", padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: "var(--green-bg)", border: "1px solid color-mix(in srgb, var(--green) 26%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--green)", flexShrink: 0 }}>
               <CheckCircle2 size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Ame(s) venue(s) au culte</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--green)", marginTop: 2 }}>{familyStats.totalAttended}</div>
-              <div style={{ fontSize: 9, color: "var(--muted)", marginTop: 1 }}>Ce mois</div>
+              <div style={{ fontSize: 12.5, color: "var(--cream-dim)", fontWeight: 600 }}>Venues au culte</div>
+              <div style={{ fontSize: 22, fontWeight: 750, color: "var(--green)", fontVariantNumeric: "tabular-nums", marginTop: 2 }}>{familyStats.totalAttended}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>Ce mois</div>
             </div>
           </div>
         </div>
@@ -1959,65 +1831,67 @@ export default function DashboardPage() {
       {/* Activities + À risque */}
       <div className={`bento ${isIntegration ? "bento-1-1" : "bento-2-1"} d3`}>
         {!isIntegration && (
-          <div className="glass glass-flush" style={{ border: "1px solid rgba(212, 175, 55, 0.15)" }}>
-            <div style={{ padding: "18px 24px", borderBottom: "1px solid rgba(212, 175, 55, 0.15)", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface)", flexWrap: "wrap", gap: 10 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "var(--gold-light)" }}>Activités & Événements</span>
+          <div className="glass glass-flush" style={{ border: "1px solid var(--border)" }}>
+            <div style={{ padding: "16px 22px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", background: "var(--surface-soft)", flexWrap: "wrap", gap: 10 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)" }}>Activités & événements</span>
               {isLeader && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <button 
                     className="btn btn-primary btn-sm fast-checkin-mobile-shortcut" 
-                    style={{ padding: "4px 10px", fontSize: 10, gap: 4 }} 
+                    style={{ padding: "6px 12px", fontSize: 12.5, gap: 6 }} 
                     onClick={() => window.location.href = "/dashboard/activities?fastCheckIn=true"}
                   >
-                    <Zap size={12} /> Pointage rapide
+                    <Zap size={14} /> Pointage rapide
                   </button>
-                  <button className="btn btn-subtle btn-sm" style={{ padding: "4px 10px", fontSize: 10 }} onClick={() => window.location.href = "/dashboard/activities"}>
-                    <ChevronRight size={12} /> Faire l'appel
+                  <button className="btn btn-subtle btn-sm" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => window.location.href = "/dashboard/activities"}>
+                    <ChevronRight size={14} /> Faire l&apos;appel
                   </button>
                 </div>
               )}
             </div>
             <div style={{ padding: "4px 0" }}>
               {activitiesList.length > 0 ? activitiesList.map((a, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, padding: "16px 20px", borderBottom: i < activitiesList.length - 1 || upcomingBirthdays.length > 0 ? "1px solid rgba(212, 175, 55, 0.08)" : "none" }}>
-                  <div className="color-bar" style={{ background: "linear-gradient(180deg, var(--gold), var(--gold-light))", height: 38, width: 3, borderRadius: 2, flexShrink: 0 }} />
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 20px", borderBottom: i < activitiesList.length - 1 || upcomingBirthdays.length > 0 ? "1px solid var(--border-light)" : "none" }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: "var(--tint)", color: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <Calendar size={16} />
+                  </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)" }}>{a.title}</div>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Calendar size={11} style={{ color: "var(--gold)" }} /> {a.date}</span>
+                    <div style={{ fontSize: 14.5, fontWeight: 680, color: "var(--cream)" }}>{a.title}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{a.date}</span>
                       <span>·</span>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Clock size={11} style={{ color: "var(--gold)" }} /> {a.time}</span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{a.time}</span>
                     </div>
                   </div>
                   {a.upcoming ? (
-                    <span className="badge badge-gold" style={{ fontSize: 9, flexShrink: 0 }}>À venir</span>
+                    <span className="badge badge-gold" style={{ fontSize: 11.5, flexShrink: 0 }}>À venir</span>
                   ) : (
-                    <span style={{ fontSize: 14, fontWeight: 800, fontFamily: "var(--font-display)", color: (a.attendance ?? 0) >= 70 ? "var(--green)" : "var(--orange)", flexShrink: 0 }}>
+                    <span style={{ fontSize: 14.5, fontWeight: 750, fontVariantNumeric: "tabular-nums", color: (a.attendance ?? 0) >= 70 ? "var(--green)" : "var(--orange)", flexShrink: 0 }}>
                       {a.attendance}%
                     </span>
                   )}
                 </div>
               )) : (
-                <div style={{ padding: 40, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>Aucune activité pastorale enregistrée</div>
+                <div style={{ padding: 36, textAlign: "center", color: "var(--muted)", fontSize: 14 }}>Aucune activité pastorale enregistrée</div>
               )}
             </div>
 
             {/* Upcoming Birthdays Section */}
             {upcomingBirthdays.length > 0 && (
-              <div style={{ borderTop: "1px solid rgba(212, 175, 55, 0.15)", padding: "18px 20px", background: "rgba(212, 175, 55, 0.02)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--gold-light)", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
-                  <span>🎂 Anniversaires Proches</span>
-                  <span className="badge badge-gold animate-bounce" style={{ fontSize: 9, padding: "2px 6px" }}>{upcomingBirthdays.length} proche(s)</span>
+              <div style={{ borderTop: "1px solid var(--border)", padding: "16px 20px", background: "var(--surface-soft)" }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--cream)", marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+                  <span>Anniversaires proches</span>
+                  <span className="badge badge-gold" style={{ fontSize: 11.5, padding: "2px 8px" }}>{upcomingBirthdays.length}</span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {upcomingBirthdays.map((b, idx) => (
-                    <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", padding: "10px 14px", borderRadius: 8 }}>
+                    <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--surface-solid)", border: "1px solid var(--border)", padding: "10px 14px", borderRadius: 10 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--cream)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</div>
+                        <div style={{ fontSize: 13.5, fontWeight: 650, color: "var(--cream)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</div>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                        <span style={{ fontSize: 11, color: "var(--muted)" }}>{b.date}</span>
-                        <span className="badge badge-gold" style={{ fontSize: 9, padding: "2px 8px" }}>{b.relativeText}</span>
+                        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>{b.date}</span>
+                        <span className="badge badge-gold" style={{ fontSize: 11.5, padding: "2px 8px" }}>{b.relativeText}</span>
                       </div>
                     </div>
                   ))}
@@ -2027,32 +1901,32 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="glass glass-flush" style={{ border: isIntegration ? "1px solid rgba(139, 92, 246, 0.15)" : "1px solid rgba(212, 175, 55, 0.15)" }}>
-          <div style={{ padding: "18px 20px", borderBottom: isIntegration ? "1px solid rgba(139, 92, 246, 0.15)" : "1px solid rgba(212, 175, 55, 0.15)", background: "var(--surface)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "var(--red)" }}>
-              ● {isIntegration ? "Alertes de Suivi Intégration" : "Alertes de Suivi FDD"}
+        <div className="glass glass-flush" style={{ border: "1px solid var(--border)" }}>
+          <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", background: "var(--surface-soft)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--red)" }}>
+              {isIntegration ? "Alertes de suivi Intégration" : "Alertes de suivi FDD"}
             </span>
-            <span className="badge badge-red" style={{ fontSize: 9, padding: "2px 6px" }}>{atRiskList.length}</span>
+            <span className="badge badge-red" style={{ fontSize: 11.5, padding: "2px 8px" }}>{atRiskList.length}</span>
           </div>
           <div style={{ padding: "4px 0" }}>
             {atRiskList.length > 0 ? atRiskList.map((m, i) => (
-              <div key={i} style={{ padding: "16px 20px", borderBottom: i < atRiskList.length - 1 ? (isIntegration ? "1px solid rgba(139, 92, 246, 0.08)" : "1px solid rgba(212, 175, 55, 0.08)") : "none" }}>
+              <div key={i} style={{ padding: "14px 20px", borderBottom: i < atRiskList.length - 1 ? "1px solid var(--border-light)" : "none" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-                  <div className="avatar avatar-gradient avatar-effect-pulse" style={{ width: 36, height: 36, fontSize: 12, color: "var(--red)", borderColor: "var(--red)", flexShrink: 0 }}>{m.initials}</div>
+                  <div className="avatar" style={{ width: 38, height: 38, fontSize: 12.5, background: "var(--red-bg)", color: "var(--red)", borderColor: "color-mix(in srgb, var(--red) 30%, var(--border))", flexShrink: 0 }}>{m.initials}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</div>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>{m.issue}</div>
+                    <div style={{ fontSize: 14.5, fontWeight: 680, color: "var(--cream)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{m.issue}</div>
                   </div>
                   {(isLeader || isIntegration) && (
-                    <button className="btn btn-ghost btn-sm" style={{ padding: "2px 8px", fontSize: 10, flexShrink: 0 }} onClick={() => window.location.href = isIntegration ? `/dashboard/affectation` : `/dashboard/bergerie`}>
+                    <button className="btn btn-ghost btn-sm" style={{ padding: "6px 12px", fontSize: 12.5, flexShrink: 0 }} onClick={() => window.location.href = isIntegration ? `/dashboard/affectation` : `/dashboard/bergerie`}>
                       Relancer
                     </button>
                   )}
                 </div>
-                <div className="progress" style={{ height: 4 }}><div className="progress-fill" style={{ width: `${m.score}%`, background: "var(--red)" }} /></div>
+                <div className="progress" style={{ height: 5 }}><div className="progress-fill" style={{ width: `${m.score}%`, background: "var(--red)" }} /></div>
               </div>
             )) : (
-              <div style={{ padding: 40, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>Aucun membre à risque détecté 🎉</div>
+              <div style={{ padding: 36, textAlign: "center", color: "var(--muted)", fontSize: 14 }}>Aucun membre à risque détecté</div>
             )}
           </div>
         </div>

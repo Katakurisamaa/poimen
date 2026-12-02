@@ -16,7 +16,7 @@ export default function ObjectivesPage() {
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
       <div className="page-header">
-        <div><h2 className="page-title">Objectifs</h2><p style={{ fontSize:12, color:"var(--muted)", marginTop:4 }}>Suivez la progression</p></div>
+        <div><h2 className="page-title">Objectifs</h2><p style={{ fontSize:13, color:"var(--muted)", marginTop:4 }}>Suivez la progression</p></div>
         <button className="btn btn-primary"><Plus size={14} /> Nouvel objectif</button>
       </div>
 
@@ -35,7 +35,7 @@ export default function ObjectivesPage() {
                 <div style={{ fontSize: 26, fontWeight: 700, color: cc.color }}>{pct}%</div>
               </div>
               <div className="progress progress-thick" style={{ marginBottom:8 }}><div className="progress-fill" style={{ width:`${pct}%`, background:cc.color }} /></div>
-              <div style={{ display:"flex", justifyContent:"space-between", fontSize:11, color:"var(--muted)" }}>
+              <div style={{ display:"flex", justifyContent:"space-between", fontSize:12.5, color:"var(--muted)", fontVariantNumeric:"tabular-nums" }}>
                 <span>{o.cur}/{o.target} {o.unit}</span>
                 <span>Échéance: {new Date(o.end).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</span>
               </div>

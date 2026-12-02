@@ -119,7 +119,7 @@ export default function ShareInviteModal({
       className="modal-overlay"
       style={{
         zIndex: 9999,
-        background: "rgba(8, 12, 20, 0.78)",
+        background: "var(--overlay)",
         backdropFilter: "blur(8px)",
       }}
       onClick={(e) => {
@@ -155,15 +155,15 @@ export default function ShareInviteModal({
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
               style={{
-                width: 40,
-                height: 40,
+                width: 42,
+                height: 42,
                 borderRadius: 12,
-                background: "var(--gold-glow)",
-                border: "1px solid var(--gold)",
+                background: "var(--tint)",
+                border: "1px solid color-mix(in srgb, var(--accent) 28%, transparent)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: "var(--gold)",
+                color: "var(--accent)",
                 flexShrink: 0,
               }}
             >
@@ -197,15 +197,17 @@ export default function ShareInviteModal({
             type="button"
             onClick={onClose}
             style={{
-              background: "transparent",
-              border: "none",
+              background: "var(--surface-soft)",
+              border: "1px solid var(--border)",
               color: "var(--muted)",
               cursor: "pointer",
-              padding: 6,
-              borderRadius: 8,
+              width: 40,
+              height: 40,
+              borderRadius: 10,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
             }}
             aria-label="Fermer"
           >
@@ -286,11 +288,9 @@ export default function ShareInviteModal({
           <label
             style={{
               display: "block",
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              color: "var(--muted)",
+              color: "var(--cream-dim)",
               marginBottom: 6,
             }}
           >
@@ -301,9 +301,9 @@ export default function ShareInviteModal({
               display: "flex",
               alignItems: "center",
               gap: 8,
-              background: "var(--bg)",
+              background: "var(--surface-soft)",
               border: "1px solid var(--border)",
-              borderRadius: 10,
+              borderRadius: 12,
               padding: "6px 6px 6px 12px",
             }}
           >
@@ -316,7 +316,7 @@ export default function ShareInviteModal({
                 background: "transparent",
                 border: "none",
                 color: "var(--cream)",
-                fontSize: 12,
+                fontSize: 13,
                 outline: "none",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -329,14 +329,15 @@ export default function ShareInviteModal({
               className="btn btn-outline"
               onClick={handleCopy}
               style={{
-                padding: "6px 12px",
-                fontSize: 12,
+                minHeight: 38,
+                padding: "6px 14px",
+                fontSize: 13,
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                borderColor: copied ? "var(--green)" : "var(--gold)",
-                color: copied ? "var(--green)" : "var(--gold)",
-                background: copied ? "var(--green-glow)" : "transparent",
+                borderColor: copied ? "var(--green)" : "var(--accent)",
+                color: copied ? "var(--green)" : "var(--accent)",
+                background: copied ? "var(--green-bg)" : "var(--tint)",
                 flexShrink: 0,
               }}
             >

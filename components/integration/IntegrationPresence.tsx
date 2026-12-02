@@ -5,6 +5,7 @@ import { ChevronDown, Circle, Users } from "lucide-react";
 import { listIntegrationPresenceMembers } from "@/app/actions/auth";
 import { getActiveUserInfo } from "@/lib/client-session";
 import { getSafeSession, supabase } from "@/lib/supabase";
+import styles from "./IntegrationPresence.module.css";
 
 type PresenceMember = { id: string; name: string; role: string };
 type PresencePayload = { user_id?: string; name?: string; role?: string };
@@ -112,52 +113,34 @@ export default function IntegrationPresence() {
   const statusText = connection === "connected"
     ? `${onlineCount} en ligne · ${members.length} membres`
     : connection === "connecting" ? "Connexion en cours…" : "Présence indisponible";
-  const visibleMembers = (expanded ? members : members.filter(member => onlineIds.has(member.id)));
-
   return (
-    <section aria-label="Présence de l’équipe Intégration" style={{
-      margin: "0 0 22px",
-      padding: "16px 18px",
-      border: "1px solid var(--border)",
-      borderRadius: 16,
-      background: "var(--surface-solid)",
-      boxShadow: "var(--shadow-card, 0 8px 24px rgba(0,0,0,.08))"
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Users size={18} aria-hidden="true" style={{ color: "var(--action-bg)" }} />
-          <strong style={{ color: "var(--cream)", fontSize: 14, fontWeight: 600 }}>Équipe Intégration</strong>
-          <span style={{ color: connection === "connected" ? "var(--green, #4ade80)" : "var(--muted)", fontSize: 12 }} aria-live="polite">
-            {statusText}
-          </span>
+    <section className={styles.presence} aria-label="Présence de l’équipe Intégration">
+      <div className={styles.header}>
+        <Users size={17} className={styles.icon} aria-hidden="true" />
+        <div className={styles.copy}>
+          <strong>Équipe Intégration</strong>
+          <span className={styles.status} data-connected={connection === "connected"} role="status">{statusText}</span>
         </div>
-        <button type="button" aria-expanded={expanded} aria-controls="integration-presence-members" onClick={() => setExpanded(value => !value)} style={{
-          display: "inline-flex", alignItems: "center", gap: 5, border: 0,
-          background: "transparent", color: "var(--muted)", cursor: "pointer",
-          font: "inherit", fontSize: 11, padding: "4px 2px"
-        }}>
-          {expanded ? "Masquer" : "Voir l’équipe"}
-          <ChevronDown size={14} aria-hidden="true" style={{ transform: expanded ? "rotate(180deg)" : undefined, transition: "transform 160ms ease" }} />
-        </button>
+        {members.length > 0 && (
+          <button type="button" className={styles.toggle} aria-expanded={expanded} aria-controls="integration-presence-members" onClick={() => setExpanded(value => !value)}>
+            {expanded ? "Masquer l’équipe" : "Voir l’équipe"}
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+        )}
       </div>
-      {visibleMembers.length > 0 && (
-        <div id="integration-presence-members" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-          {visibleMembers.map(member => {
-              const isOnline = connection === "connected" && onlineIds.has(member.id);
-              return (
-                <span key={member.id} title={`${member.name} — ${isOnline ? "Connecté" : connection === "connected" ? "Hors ligne" : "Statut inconnu"}`} style={{
-                  display: "inline-flex", alignItems: "center", gap: 6,
-                  padding: "5px 9px", borderRadius: 999,
-                  background: "var(--bg-deep, rgba(255,255,255,.04))",
-                  color: "var(--cream)", fontSize: 11, whiteSpace: "nowrap"
-                }}>
-                  <Circle size={8} fill={isOnline ? "#4ade80" : "transparent"} color={isOnline ? "#4ade80" : "var(--muted)"} aria-hidden="true" />
-                  {member.name}
-                </span>
-              );
-          })}
-        </div>
-      )}
+      <ul className={styles.members} id="integration-presence-members" hidden={!expanded}>
+        {members.map(member => {
+          const online = connection === "connected" && onlineIds.has(member.id);
+          const status = online ? "En ligne" : connection === "connected" ? "Hors ligne" : "Statut inconnu";
+          return (
+            <li key={member.id} className={styles.member}>
+              <Circle size={9} fill={online ? "currentColor" : "none"} className={styles.dot} data-online={online} aria-hidden="true" />
+              <span>{member.name}</span>
+              <small>{status}</small>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

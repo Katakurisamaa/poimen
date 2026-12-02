@@ -65,8 +65,9 @@ function PresentationContent() {
     [selectedYear, sortedMonths]
   );
 
+  const activeChurchId = church?.id || "";
+
   const loadData = useCallback(async (targetChurchId?: string) => {
-    setLoading(true);
     setError(null);
     try {
       const res = await getPublicIntegrationPresentationData(targetChurchId, reportPeriod);
@@ -89,18 +90,42 @@ function PresentationContent() {
   }, [reportPeriod]);
 
   useEffect(() => {
-    void loadData(churchParam || undefined);
-  }, [churchParam, loadData]);
+    let active = true;
+    getPublicIntegrationPresentationData(churchParam || undefined, reportPeriod)
+      .then(res => {
+        if (!active) return;
+        if (res.success && res.summary) {
+          setChurch(res.church);
+          setChurches(res.churches);
+          setReportData({
+            families: res.summary.families,
+            months: res.summary.months,
+          });
+          if (res.plan) setPlan(res.plan);
+          setError(null);
+        } else {
+          setError(res.error || "Impossible de charger les données de présentation.");
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setError("Une erreur est survenue lors de la récupération du bilan.");
+          setLoading(false);
+        }
+      });
+    return () => { active = false; };
+  }, [churchParam, reportPeriod]);
 
   // Handle month filter updates from inside the presentation (via floating pill / key 'M')
   const handleSelectMonths = useCallback(async (newMonths: number[]) => {
     setSelectedMonths(newMonths);
-    if (!church?.id) return;
+    if (!activeChurchId) return;
     const sorted = newMonths.slice().sort((a, b) => a - b);
     const newPeriod = `${selectedYear}-${sorted.map(m => String(m).padStart(2, "0")).join(",")}`;
     setPlanLoading(true);
     try {
-      const res = await getPublicIntegrationReportPlan(church.id, newPeriod);
+      const res = await getPublicIntegrationReportPlan(activeChurchId, newPeriod);
       if (res.success && res.plan) {
         setPlan(res.plan);
       } else {
@@ -111,7 +136,7 @@ function PresentationContent() {
     } finally {
       setPlanLoading(false);
     }
-  }, [church?.id, selectedYear]);
+  }, [activeChurchId, selectedYear]);
 
   // Calculate totals for selected period
   const selectedSummaries = useMemo(() => {

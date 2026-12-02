@@ -1,23 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from "react";
 import { 
   Copy, Check, Share2, Maximize, Minimize, PhoneOff, 
   Mic, MicOff, Video, VideoOff, Monitor, BarChart2,
   Users, AlertCircle, Wifi, MessageSquare, Send, Hand, ShieldCheck, UserX, Smile, Clock,
   RotateCcw, AlertTriangle, Lock, Camera, X, Pin, PinOff, SwitchCamera, ChevronDown, ChevronUp,
   MoreHorizontal, PictureInPicture, Crown, Presentation, LayoutGrid, Columns, User,
-  ChevronLeft, ChevronRight, Sun, Moon
+  ChevronLeft, ChevronRight, Sun, Moon, SlidersHorizontal
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { transitionTheme } from "@/lib/theme-transition";
 import { getPublicVisioUrl, getWhatsAppShareUrl, matchesLobbyAdmission, wasLobbyAdmissionDelivered } from "@/lib/visio";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import InteractivePollPanel from "./InteractivePollPanel";
+import CallToolsPanel, { type CallToolsTab } from "./CallToolsPanel";
+import { useCallTools } from "./useCallTools";
+import { adaptVideoSender, emptyDiagnostics, readMediaSample, type MediaSample } from "@/lib/visio-call-media";
 import { animateVisioPanelExit } from "./interaction-transition";
 import styles from "./VideoConference.module.css";
 import type { VisioDeviceSelection } from "./VisioPreflight";
 import type { PollView } from "@/types/visio-poll";
+import type { CallScene } from "@/types/visio-call";
 
 const STUN_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -68,6 +72,12 @@ interface RoomPresence {
   meetingStartedAt: number | null;
 }
 interface FloatingReaction { id: string; peerId: string; name: string; reaction: string; left: number; duration: number; }
+function candidateMatchesDescription(candidate: RTCIceCandidateInit, description: RTCSessionDescription | null) {
+  if (!description) return false;
+  if (!candidate.usernameFragment) return true;
+  return description.sdp.split(/\r?\n/).includes(`a=ice-ufrag:${candidate.usernameFragment}`);
+}
+
 const quickReactions: ReadonlyArray<{ emoji: string; label: string }> = [
   { emoji: "👍", label: "J’aime" },
   { emoji: "👏", label: "Applaudissements" },
@@ -345,10 +355,9 @@ export default function VideoConference({
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [networkState, setNetworkState] = useState<"connecting" | "connected" | "reconnecting">("connecting");
+  const [screenPreviewStream, setScreenPreviewStream] = useState<MediaStream | null>(null);
   const [meetingStartedAt, setMeetingStartedAt] = useState<number | null>(null);
   const [meetingElapsedSeconds, setMeetingElapsedSeconds] = useState(0);
-  const [hasTurnRelay, setHasTurnRelay] = useState(false);
   const [roomLocked, setRoomLocked] = useState(true);
   const [waitingParticipants, setWaitingParticipants] = useState<WaitingParticipant[]>([]);
   const [isWaitingRoom, setIsWaitingRoom] = useState(false);
@@ -390,7 +399,24 @@ export default function VideoConference({
   const [currentFacingMode, setCurrentFacingMode] = useState<"user" | "environment">("user");
   const [swapPip, setSwapPip] = useState(false);
   const [activePoll, setActivePoll] = useState<PollView | null>(null);
+  const [projectedPoll, setProjectedPoll] = useState<PollView | null>(null);
+  const [canPublishPoll, setCanPublishPoll] = useState(false);
+  const [callToolsTab, setCallToolsTab] = useState<CallToolsTab | null>(null);
+  const [signalingInterrupted, setSignalingInterrupted] = useState(false);
+  const [automaticVideo, setAutomaticVideo] = useState(true);
+  const [adaptedPeers, setAdaptedPeers] = useState(0);
+  const [diagnostics, setDiagnostics] = useState(emptyDiagnostics);
   const [dismissedPollId, setDismissedPollId] = useState<string | null>(null);
+  const { snapshot: call, error: callError, send: sendCall, leave: leaveCall, offerKey, setError: setCallError } = useCallTools({
+    room: roomName, peerId: localPeerId, name: userName, isHost,
+    enabled: !isWaitingRoom && !joinRejected && !privateRoomUnavailable && meetingStartedAt !== null,
+  });
+  const sharedScene = call?.scene;
+  const projectedId = sharedScene?.kind === "quiz" || sharedScene?.kind === "correction" ? sharedScene.pollId : undefined;
+  const localHandAt = call?.members.find(member => member.id === call.me)?.handAt;
+  const isHandRaised = Boolean(localHandAt) || handRaised;
+  const isRecovering = signalingInterrupted || remotePeers.some(peer => peer.connection === "reconnecting");
+  const stageResourcesVisible = !isWaitingRoom && !joinRejected && meetingStartedAt !== null && !privateRoomUnavailable;
 
   // Dispositions d'affichage type Zoom (Galerie, Intervenant, Côte à côte)
   type VisioViewMode = "gallery" | "speaker" | "side-by-side";
@@ -412,9 +438,19 @@ export default function VideoConference({
   // Refs for WebRTC
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const peerConnectionsRef = useRef<Map<string, { pc: RTCPeerConnection; name: string; participantId: string }>>(new Map());
+  const peerConnectionsRef = useRef(new Map<string, { pc: RTCPeerConnection; name: string; participantId: string; recover: (fromPeer?: boolean) => Promise<void>; dispose: () => void }>());
   const localSpeakingPeersRef = useRef<Set<string>>(new Set());
   const pendingIceCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const peerRecoveryRef = useRef(new Map<string, () => void>());
+  const peerDataRef = useRef(new Map<string, { channel: RTCDataChannel; participantId: string }>());
+  const callOfferRef = useRef<string | null>(null);
+  const hostGrantedPeerIdsRef = useRef(new Set<string>());
+  const signalingReadyRef = useRef(false);
+  const entryMicPendingRef = useRef(!isHost);
+  const automaticVideoRef = useRef(true);
+  const adaptedPeerIdsRef = useRef(new Set<string>());
+  const peerSamplesRef = useRef(new Map<string, MediaSample>());
+  const diagnosticTotalsRef = useRef(emptyDiagnostics());
   const screenTrackRef = useRef<MediaStreamTrack | null>(null);
   const mediaRequestRef = useRef(0);
   const channelRef = useRef<any>(null);
@@ -435,6 +471,78 @@ export default function VideoConference({
   useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
   useEffect(() => { isWaitingRoomRef.current = isWaitingRoom; }, [isWaitingRoom]);
 
+  const shareCallKey = useCallback((data: RTCDataChannel, peerId: string, remoteParticipantId: string) => {
+    const key = callOfferRef.current;
+    if (!key || !isAdmittedRef.current || data.readyState !== "open" || !approvedPeerIdsRef.current.has(peerId) || revokedParticipantsRef.current.has(remoteParticipantId)) return;
+    if (roomLockedRef.current && !hostGrantedPeerIdsRef.current.has(peerId) && !hostGrantedPeerIdsRef.current.has(remoteParticipantId)) return;
+    try { data.send(JSON.stringify({ kind: "call-tools", key })); } catch {}
+  }, []);
+
+  useEffect(() => {
+    callOfferRef.current = isHost && call?.isOrganizer ? call.key : null;
+    if (!callOfferRef.current) return;
+    peerDataRef.current.forEach(({ channel, participantId: peerParticipant }, peerId) => shareCallKey(channel, peerId, peerParticipant));
+  }, [isHost, call?.key, call?.isOrganizer, shareCallKey]);
+
+  const setMicrophoneEnabled = useCallback((enabled: boolean) => {
+    const stream = localStreamRef.current;
+    const tracks = stream?.getAudioTracks() ?? [];
+    tracks.forEach(track => { track.enabled = enabled; });
+    setIsMicMuted(!enabled || !tracks.length);
+    if (!enabled) {
+      localSpeakingPeersRef.current.clear();
+      setIsLocalSpeaking(false);
+    }
+    const isScreenSharing = screenTrackRef.current?.readyState === "live";
+    const isVideoOff = !isScreenSharing && !stream?.getVideoTracks().some(track => track.enabled);
+    channelRef.current?.send({ type: "broadcast", event: "TRACK_STATUS", payload: { peerId: localPeerId, isMuted: !enabled || !tracks.length, isVideoOff, isScreenSharing } });
+  }, [localPeerId]);
+
+  useEffect(() => {
+    if (!call?.joined || !entryMicPendingRef.current) return;
+    entryMicPendingRef.current = false;
+    setMicrophoneEnabled(!call.muteOnEntry);
+  }, [call?.joined, call?.muteOnEntry, setMicrophoneEnabled]);
+
+  useEffect(() => {
+    if (!call?.joined || !handRaised) return;
+    let active = true;
+    void sendCall({ action: "hand", enabled: true }).then(ok => { if (active && ok) setHandRaised(false); });
+    return () => { active = false; };
+  }, [call?.joined, handRaised, sendCall]);
+
+  useEffect(() => {
+    const wake = () => peerRecoveryRef.current.forEach(recover => recover());
+    window.addEventListener("online", wake);
+    return () => window.removeEventListener("online", wake);
+  }, []);
+
+  useEffect(() => {
+    diagnosticTotalsRef.current.peakParticipants = Math.max(totalParticipants, diagnosticTotalsRef.current.peakParticipants);
+  }, [totalParticipants]);
+
+  const refreshDiagnostics = () => {
+    const observations = [...peerSamplesRef.current.values()];
+    const relayCounts = observations.filter(sample => sample.relay !== null);
+    setDiagnostics({ ...diagnosticTotalsRef.current, durationSeconds: meetingElapsedSeconds, peers: remotePeers.length, adaptedPeers,
+      relayPeers: relayCounts.length ? relayCounts.filter(sample => sample.relay).length : null });
+  };
+
+  const openCallTools = (tab: CallToolsTab) => {
+    refreshDiagnostics();
+    setCallToolsTab(tab);
+  };
+
+  useEffect(() => {
+    if (!callToolsTab) return;
+    const timer = window.setTimeout(() => {
+      const observations = [...peerSamplesRef.current.values()].filter(sample => sample.relay !== null);
+      setDiagnostics({ ...diagnosticTotalsRef.current, durationSeconds: meetingElapsedSeconds, peers: totalParticipants - 1, adaptedPeers,
+        relayPeers: observations.length ? observations.filter(sample => sample.relay).length : null });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [callToolsTab, meetingElapsedSeconds, totalParticipants, adaptedPeers]);
+
   const stopForUnavailablePrivateRoom = useCallback((message: string) => {
     if (privateRoomRevokedRef.current) return;
     privateRoomRevokedRef.current = true;
@@ -445,7 +553,7 @@ export default function VideoConference({
     localStreamRef.current?.getTracks().forEach(track => track.stop());
     localStreamRef.current = null;
     setLocalStream(null);
-    peerConnectionsRef.current.forEach(({ pc }) => pc.close());
+    peerConnectionsRef.current.forEach(({ pc, dispose }) => { dispose(); pc.close(); });
     peerConnectionsRef.current.clear();
     setRemotePeers([]);
     const channel = channelRef.current;
@@ -662,12 +770,17 @@ export default function VideoConference({
       if (requestInFlight || document.visibilityState !== "visible") return;
       requestInFlight = true;
       try {
-        const response = await fetch(`/api/visio/polls?room=${encodeURIComponent(roomName)}`, { cache: "no-store", signal: controller.signal });
+        const query = new URLSearchParams({ room: roomName });
+        if (isHost) query.set("manage", "1");
+        if (projectedId) query.set("projected", projectedId);
+        const response = await fetch(`/api/visio/polls?${query}`, { cache: "no-store", signal: controller.signal });
         if (!response.ok) return;
-        const snapshot: { polls?: PollView[] } = await response.json();
+        const snapshot: { polls?: PollView[]; projectedPoll?: PollView | null; canManage?: boolean } = await response.json();
         const openPoll = snapshot.polls?.find(poll => poll.status === "open");
-        const latestPoll = openPoll || snapshot.polls?.find(poll => poll.status !== "draft");
+        const latestPoll = snapshot.polls?.filter(poll => poll.status !== "draft").sort((a, b) => (b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt))[0];
         setActivePoll(openPoll || latestPoll || null);
+        setProjectedPoll(snapshot.projectedPoll ?? null);
+        setCanPublishPoll(Boolean(snapshot.canManage));
         const signature = openPoll ? `${openPoll.id || ""}:${openPoll.startedAt || openPoll.createdAt || 0}` : "";
         if (hasInitialSnapshot && signature && signature !== previousOpenPoll && !pollsOpen) {
           setUnreadPollCount(count => Math.min(99, count + 1));
@@ -693,7 +806,7 @@ export default function VideoConference({
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [meetingStartedAt, roomName, isWaitingRoom, joinRejected, pollsOpen, showCallNotice]);
+  }, [meetingStartedAt, roomName, isWaitingRoom, joinRejected, pollsOpen, isHost, projectedId, showCallNotice]);
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -782,8 +895,8 @@ export default function VideoConference({
   const flushPendingIceCandidates = useCallback((peerId: string, pc: RTCPeerConnection) => {
     const queue = pendingIceCandidatesRef.current.get(peerId);
     if (queue && queue.length > 0) {
-      queue.forEach((cand) => {
-        pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+      queue.forEach((candidate) => {
+        if (candidateMatchesDescription(candidate, pc.remoteDescription)) void pc.addIceCandidate(candidate).catch(() => {});
       });
       pendingIceCandidatesRef.current.delete(peerId);
     }
@@ -872,6 +985,10 @@ export default function VideoConference({
       return null;
     }
     localStreamRef.current = stream;
+    if (entryMicPendingRef.current) {
+      stream?.getAudioTracks().forEach(track => { track.enabled = false; });
+      setIsMicMuted(true);
+    }
     setLocalStream(stream);
     setIsLoading(false);
     return stream;
@@ -966,10 +1083,11 @@ export default function VideoConference({
   };
 
   // 2. Créer une connexion RTCPeerConnection avec un pair
-  const createPeerConnection = useCallback((peerId: string, peerName: string, streamToShare: MediaStream, peerParticipantId = peerId) => {
+  const createPeerConnection = useCallback((peerId: string, peerName: string, streamToShare: MediaStream, peerParticipantId = peerId, offering = false) => {
     // Un participant ne garde qu'une seule connexion, même s'il revient avec un nouvel ID WebRTC.
     peerConnectionsRef.current.forEach((entry, existingPeerId) => {
       if (existingPeerId === peerId || entry.participantId === peerParticipantId) {
+        entry.dispose();
         entry.pc.close();
         peerConnectionsRef.current.delete(existingPeerId);
         pendingIceCandidatesRef.current.delete(existingPeerId);
@@ -982,6 +1100,26 @@ export default function VideoConference({
     });
 
     const pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
+
+    const bindDataChannel = (data: RTCDataChannel) => {
+      if (data.label !== "poimen-call-tools") { data.close(); return; }
+      peerDataRef.current.set(peerId, { channel: data, participantId: peerParticipantId });
+      data.onopen = () => shareCallKey(data, peerId, peerParticipantId);
+      data.onclose = () => {
+        if (peerDataRef.current.get(peerId)?.channel === data) peerDataRef.current.delete(peerId);
+      };
+      data.onmessage = ({ data: raw }) => {
+        if (typeof raw !== "string" || raw.length > 100 || !isAdmittedRef.current || !approvedPeerIdsRef.current.has(peerId)) return;
+        try {
+          const message = JSON.parse(raw);
+          if (message.kind === "call-tools" && typeof message.key === "string") offerKey(message.key);
+        } catch {}
+      };
+    };
+    pc.ondatachannel = event => bindDataChannel(event.channel);
+    if (offering) {
+      try { bindDataChannel(pc.createDataChannel("poimen-call-tools")); } catch {}
+    }
 
     // Un nouveau participant doit recevoir l’écran partagé, même si le partage a commencé avant son arrivée.
     const activeScreenTrack = screenTrackRef.current?.readyState === "live" ? screenTrackRef.current : null;
@@ -1011,7 +1149,7 @@ export default function VideoConference({
           payload: {
             toPeerId: peerId,
             fromPeerId: localPeerId,
-            candidate: event.candidate,
+            candidate: event.candidate.toJSON(),
           },
         });
       }
@@ -1029,13 +1167,21 @@ export default function VideoConference({
       });
     };
 
-    // Allow a brief network interruption, then release departed peers.
-    let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let restartTimer: ReturnType<typeof setTimeout> | undefined;
+    let restarting = false;
+    let recoveryActive = false;
+    let retryCount = 0;
+    let lastOfferAt = 0;
     let statsTimer: ReturnType<typeof setInterval> | undefined;
     let statsRequestInFlight = false;
     let lastRemoteVoiceAt = 0;
     let lastLocalVoiceAt = 0;
     const audioEnergySnapshots = new Map<string, { energy: number; duration: number }>();
+    const packetCounters = new Map<string, { received: number; lost: number }>();
+    const baseline = new Map<RTCRtpSender, Pick<RTCRtpEncodingParameters, "maxBitrate" | "maxFramerate" | "scaleResolutionDownBy">[]>();
+    let poorStreak = 0;
+    let goodStreak = 0;
+    let appliedProfile = "normal";
     const updatePeerStatus = (connection: RemotePeer["connection"], quality?: RemotePeer["quality"], isSpeaking?: boolean) => {
       setRemotePeers(prev => {
         let changed = false;
@@ -1063,34 +1209,92 @@ export default function VideoConference({
       else localSpeakingPeersRef.current.delete(peerId);
       setIsLocalSpeaking(localSpeakingPeersRef.current.size > 0);
     };
-    const restartIce = async () => {
-      if (localPeerId < peerId || !channelRef.current || pc.signalingState !== "stable") return;
-      try {
-        const offer = await pc.createOffer({ iceRestart: true });
-        await pc.setLocalDescription(offer);
-        channelRef.current.send({ type: "broadcast", event: "WEBRTC_OFFER", payload: {
-          toPeerId: peerId, fromPeerId: localPeerId, fromParticipantId: participantId, fromPeerName: userName, sdp: offer,
-        } });
-      } catch (error) { console.warn("La reconnexion automatique WebRTC a échoué:", error); }
+    const isConnected = () => !["disconnected", "failed", "closed"].includes(pc.connectionState) && ["connected", "completed"].includes(pc.iceConnectionState);
+    const restartIce = async (requestedByPeer = false) => {
+      if (pc.signalingState === "closed" || restarting || (!requestedByPeer && isConnected())) return;
+      if (navigator.onLine && signalingReadyRef.current && channelRef.current) {
+        if (localPeerId > peerId) {
+          void channelRef.current.send({ type: "broadcast", event: "WEBRTC_RESTART_NEEDED", payload: { toPeerId: peerId, fromPeerId: localPeerId } });
+        } else if (Date.now() - lastOfferAt > 2500) {
+          restarting = true;
+          try {
+            if (pc.signalingState === "have-local-offer") {
+              if (lastOfferAt && Date.now() - lastOfferAt < 7000) return;
+              await pc.setLocalDescription({ type: "rollback" });
+            }
+            if (pc.signalingState !== "stable") return;
+            const offer = await pc.createOffer({ iceRestart: true });
+            if (pc.signalingState !== "stable" || !channelRef.current) return;
+            await pc.setLocalDescription(offer);
+            lastOfferAt = Date.now();
+            void channelRef.current.send({ type: "broadcast", event: "WEBRTC_OFFER", payload: {
+              toPeerId: peerId, fromPeerId: localPeerId, fromParticipantId: participantId, fromPeerName: userName, sdp: pc.localDescription,
+            } });
+          } catch {
+            // Retry on the next recovery interval, including after signaling is back.
+          } finally { restarting = false; }
+        }
+      }
     };
-    pc.oniceconnectionstatechange = () => {
-      clearTimeout(disconnectTimer);
-      if (["connected", "completed"].includes(pc.iceConnectionState)) {
+    const scheduleRecovery = (delay: number) => {
+      clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        if (pc.signalingState === "closed" || isConnected()) return;
+        void restartIce();
+        retryCount += 1;
+        scheduleRecovery(Math.min(15_000, 2200 * 2 ** Math.min(retryCount, 3)));
+      }, delay);
+    };
+    const beginRecovery = () => {
+      if (!recoveryActive) {
+        recoveryActive = true;
+        diagnosticTotalsRef.current.reconnects += 1;
+      }
+      clearInterval(statsTimer);
+      statsTimer = undefined;
+      updatePeerStatus("reconnecting", "fair", false);
+      updateLocalSpeaking(false);
+      scheduleRecovery(1200);
+    };
+    peerRecoveryRef.current.set(peerId, () => { if (!isConnected()) scheduleRecovery(50); });
+    const adaptCurrentVideo = async (sample: MediaSample) => {
+      poorStreak = sample.quality === "poor" ? poorStreak + 1 : 0;
+      goodStreak = sample.quality === "good" ? goodStreak + 1 : 0;
+      const alreadyAdapted = appliedProfile !== "normal";
+      const shouldAdapt = automaticVideoRef.current && (poorStreak >= 3 || (alreadyAdapted && goodStreak < 8));
+      const sender = pc.getSenders().find(entry => entry.track?.kind === "video");
+      const profile = shouldAdapt ? sender?.track === screenTrackRef.current ? "screen" : "camera" : "normal";
+      if (!sender || profile === appliedProfile) return;
+      try {
+        if (!await adaptVideoSender(sender, baseline, profile) || peerConnectionsRef.current.get(peerId)?.pc !== pc) return;
+        appliedProfile = profile;
+        if (profile !== "normal" && !alreadyAdapted) diagnosticTotalsRef.current.adaptations += 1;
+        if (profile === "normal") adaptedPeerIdsRef.current.delete(peerId);
+        else adaptedPeerIdsRef.current.add(peerId);
+        setAdaptedPeers(adaptedPeerIdsRef.current.size);
+      } catch {
+        // Browser-specific sender limits can be unavailable until negotiation finishes.
+      }
+    };
+    const resumeMonitoring = () => {
+      if (!statsTimer) {
+        clearTimeout(restartTimer);
+        recoveryActive = false;
+        retryCount = 0;
         updatePeerStatus("connected", "good");
-        setNetworkState("connected");
-        if (!statsTimer) statsTimer = setInterval(() => {
+        const stream = localStreamRef.current;
+        const sharing = screenTrackRef.current?.readyState === "live";
+        void channelRef.current?.send({ type: "broadcast", event: "TRACK_STATUS", payload: { peerId: localPeerId,
+          isMuted: !stream?.getAudioTracks().some(track => track.enabled), isVideoOff: !sharing && !stream?.getVideoTracks().some(track => track.enabled), isScreenSharing: sharing } });
+        statsTimer = setInterval(() => {
           if (statsRequestInFlight) return;
           statsRequestInFlight = true;
-          void pc.getStats().then(report => {
-            let received = 0; let lost = 0; let jitter = 0;
+          void pc.getStats().then(async report => {
             let remoteAudioLevel = 0; let localAudioLevel = 0;
             report.forEach(stat => {
               const mediaStat = stat as RTCStats & { kind?: string; mediaType?: string; audioLevel?: number; totalAudioEnergy?: number; totalSamplesDuration?: number; packetsReceived?: number; packetsLost?: number; jitter?: number };
               const mediaKind = mediaStat.kind || mediaStat.mediaType;
               if (stat.type === "inbound-rtp" && !stat.isRemote && (mediaKind === "audio" || mediaKind === "video")) {
-                received += Number(mediaStat.packetsReceived || 0);
-                lost += Number(mediaStat.packetsLost || 0);
-                jitter = Math.max(jitter, Number(mediaStat.jitter || 0));
                 if (mediaKind === "audio") remoteAudioLevel = Math.max(remoteAudioLevel, audioLevelFromStat(mediaStat));
               }
               if (stat.type === "outbound-rtp" && mediaKind === "audio") {
@@ -1100,63 +1304,54 @@ export default function VideoConference({
                 localAudioLevel = Math.max(localAudioLevel, audioLevelFromStat(mediaStat));
               }
             });
-            if (!(pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed")) return;
-            const lossRate = received + lost ? lost / (received + lost) : 0;
-            const quality = lossRate > 0.08 || jitter > 0.05 ? "poor" : lossRate > 0.025 || jitter > 0.03 ? "fair" : "good";
+            if (!isConnected() || peerConnectionsRef.current.get(peerId)?.pc !== pc) return;
+            const sample = readMediaSample(report, packetCounters);
+            peerSamplesRef.current.set(peerId, sample);
+            const totals = diagnosticTotalsRef.current;
+            totals.samples += 1;
+            if (sample.quality === "poor") totals.poorSamples += 1;
+            if (sample.packetLoss !== null) totals.maxPacketLoss = Math.max(totals.maxPacketLoss ?? 0, sample.packetLoss);
+            if (sample.rttMs !== null) totals.maxRttMs = Math.max(totals.maxRttMs ?? 0, sample.rttMs);
+            if (sample.jitterMs !== null) totals.maxJitterMs = Math.max(totals.maxJitterMs ?? 0, sample.jitterMs);
             const now = Date.now();
             if (remoteAudioLevel >= 0.035) lastRemoteVoiceAt = now;
             if (localAudioLevel >= 0.035) lastLocalVoiceAt = now;
-            updatePeerStatus("connected", quality, now - lastRemoteVoiceAt < 950);
+            updatePeerStatus("connected", sample.quality, now - lastRemoteVoiceAt < 950);
             updateLocalSpeaking(now - lastLocalVoiceAt < 950);
+            await adaptCurrentVideo(sample);
           }).catch(() => {}).finally(() => { statsRequestInFlight = false; });
         }, 700);
-      } else if (pc.iceConnectionState === "disconnected") {
-        clearInterval(statsTimer);
-        statsTimer = undefined;
-        updatePeerStatus("reconnecting", "fair", false);
-        updateLocalSpeaking(false);
-        setNetworkState("reconnecting");
-        void restartIce();
-        disconnectTimer = setTimeout(() => {
-          if (pc.iceConnectionState === "disconnected") void restartIce();
-        }, 4000);
-      } else if (pc.iceConnectionState === "failed") {
-        clearInterval(statsTimer);
-        statsTimer = undefined;
-        updatePeerStatus("reconnecting", "poor", false);
-        updateLocalSpeaking(false);
-        setNetworkState("reconnecting");
-        void restartIce();
       }
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (isConnected()) resumeMonitoring();
+      else if (["disconnected", "failed"].includes(pc.iceConnectionState)) beginRecovery();
     };
     pc.onconnectionstatechange = () => {
-      clearTimeout(disconnectTimer);
-      if (pc.connectionState === "disconnected") {
-        disconnectTimer = setTimeout(() => {
-          if (pc.connectionState === "disconnected") void restartIce();
-        }, 10000);
-      }
-      if (["failed", "closed"].includes(pc.connectionState) && peerConnectionsRef.current.get(peerId)?.pc === pc) {
-        clearInterval(statsTimer);
-        updateLocalSpeaking(false);
-        setRemotePeers((prev) => prev.filter((p) => p.id !== peerId));
-        peerConnectionsRef.current.delete(peerId);
-        pendingIceCandidatesRef.current.delete(peerId);
-      }
+      if (isConnected()) resumeMonitoring();
+      else if (["disconnected", "failed"].includes(pc.connectionState)) beginRecovery();
+    };
+    const dispose = () => {
+      clearInterval(statsTimer);
+      clearTimeout(restartTimer);
+      peerRecoveryRef.current.delete(peerId);
+      peerDataRef.current.delete(peerId);
+      peerSamplesRef.current.delete(peerId);
+      if (adaptedPeerIdsRef.current.delete(peerId)) setAdaptedPeers(adaptedPeerIdsRef.current.size);
+      updateLocalSpeaking(false);
     };
 
-    pc.addEventListener("signalingstatechange", () => {
-      if (pc.signalingState === "closed") { clearInterval(statsTimer); clearTimeout(disconnectTimer); updateLocalSpeaking(false); }
-    });
-
-    peerConnectionsRef.current.set(peerId, { pc, name: peerName, participantId: peerParticipantId });
+    peerConnectionsRef.current.set(peerId, { pc, name: peerName, participantId: peerParticipantId, recover: restartIce, dispose });
+    scheduleRecovery(9000);
     return pc;
-  }, [localPeerId, participantId, userName]);
+  }, [localPeerId, participantId, userName, offerKey, shareCallKey]);
 
   // 3. Cycle de vie WebRTC et Signaling Supabase
   useEffect(() => {
     let activeStream: MediaStream | null = null;
     let isSubscribed = true;
+    let hadSignaling = false;
+    let clearPresenceTimers = () => {};
     const peerConnections = peerConnectionsRef.current;
 
     const startSignaling = async () => {
@@ -1188,6 +1383,7 @@ export default function VideoConference({
       roomLockedRef.current = true;
       setRoomLocked(true);
       approvedPeerIdsRef.current.clear();
+      hostGrantedPeerIdsRef.current.clear();
       announcedAdmissionsRef.current.clear();
       revokedParticipantsRef.current.clear();
       rejectedParticipantsRef.current.clear();
@@ -1197,7 +1393,6 @@ export default function VideoConference({
       const iceConfig = await getIceServers();
       if (!isSubscribed) return;
       iceServersRef.current = iceConfig.servers;
-      setHasTurnRelay(iceConfig.hasTurn);
       const stream = await initLocalMedia();
       if (!stream || !isSubscribed || privateRoomRevokedRef.current) {
         stream?.getTracks().forEach(track => track.stop());
@@ -1210,6 +1405,8 @@ export default function VideoConference({
         config: { broadcast: { self: false }, presence: { key: localPeerId } },
       });
       const connectedAt = Date.now();
+      const missingPeerTimers = new Map<string, ReturnType<typeof setTimeout>>();
+      clearPresenceTimers = () => missingPeerTimers.forEach(timer => clearTimeout(timer));
       let resolvePresenceReady: () => void = () => {};
       const presenceReady = new Promise<void>(resolve => { resolvePresenceReady = resolve; });
       const trackPresence = async (isAdmitted: boolean, startedAt = meetingStartedAtRef.current) => {
@@ -1231,10 +1428,10 @@ export default function VideoConference({
       const connectToPeer = async (peerId: string, peerName: string, peerParticipantId: string) => {
         if (!localStreamRef.current || !channelRef.current) return;
         const currentPeer = peerConnectionsRef.current.get(peerId);
-        if (currentPeer && currentPeer.pc.signalingState !== "closed" && currentPeer.pc.connectionState !== "failed") {
+        if (currentPeer && currentPeer.pc.signalingState !== "closed") {
           return;
         }
-        const pc = createPeerConnection(peerId, peerName, localStreamRef.current, peerParticipantId);
+        const pc = createPeerConnection(peerId, peerName, localStreamRef.current, peerParticipantId, true);
         try {
           const offer = await pc.createOffer();
           if (pc.signalingState !== "stable") return;
@@ -1271,7 +1468,6 @@ export default function VideoConference({
         meetingStartedAtRef.current = startedAt;
         approvedPeerIdsRef.current.add(participantId);
         approvedPeerIdsRef.current.add(localPeerId);
-        setNetworkState("connecting");
         await trackPresence(true, startedAt);
         channel.send({
           type: "broadcast",
@@ -1293,6 +1489,10 @@ export default function VideoConference({
       };
       const announceAdmission = (admittedParticipantId: string, admittedPeerId?: string) => {
         if (revokedParticipantsRef.current.has(admittedParticipantId) || rejectedParticipantsRef.current.has(admittedParticipantId)) return;
+        if (isHost && !roomLockedRef.current) {
+          hostGrantedPeerIdsRef.current.add(admittedParticipantId);
+          if (admittedPeerId) hostGrantedPeerIdsRef.current.add(admittedPeerId);
+        }
         approvedPeerIdsRef.current.add(admittedParticipantId);
         if (admittedPeerId) approvedPeerIdsRef.current.add(admittedPeerId);
         if (!announcedAdmissionsRef.current.has(admittedParticipantId)) {
@@ -1394,7 +1594,7 @@ export default function VideoConference({
           if (isAdmittedRef.current || isHost) {
             admittedPeerEntries.forEach(peer => {
               const existing = peerConnectionsRef.current.get(peer.peerId);
-              const isConnected = existing && existing.pc.signalingState !== "closed" && existing.pc.connectionState !== "failed";
+              const isConnected = existing && existing.pc.signalingState !== "closed";
               if (!isConnected && localStreamRef.current) {
                 // Règle déterministe pour éviter les conflits d'offres simultanées (glare)
                 if (localPeerId < peer.peerId) {
@@ -1404,16 +1604,22 @@ export default function VideoConference({
             });
           }
 
-          const stalePeerIds: string[] = [];
-          peerConnectionsRef.current.forEach(({ pc }, peerId) => {
-            if (!activePeerIds.has(peerId)) {
-              pc.close();
-              peerConnectionsRef.current.delete(peerId);
-              pendingIceCandidatesRef.current.delete(peerId);
-              stalePeerIds.push(peerId);
+          peerConnectionsRef.current.forEach((entry, peerId) => {
+            if (activePeerIds.has(peerId)) {
+              clearTimeout(missingPeerTimers.get(peerId));
+              missingPeerTimers.delete(peerId);
+            } else if (!missingPeerTimers.has(peerId)) {
+              missingPeerTimers.set(peerId, setTimeout(() => {
+                missingPeerTimers.delete(peerId);
+                if (!signalingReadyRef.current || peerConnectionsRef.current.get(peerId) !== entry || Object.values(channel.presenceState<RoomPresence>()).flat().some(presence => presence.peerId === peerId)) return;
+                entry.dispose();
+                entry.pc.close();
+                peerConnectionsRef.current.delete(peerId);
+                pendingIceCandidatesRef.current.delete(peerId);
+                setRemotePeers(previous => previous.filter(peer => peer.id !== peerId));
+              }, 16_000));
             }
           });
-          if (stalePeerIds.length) setRemotePeers(previous => previous.filter(peer => !stalePeerIds.includes(peer.id)));
         })
         .on("broadcast", { event: "PEER_JOIN" }, async ({ payload }) => {
           if (!payload?.peerId || payload.peerId === localPeerId) return;
@@ -1458,13 +1664,16 @@ export default function VideoConference({
         .on("broadcast", { event: "WEBRTC_OFFER" }, async ({ payload }) => {
           if (payload?.toPeerId !== localPeerId) return;
           const { fromPeerId, fromPeerName, sdp } = payload;
+          const remoteParticipantId = String(payload.fromParticipantId || fromPeerId);
+          if (!isAdmittedRef.current || !localStreamRef.current || revokedParticipantsRef.current.has(remoteParticipantId)) return;
+          if (!approvedPeerIdsRef.current.has(fromPeerId)) return;
 
           const isPolite = localPeerId > fromPeerId;
           const currentPeer = peerConnectionsRef.current.get(fromPeerId);
           let pc = currentPeer?.pc;
 
           if (!pc || pc.signalingState === "closed") {
-            pc = createPeerConnection(fromPeerId, fromPeerName, localStreamRef.current!, String(payload.fromParticipantId || fromPeerId));
+            pc = createPeerConnection(fromPeerId, fromPeerName, localStreamRef.current, remoteParticipantId);
           }
 
           // Gestion du Glare WebRTC (W3C Perfect Negotiation)
@@ -1504,6 +1713,10 @@ export default function VideoConference({
             console.error("Erreur traitement de l'offre WebRTC:", err);
           }
         })
+        .on("broadcast", { event: "WEBRTC_RESTART_NEEDED" }, ({ payload }) => {
+          if (payload?.toPeerId !== localPeerId || typeof payload.fromPeerId !== "string" || localPeerId >= payload.fromPeerId || !approvedPeerIdsRef.current.has(payload.fromPeerId)) return;
+          void peerConnectionsRef.current.get(payload.fromPeerId)?.recover(true);
+        })
         .on("broadcast", { event: "WEBRTC_ANSWER" }, async ({ payload }) => {
           if (payload?.toPeerId !== localPeerId) return;
           const { fromPeerId, sdp } = payload;
@@ -1519,22 +1732,15 @@ export default function VideoConference({
           }
         })
         .on("broadcast", { event: "WEBRTC_ICE" }, async ({ payload }) => {
-          if (payload?.toPeerId !== localPeerId) return;
+          if (payload?.toPeerId !== localPeerId || typeof payload.fromPeerId !== "string" || !isAdmittedRef.current || !approvedPeerIdsRef.current.has(payload.fromPeerId)) return;
           const { fromPeerId, candidate } = payload;
-
-          const peerObj = peerConnectionsRef.current.get(fromPeerId);
-          if (candidate) {
-            try {
-              if (peerObj?.pc.remoteDescription) {
-                await peerObj.pc.addIceCandidate(new RTCIceCandidate(candidate));
-              } else {
-                const q = pendingIceCandidatesRef.current.get(fromPeerId) || [];
-                q.push(candidate);
-                pendingIceCandidatesRef.current.set(fromPeerId, q);
-              }
-            } catch (err) {
-              console.warn("Erreur ajout candidat ICE:", err);
-            }
+          if (!candidate) return;
+          const pc = peerConnectionsRef.current.get(fromPeerId)?.pc;
+          if (pc && candidateMatchesDescription(candidate, pc.remoteDescription)) {
+            await pc.addIceCandidate(candidate).catch(() => {});
+          } else {
+            const queued = pendingIceCandidatesRef.current.get(fromPeerId) ?? [];
+            pendingIceCandidatesRef.current.set(fromPeerId, [...queued.slice(-59), candidate]);
           }
         })
         .on("broadcast", { event: "TRACK_STATUS" }, ({ payload }) => {
@@ -1546,8 +1752,8 @@ export default function VideoConference({
                 ? {
                     ...p,
                     ...(typeof payload.isMuted === "boolean" ? { isMuted: payload.isMuted } : {}),
-                    ...(typeof payload.isVideoOff === "boolean" ? { isVideoOff: payload.isVideoOff } : {}),
-                    ...(isSharing !== undefined ? { isScreenSharing: isSharing, isVideoOff: isSharing ? false : p.isVideoOff } : {}),
+                    isVideoOff: isSharing ? false : typeof payload.isVideoOff === "boolean" ? payload.isVideoOff : p.isVideoOff,
+                    ...(isSharing !== undefined ? { isScreenSharing: isSharing } : {}),
                   }
                 : p
             )
@@ -1582,14 +1788,13 @@ export default function VideoConference({
             setMeetingStartedAt(payload.meetingStartedAt);
           }
           if (!isHost && !locked) {
-            approvedPeerIdsRef.current.add(participantId);
-            await trackPresence(true, meetingStartedAtRef.current);
-            channel.send({ type: "broadcast", event: "PEER_JOIN", payload: { peerId: localPeerId, participantId, peerName: userName, isHost: false, isAdmitted: true } });
+            await admitLocalParticipant(meetingStartedAtRef.current);
           }
         })
         .on("broadcast", { event: "LOBBY_WAITING" }, async ({ payload }) => {
           if (
             matchesLobbyAdmission(payload, localPeerId, participantId) &&
+            !isAdmittedRef.current &&
             !approvedPeerIdsRef.current.has(participantId) &&
             !approvedPeerIdsRef.current.has(localPeerId)
           ) {
@@ -1598,7 +1803,6 @@ export default function VideoConference({
               setMeetingStartedAt(null);
               meetingStartedAtRef.current = null;
               await trackPresence(false, null);
-              setNetworkState("connecting");
               setIsWaitingRoom(true);
             }
           }
@@ -1644,8 +1848,9 @@ export default function VideoConference({
           approvedPeerIdsRef.current.delete(revokedParticipantId);
           announcedAdmissionsRef.current.delete(revokedParticipantId);
           const revokedPeerIds: string[] = [];
-          peerConnectionsRef.current.forEach(({ pc, participantId: peerParticipantId }, peerId) => {
+          peerConnectionsRef.current.forEach(({ pc, dispose, participantId: peerParticipantId }, peerId) => {
             if (peerParticipantId === revokedParticipantId) {
+              dispose();
               pc.close();
               peerConnectionsRef.current.delete(peerId);
               pendingIceCandidatesRef.current.delete(peerId);
@@ -1681,11 +1886,8 @@ export default function VideoConference({
         .on("broadcast", { event: "MODERATION" }, ({ payload }) => {
           if (payload?.toPeerId !== localPeerId) return;
           if (payload.action === "mute") {
-            localStreamRef.current?.getAudioTracks().forEach(track => { track.enabled = false; });
-            setIsMicMuted(true);
-            setIsLocalSpeaking(false);
-            localSpeakingPeersRef.current.clear();
-            channelRef.current?.send({ type: "broadcast", event: "TRACK_STATUS", payload: { peerId: localPeerId, isMuted: true, isVideoOff } });
+            entryMicPendingRef.current = false;
+            setMicrophoneEnabled(false);
             notify("Votre micro a été coupé par l’animateur.");
           } else if (payload.action === "remove") {
             notify("Vous avez été retiré de la réunion.");
@@ -1696,6 +1898,7 @@ export default function VideoConference({
           if (!payload?.peerId) return;
           const peerObj = peerConnectionsRef.current.get(payload.peerId);
           if (peerObj) {
+            peerObj.dispose();
             peerObj.pc.close();
             peerConnectionsRef.current.delete(payload.peerId);
           }
@@ -1704,7 +1907,12 @@ export default function VideoConference({
           if (isHost) setWaitingParticipants(previous => previous.filter(person => person.peerId !== payload.peerId && person.participantId !== payload.participantId));
         })
         .subscribe(async (status) => {
+          if (!isSubscribed) return;
           if (status === "SUBSCRIBED") {
+            const recovered = hadSignaling;
+            hadSignaling = true;
+            signalingReadyRef.current = true;
+            setSignalingInterrupted(false);
             if (isHost) {
               await Promise.race([presenceReady, new Promise<void>(resolve => window.setTimeout(resolve, 350))]);
               if (!isSubscribed) return;
@@ -1714,13 +1922,13 @@ export default function VideoConference({
               .filter(presence => presence.isHost || presence.isAdmitted)
               .map(presence => presence.meetingStartedAt)
               .filter((value): value is number => Number.isFinite(value) && Boolean(value));
-            const startedAt = previousStart.length ? Math.min(...previousStart) : isHost ? Date.now() : null;
+            const startedAt = meetingStartedAtRef.current ?? (previousStart.length ? Math.min(...previousStart) : isHost ? Date.now() : null);
             meetingStartedAtRef.current = startedAt;
             setMeetingStartedAt(startedAt);
             try {
               await channel.track({
               peerId: localPeerId, participantId, peerName: userName, isHost,
-              isAdmitted: isHost, connectedAt, meetingStartedAt: startedAt,
+              isAdmitted: isAdmittedRef.current, connectedAt, meetingStartedAt: startedAt,
               } satisfies RoomPresence);
             } catch (error) {
               console.warn("Impossible de publier la présence dans la réunion:", error);
@@ -1731,8 +1939,15 @@ export default function VideoConference({
             channel.send({
               type: "broadcast",
               event: "PEER_JOIN",
-              payload: { peerId: localPeerId, participantId, peerName: userName, isHost, isAdmitted: isHost, meetingStartedAt: startedAt },
+              payload: { peerId: localPeerId, participantId, peerName: userName, isHost, isAdmitted: isAdmittedRef.current, meetingStartedAt: startedAt },
             });
+            if (recovered) peerRecoveryRef.current.forEach(recover => recover());
+            const currentStream = localStreamRef.current;
+            const sharing = screenTrackRef.current?.readyState === "live";
+            void channel.send({ type: "broadcast", event: "TRACK_STATUS", payload: { peerId: localPeerId, isMuted: !currentStream?.getAudioTracks().some(track => track.enabled), isVideoOff: !sharing && !currentStream?.getVideoTracks().some(track => track.enabled), isScreenSharing: sharing } });
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            signalingReadyRef.current = false;
+            setSignalingInterrupted(true);
           }
         });
 
@@ -1743,6 +1958,8 @@ export default function VideoConference({
 
     return () => {
       isSubscribed = false;
+      signalingReadyRef.current = false;
+      clearPresenceTimers();
       mediaRequestRef.current += 1;
       // Nettoyage complet
       if (channelRef.current) {
@@ -1766,7 +1983,7 @@ export default function VideoConference({
         })();
       }
 
-      peerConnections.forEach(({ pc }) => pc.close());
+      peerConnections.forEach(({ pc, dispose }) => { dispose(); pc.close(); });
       peerConnections.clear();
 
       if (activeStream) {
@@ -1779,28 +1996,15 @@ export default function VideoConference({
         screenTrackRef.current.stop();
       }
     };
-  }, [roomName, localPeerId, participantId, userName, isHost, initLocalMedia, createPeerConnection, flushPendingIceCandidates, notify, showReaction, showCallNotice, stopForUnavailablePrivateRoom]);
+  }, [roomName, localPeerId, participantId, userName, isHost, initLocalMedia, createPeerConnection, flushPendingIceCandidates, notify, showReaction, showCallNotice, stopForUnavailablePrivateRoom, setMicrophoneEnabled]);
 
   // Basculer le micro (Mute / Unmute)
   const toggleMic = () => {
     if (!localStream) return;
+    entryMicPendingRef.current = false;
     const audioTrack = localStream.getAudioTracks()[0];
     if (audioTrack) {
-      audioTrack.enabled = !audioTrack.enabled;
-      const nextMuted = !audioTrack.enabled;
-      setIsMicMuted(nextMuted);
-      if (nextMuted) {
-        localSpeakingPeersRef.current.clear();
-        setIsLocalSpeaking(false);
-      }
-
-      if (channelRef.current) {
-        channelRef.current.send({
-          type: "broadcast",
-          event: "TRACK_STATUS",
-          payload: { peerId: localPeerId, isMuted: nextMuted, isVideoOff },
-        });
-      }
+      setMicrophoneEnabled(!audioTrack.enabled);
     } else {
       setShowPermissionModal(true);
       void retryPermissions();
@@ -1847,6 +2051,7 @@ export default function VideoConference({
       localVideoRef.current.srcObject = localStreamRef.current;
     }
     setIsScreenSharing(false);
+    setScreenPreviewStream(null);
     if (channelRef.current) {
       channelRef.current.send({
         type: "broadcast",
@@ -1865,6 +2070,7 @@ export default function VideoConference({
   const toggleScreenShare = async () => {
     if (screenTrackRef.current) {
       stopScreenShare();
+      return false;
     } else {
       if (!window.isSecureContext) {
         notify("Le partage d’écran nécessite une connexion HTTPS sécurisée. Ouvrez la réunion depuis son adresse HTTPS.");
@@ -1917,6 +2123,7 @@ export default function VideoConference({
         screenTrack.onended = stopScreenShare;
 
         setIsScreenSharing(true);
+        setScreenPreviewStream(screenStream);
         if (channelRef.current) {
           channelRef.current.send({
             type: "broadcast",
@@ -1930,6 +2137,7 @@ export default function VideoConference({
           });
         }
         notify("Partage d'écran actif.");
+        return true;
       } catch (err) {
         screenTrackRef.current = null;
         screenStream?.getTracks().forEach(track => {
@@ -1992,6 +2200,8 @@ export default function VideoConference({
       rejectedParticipantsRef.current.delete(person.peerId);
       revokedParticipantsRef.current.delete(person.participantId);
       revokedParticipantsRef.current.delete(person.peerId);
+      hostGrantedPeerIdsRef.current.add(person.participantId);
+      hostGrantedPeerIdsRef.current.add(person.peerId);
       approvedPeerIdsRef.current.add(person.participantId);
       approvedPeerIdsRef.current.add(person.peerId);
       announcedAdmissionsRef.current.add(person.participantId);
@@ -2011,6 +2221,8 @@ export default function VideoConference({
         }),
       ]);
       if (!wasLobbyAdmissionDelivered(roomStatus, directStatus)) {
+        hostGrantedPeerIdsRef.current.delete(person.participantId);
+        hostGrantedPeerIdsRef.current.delete(person.peerId);
         approvedPeerIdsRef.current.delete(person.participantId);
         approvedPeerIdsRef.current.delete(person.peerId);
         announcedAdmissionsRef.current.delete(person.participantId);
@@ -2019,6 +2231,8 @@ export default function VideoConference({
         setWaitingParticipants(previous => dedupeWaitingList([...previous, person]));
         return;
       }
+      const data = peerDataRef.current.get(person.peerId);
+      if (data) shareCallKey(data.channel, person.peerId, person.participantId);
     } finally {
       respondingLobbyPeersRef.current.delete(person.participantId);
       respondingLobbyPeersRef.current.delete(person.peerId);
@@ -2043,7 +2257,12 @@ export default function VideoConference({
   };
 
   const toggleHand = () => {
-    const raised = !handRaised;
+    const raised = !isHandRaised;
+    if (call?.joined) {
+      setHandRaised(false);
+      void sendCall({ action: "hand", enabled: raised }).then(ok => { if (!ok) setCallToolsTab("training"); });
+      return;
+    }
     setHandRaised(raised);
     channelRef.current?.send({ type: "broadcast", event: "HAND_STATUS", payload: { peerId: localPeerId, raised } });
   };
@@ -2109,6 +2328,30 @@ export default function VideoConference({
     else openPollsPanel();
   };
 
+  const projectScene = async (scene: CallScene) => {
+    if (scene.kind === "screen" && !scene.peerId) {
+      const screenPeer = isScreenSharing ? localPeerId : remotePeers.find(peer => peer.isScreenSharing)?.id;
+      if (screenPeer && call?.members.some(member => member.peerId === screenPeer)) scene = { kind: "screen", peerId: screenPeer };
+    }
+    if (scene.kind === "correction" && activePoll?.id === scene.pollId && (!activePoll.revealAnswer || (canPublishPoll && !activePoll.revealResults))) {
+      try {
+        const response = await fetch(`/api/visio/polls?room=${encodeURIComponent(roomName)}&manage=1`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "publish-correction", pollId: scene.pollId }),
+        });
+        if (!response.ok) {
+          const result = await response.json();
+          throw new Error(result.error);
+        }
+      } catch (reason) {
+        setCallError(reason instanceof Error && reason.message ? reason.message : "La correction n’a pas pu être publiée.");
+        return false;
+      }
+    }
+    if (scene.kind === "automatic") setPinnedPeerId(null);
+    return sendCall({ action: "scene", scene });
+  };
+
   const leaveMeeting = () => {
     pendingNavigationUrlRef.current = null;
     setShowLeaveModal(true);
@@ -2129,9 +2372,13 @@ export default function VideoConference({
     }
     if (action === "remove") {
       const participant = peerConnectionsRef.current.get(peerId);
+      participant?.dispose();
       participant?.pc.close();
       peerConnectionsRef.current.delete(peerId);
       if (participant) {
+        hostGrantedPeerIdsRef.current.delete(peerId);
+        hostGrantedPeerIdsRef.current.delete(participant.participantId);
+        approvedPeerIdsRef.current.delete(peerId);
         approvedPeerIdsRef.current.delete(participant.participantId);
         revokedParticipantsRef.current.add(participant.participantId);
         channelRef.current?.send({ type: "broadcast", event: "ROOM_PEER_REVOKED", payload: { participantId: participant.participantId } });
@@ -2192,6 +2439,7 @@ export default function VideoConference({
       const newTrack = newStream.getAudioTracks()[0];
       if (!newTrack) return;
       const oldTrack = localStreamRef.current?.getAudioTracks()[0];
+      newTrack.enabled = oldTrack?.enabled ?? !isMicMuted;
       oldTrack?.stop();
       if (localStreamRef.current) {
         if (oldTrack) localStreamRef.current.removeTrack(oldTrack);
@@ -2201,7 +2449,7 @@ export default function VideoConference({
         const sender = pc.getSenders().find(s => s.track?.kind === "audio");
         if (sender) void sender.replaceTrack(newTrack).catch(() => {});
       });
-      setIsMicMuted(false);
+      setIsMicMuted(!newTrack.enabled);
       notify("Microphone actif mis à jour.");
     } catch (err) {
       console.warn("Échec changement de micro:", err);
@@ -2345,7 +2593,7 @@ export default function VideoConference({
   }, []);
 
   useEffect(() => {
-    if (moreSheetOpen || reactionsOpen || deviceMenuOpen || chatOpen || pollsOpen || showPermissionModal || showReloadModal || showLeaveModal) {
+    if (moreSheetOpen || reactionsOpen || deviceMenuOpen || chatOpen || pollsOpen || showPermissionModal || showReloadModal || showLeaveModal || callToolsTab) {
       setControlsVisible(true);
       if (activityTimerRef.current !== null) window.clearTimeout(activityTimerRef.current);
       return;
@@ -2368,7 +2616,15 @@ export default function VideoConference({
       container.removeEventListener("click", onActivity);
       if (activityTimerRef.current !== null) window.clearTimeout(activityTimerRef.current);
     };
-  }, [moreSheetOpen, reactionsOpen, deviceMenuOpen, chatOpen, pollsOpen, showPermissionModal, showReloadModal, showLeaveModal, resetActivityTimer]);
+  }, [moreSheetOpen, reactionsOpen, deviceMenuOpen, chatOpen, pollsOpen, showPermissionModal, showReloadModal, showLeaveModal, callToolsTab, resetActivityTimer]);
+
+  const keyboardActions = useEffectEvent((key: string) => {
+    if (key === "m") toggleMic();
+    if (key === "v") toggleCam();
+    if (key === "c") toggleChat();
+    if (key === "h") toggleHand();
+    if (key === "f") toggleFullscreen();
+  });
 
   // 7. Raccourcis clavier & Push-to-Talk (Espace maintenu pour parler)
   useEffect(() => {
@@ -2378,12 +2634,13 @@ export default function VideoConference({
     };
 
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (isEditingText(e.target)) return;
+      if (isEditingText(e.target) || (e.target instanceof Element && e.target.closest("dialog"))) return;
 
       // Push-to-talk avec la barre d'espace
       if (e.code === "Space" && !e.repeat) {
         e.preventDefault();
         if (isMicMuted && !pushToTalkActiveRef.current) {
+          entryMicPendingRef.current = false;
           pushToTalkActiveRef.current = true;
           setIsPushToTalkActive(true);
           localStreamRef.current?.getAudioTracks().forEach(t => t.enabled = true);
@@ -2395,34 +2652,10 @@ export default function VideoConference({
         }
       }
 
-      // Raccourci Mute micro : 'M'
-      if ((e.key === "m" || e.key === "M") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const key = e.key.toLowerCase();
+      if (!e.repeat && ["m", "v", "c", "h", "f"].includes(key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        toggleMic();
-      }
-
-      // Raccourci Caméra : 'V'
-      if ((e.key === "v" || e.key === "V") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        toggleCam();
-      }
-
-      // Raccourci Chat : 'C'
-      if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        toggleChat();
-      }
-
-      // Raccourci Main levée : 'H'
-      if ((e.key === "h" || e.key === "H") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        toggleHand();
-      }
-
-      // Raccourci Plein écran : 'F'
-      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        toggleFullscreen();
+        keyboardActions(key);
       }
 
       // Échap : fermer menus
@@ -2515,9 +2748,9 @@ export default function VideoConference({
         onClick={(e) => { e.stopPropagation(); resetActivityTimer(); }}
       >
         <div className={styles.roomInfo}>
-          <span className={`${styles.liveBadge} ${mediaMode === "blocked" || networkState === "reconnecting" ? styles.liveBadgeWarning : ""}`}>
+          <span className={`${styles.liveBadge} ${mediaMode === "blocked" || isRecovering ? styles.liveBadgeWarning : ""}`} aria-live="polite">
             <span className={styles.liveDot} />
-            {isLoading ? "Connexion..." : mediaMode === "blocked" ? "Mode écoute" : networkState === "reconnecting" ? "Reconnexion..." : isWaitingRoom ? "En attente d'accès" : "En direct"}
+            {isWaitingRoom ? "En attente d’accès" : isRecovering ? "Reconnexion…" : joinRejected ? "Accès refusé" : isLoading || meetingStartedAt === null ? "Connexion…" : mediaMode === "blocked" ? "Mode écoute" : "En direct"}
           </span>
           <div className={styles.titleGroup}>
             <h3 className={styles.title}>{title}</h3>
@@ -2526,15 +2759,17 @@ export default function VideoConference({
             </span>
           </div>
 
-          <div className={styles.headerStatusPill} title={`État du réseau : ${networkState === "reconnecting" ? "Reconnexion..." : "Actif"}`}>
-            <span className={`${styles.headerQualityDot} ${remotePeers.some(p => p.quality === "poor") ? styles.headerQualityPoor : remotePeers.some(p => p.quality === "fair") ? styles.headerQualityFair : ""}`} />
+          <button type="button" className={styles.headerStatusPill} onClick={() => openCallTools("quality")} aria-label="Voir la qualité de la connexion" title={isRecovering ? "Reconnexion en cours" : adaptedPeers ? "Vidéo allégée · audio prioritaire" : "Qualité de la connexion"}>
+            <span className={`${styles.headerQualityDot} ${isRecovering || remotePeers.some(p => p.quality === "poor") ? styles.headerQualityPoor : adaptedPeers > 0 || remotePeers.some(p => p.quality === "fair") ? styles.headerQualityFair : ""}`} />
             <Wifi size={12} />
             {meetingStartedAt !== null && !isWaitingRoom && !joinRejected && (
               <span>{formatMeetingDuration(meetingElapsedSeconds)}</span>
             )}
-          </div>
+          </button>
 
-          {activePoll && (
+          {adaptedPeers > 0 && !isRecovering && <span className={styles.audioPriority} role="status">Audio prioritaire</span>}
+
+          {activePoll && (!sharedScene || sharedScene.kind === "automatic") && (
             <button
               type="button"
               className={`${styles.headerProjectBtn} ${pinnedPeerId === "poll" ? styles.headerProjectBtnActive : ""}`}
@@ -2548,6 +2783,7 @@ export default function VideoConference({
         </div>
 
         <div className={styles.actions}>
+          {stageResourcesVisible && <button type="button" className={styles.btnAction} onClick={() => openCallTools(call?.canManage ? "training" : "questions")} title="Outils de réunion" aria-label="Outils de réunion" aria-haspopup="dialog"><SlidersHorizontal size={16} /><span>Outils</span></button>}
           <div className={styles.viewModeDropdownWrap} ref={viewMenuRef}>
             <button
               type="button"
@@ -2646,6 +2882,11 @@ export default function VideoConference({
           </button>
         </div>
       </header>
+
+      {callToolsTab && <CallToolsPanel initialTab={callToolsTab} close={() => setCallToolsTab(null)} light={currentTheme === "light"} call={call} error={callError}
+        connectedIds={[localPeerId, ...remotePeers.map(peer => peer.id)]} send={sendCall} poll={activePoll} canPublishPoll={canPublishPoll} project={projectScene}
+        openPolls={() => { setCallToolsTab(null); openPollsPanel(); }} shareScreen={() => { setCallToolsTab(null); void toggleScreenShare().then(started => { if (started) void projectScene({ kind: "screen", peerId: localPeerId }); }); }} isSharing={isScreenSharing}
+        diagnostics={diagnostics} automaticVideo={automaticVideo} onAutomaticVideo={enabled => { automaticVideoRef.current = enabled; setAutomaticVideo(enabled); }} signalingInterrupted={isRecovering} />}
 
       <div className={`${styles.stageAndDock} ${chatOpen || pollsOpen ? styles.stageAndDockOpen : ""}`}>
       <div className={styles.stageWrapper}>
@@ -2756,7 +2997,7 @@ export default function VideoConference({
 
         {totalParticipants === 1 && !isLoading && (
           <div className={styles.waitingHint}>
-            <Users size={15} color="#d4af37" />
+            <Users size={15} color="var(--accent)" />
             <span>Vous êtes seul(e) dans cette réunion. Partagez le lien d'invitation pour accueillir les participants.</span>
           </div>
         )}
@@ -2843,57 +3084,71 @@ export default function VideoConference({
 
         {/* Grille Vidéo et Dispositions Dynamiques (Galerie, Intervenant, Côte à côte type Zoom) */}
         {(() => {
-          const screenSharingRemotePeer = remotePeers.find(p => p.isScreenSharing);
-          const isPollSpotlight = pinnedPeerId === "poll";
-          const isLocalSpotlight = pinnedPeerId === "local" || (isScreenSharing && !pinnedPeerId && !screenSharingRemotePeer);
-          const spotlightPeer = pinnedPeerId && pinnedPeerId !== "local" && pinnedPeerId !== "poll"
-            ? remotePeers.find(p => p.id === pinnedPeerId)
-            : screenSharingRemotePeer || remotePeers.find(p => p.id === activeSpeakerId) || remotePeers[0] || null;
+          const raisedByPeer = new Map(call?.members.map(member => [member.peerId, Boolean(member.handAt)]));
+          const peers = remotePeers.map(peer => raisedByPeer.has(peer.id) ? { ...peer, handRaised: raisedByPeer.get(peer.id) } : peer);
+          const screenSharingRemotePeer = peers.find(p => p.isScreenSharing);
+          const sharedSpeaker = sharedScene?.kind === "speaker" && (sharedScene.peerId === localPeerId || peers.some(peer => peer.id === sharedScene.peerId)) ? sharedScene.peerId : null;
+          const currentScreens = [...(isScreenSharing ? [localPeerId] : []), ...peers.filter(peer => peer.isScreenSharing).map(peer => peer.id)].sort();
+          const sharedScreen = sharedScene?.kind === "screen" && sharedScene.peerId && currentScreens.includes(sharedScene.peerId) ? sharedScene.peerId : currentScreens[0];
+          const sharedStagePin = sharedSpeaker ? sharedSpeaker === localPeerId ? "local" : sharedSpeaker
+            : sharedScene?.kind === "screen" ? sharedScreen === localPeerId ? "local" : sharedScreen ?? null
+              : projectedId ? "poll" : null;
+          const localPin = pinnedPeerId;
+          const isSharedStage = Boolean(sharedScene && sharedScene.kind !== "automatic");
+          const pinnedStageId = isSharedStage ? sharedStagePin : localPin;
+          const stagePoll = projectedId ? projectedPoll?.id === projectedId ? projectedPoll : activePoll?.id === projectedId ? activePoll : null : activePoll;
+          const isCorrection = sharedScene?.kind === "correction" && Boolean(stagePoll?.revealAnswer && stagePoll.status === "closed");
+          const isPollSpotlight = pinnedStageId === "poll";
+          const isLocalSpotlight = pinnedStageId === "local" || (isScreenSharing && !pinnedStageId && !screenSharingRemotePeer);
+          const spotlightPeer = pinnedStageId && pinnedStageId !== "local" && pinnedStageId !== "poll"
+            ? peers.find(p => p.id === pinnedStageId)
+            : screenSharingRemotePeer || peers.find(p => p.id === activeSpeakerId) || peers[0] || null;
 
           // En mode mobile avec chat/sondages ouverts, forcer le carrousel galerie horizontal
           const isMobileInteractions = isMobileScreen && (chatOpen || pollsOpen);
-          const effectiveMode = isMobileInteractions
-            ? "gallery"
-            : (isScreenSharing || screenSharingRemotePeer) && viewMode === "gallery" && totalParticipants > 1
+          const effectiveMode = isMobileInteractions || sharedScene?.kind === "gallery"
+            ? "gallery" : pinnedStageId ? "speaker"
+              : (isScreenSharing || screenSharingRemotePeer) && viewMode === "gallery" && totalParticipants > 1
               ? (isMobileScreen ? "speaker" : "side-by-side")
               : viewMode;
 
-          const renderPollCard = () => activePoll && (
+          const renderPollCard = () => stagePoll && (
             <div className={styles.pollStageCard}>
               <div className={styles.pollStageHeader}>
                 <span className={styles.pollStageBadge}>
                   <BarChart2 size={16} />
-                  <span>{activePoll.type === "quiz" ? "Quiz en direct" : activePoll.type === "open" ? "Question libre" : "Sondage en direct"}</span>
+                  <span>{isCorrection ? "Correction du quiz" : stagePoll.type === "quiz" ? "Quiz en direct" : stagePoll.type === "open" ? "Question libre" : "Sondage en direct"}</span>
                 </span>
                 <div className={styles.pollStageStats}>
-                  <span>{activePoll.totalVotes} vote{activePoll.totalVotes !== 1 ? "s" : ""}</span>
-                  <button
+                  <span>{stagePoll.totalVotes} vote{stagePoll.totalVotes !== 1 ? "s" : ""}</span>
+                  {(!isSharedStage || call?.canManage) && <button
                     type="button"
                     className={styles.pollStageCloseBtn}
-                    onClick={() => setPinnedPeerId(null)}
+                    onClick={() => { if (isSharedStage) void projectScene({ kind: "automatic" }); else setPinnedPeerId(null); }}
                     title="Quitter la scène"
                     aria-label="Quitter la scène"
                   >
                     <X size={16} />
-                  </button>
+                  </button>}
                 </div>
               </div>
-              <h3 className={styles.pollStageQuestion}>{activePoll.question}</h3>
-              {activePoll.type !== "open" && activePoll.options && (
+              <h3 className={styles.pollStageQuestion}>{stagePoll.question}</h3>
+              {stagePoll.type !== "open" && stagePoll.options && (
                 <div className={styles.pollStageOptions}>
-                  {activePoll.options.map((opt, idx) => {
-                    const count = activePoll.counts?.[opt.id] || 0;
-                    const percent = activePoll.totalVotes ? Math.round(count * 100 / activePoll.totalVotes) : 0;
-                    const maxCount = activePoll.totalVotes > 0 && activePoll.counts ? Math.max(...activePoll.options.map(o => activePoll.counts?.[o.id] || 0)) : 0;
-                    const isWinner = maxCount > 0 && count === maxCount && activePoll.totalVotes >= 2;
+                  {stagePoll.options.map((opt, idx) => {
+                    const count = stagePoll.counts?.[opt.id] || 0;
+                    const percent = stagePoll.totalVotes ? Math.round(count * 100 / stagePoll.totalVotes) : 0;
+                    const maxCount = stagePoll.totalVotes > 0 && stagePoll.counts ? Math.max(...stagePoll.options.map(o => stagePoll.counts?.[o.id] || 0)) : 0;
+                    const correct = isCorrection && stagePoll.correctOptionId === opt.id;
+                    const isWinner = !isCorrection && maxCount > 0 && count === maxCount && stagePoll.totalVotes >= 2;
                     return (
-                      <div key={opt.id} className={`${styles.pollStageOption} ${isWinner ? styles.pollStageWinner : ""}`}>
-                        {activePoll.counts && <div className={styles.pollStageBar} style={{ width: `${percent}%` }} />}
+                      <div key={opt.id} className={`${styles.pollStageOption} ${isWinner || correct ? styles.pollStageWinner : ""}`}>
+                        {stagePoll.counts && <div className={styles.pollStageBar} style={{ width: `${percent}%` }} />}
                         <span className={styles.pollStageOptionLetter}>
-                          {isWinner ? <Crown size={15} /> : String.fromCharCode(65 + idx)}
+                          {correct ? <Check size={15} aria-label="Bonne réponse" /> : isWinner ? <Crown size={15} /> : String.fromCharCode(65 + idx)}
                         </span>
                         <span className={styles.pollStageOptionText}>{opt.text}</span>
-                        {activePoll.counts && (
+                        {stagePoll.counts && (
                           <span className={styles.pollStagePercent}>{percent}% ({count})</span>
                         )}
                       </div>
@@ -2901,6 +3156,7 @@ export default function VideoConference({
                   })}
                 </div>
               )}
+              {isCorrection && stagePoll.explanation && <p className={styles.pollStageExplanation}>{stagePoll.explanation}</p>}
               <div className={styles.pollStageFooter}>
                 <button
                   type="button"
@@ -2910,7 +3166,7 @@ export default function VideoConference({
                   }}
                 >
                   <BarChart2 size={16} />
-                  <span>{activePoll.myVote ? "Voir les détails dans le panneau" : "Participer et voter"}</span>
+                  <span>{stagePoll.status === "open" && !stagePoll.myVote ? "Participer et voter" : "Ouvrir les sondages"}</span>
                 </button>
               </div>
             </div>
@@ -2921,29 +3177,29 @@ export default function VideoConference({
             return (
               <div className={styles.sideBySideContainer} onClick={handleStageClick}>
                 <div className={styles.sideBySideStage}>
-                  {isPollSpotlight && activePoll ? (
+                  {isPollSpotlight && stagePoll ? (
                     renderPollCard()
                   ) : isLocalSpotlight || !spotlightPeer ? (
                     <LocalVideoTile
                       videoRef={localVideoRef}
-                      stream={localStreamRef.current || localStream}
+                      stream={screenPreviewStream ?? localStream}
                       userName={userName}
                       isScreenSharing={isScreenSharing}
                       isVideoOff={isVideoOff}
                       isMicMuted={isMicMuted}
                       isLocalSpeaking={isLocalSpeaking}
-                      handRaised={handRaised}
+                      handRaised={isHandRaised}
                       facingMode={currentFacingMode}
-                      isPinned={Boolean(pinnedPeerId === "local")}
-                      onPin={() => setPinnedPeerId(pinnedPeerId === "local" ? null : "local")}
+                      isPinned={Boolean(pinnedStageId === "local")}
+                      onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === "local" ? null : "local")}
                     />
                   ) : (
                     <RemoteVideoTile
                       peer={spotlightPeer}
                       isHost={isHost}
                       onModerate={moderatePeer}
-                      isPinned={Boolean(pinnedPeerId === spotlightPeer.id)}
-                      onPin={() => setPinnedPeerId(pinnedPeerId === spotlightPeer.id ? null : spotlightPeer.id)}
+                      isPinned={Boolean(pinnedStageId === spotlightPeer.id)}
+                      onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === spotlightPeer.id ? null : spotlightPeer.id)}
                     />
                   )}
                 </div>
@@ -2953,20 +3209,20 @@ export default function VideoConference({
                     <div className={styles.sideBySideTile}>
                       <LocalVideoTile
                         videoRef={localVideoRef}
-                        stream={localStreamRef.current || localStream}
+                        stream={screenPreviewStream ?? localStream}
                         userName={userName}
                         isScreenSharing={isScreenSharing}
                         isVideoOff={isVideoOff}
                         isMicMuted={isMicMuted}
                         isLocalSpeaking={isLocalSpeaking}
-                        handRaised={handRaised}
+                        handRaised={isHandRaised}
                         facingMode={currentFacingMode}
-                        isPinned={pinnedPeerId === "local"}
-                        onPin={() => setPinnedPeerId(pinnedPeerId === "local" ? null : "local")}
+                        isPinned={pinnedStageId === "local"}
+                        onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === "local" ? null : "local")}
                       />
                     </div>
                   )}
-                  {remotePeers
+                  {peers
                     .filter(p => isPollSpotlight || !spotlightPeer || p.id !== spotlightPeer.id)
                     .map(peer => (
                       <div className={styles.sideBySideTile} key={peer.id}>
@@ -2974,8 +3230,8 @@ export default function VideoConference({
                           peer={peer}
                           isHost={isHost}
                           onModerate={moderatePeer}
-                          isPinned={pinnedPeerId === peer.id}
-                          onPin={() => setPinnedPeerId(pinnedPeerId === peer.id ? null : peer.id)}
+                          isPinned={pinnedStageId === peer.id}
+                          onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === peer.id ? null : peer.id)}
                         />
                       </div>
                     ))}
@@ -2985,33 +3241,33 @@ export default function VideoConference({
           }
 
           // 2. DISPOSITION INTERVENANT (Speaker)
-          if ((effectiveMode === "speaker" || pinnedPeerId !== null) && totalParticipants > 1 && effectiveMode !== "gallery") {
+          if ((effectiveMode === "speaker" || pinnedStageId !== null) && (totalParticipants > 1 || Boolean(isPollSpotlight && stagePoll)) && effectiveMode !== "gallery") {
             return (
               <div className={styles.spotlightContainer} onClick={handleStageClick}>
                 <div className={styles.spotlightStage}>
-                  {isPollSpotlight && activePoll ? (
+                  {isPollSpotlight && stagePoll ? (
                     renderPollCard()
                   ) : isLocalSpotlight || !spotlightPeer ? (
                     <LocalVideoTile
                       videoRef={localVideoRef}
-                      stream={localStreamRef.current || localStream}
+                      stream={screenPreviewStream ?? localStream}
                       userName={userName}
                       isScreenSharing={isScreenSharing}
                       isVideoOff={isVideoOff}
                       isMicMuted={isMicMuted}
                       isLocalSpeaking={isLocalSpeaking}
-                      handRaised={handRaised}
+                      handRaised={isHandRaised}
                       facingMode={currentFacingMode}
-                      isPinned={Boolean(pinnedPeerId === "local")}
-                      onPin={() => setPinnedPeerId(pinnedPeerId === "local" ? null : "local")}
+                      isPinned={Boolean(pinnedStageId === "local")}
+                      onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === "local" ? null : "local")}
                     />
                   ) : (
                     <RemoteVideoTile
                       peer={spotlightPeer}
                       isHost={isHost}
                       onModerate={moderatePeer}
-                      isPinned={Boolean(pinnedPeerId === spotlightPeer.id)}
-                      onPin={() => setPinnedPeerId(pinnedPeerId === spotlightPeer.id ? null : spotlightPeer.id)}
+                      isPinned={Boolean(pinnedStageId === spotlightPeer.id)}
+                      onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === spotlightPeer.id ? null : spotlightPeer.id)}
                     />
                   )}
                 </div>
@@ -3021,20 +3277,20 @@ export default function VideoConference({
                     <div className={styles.filmstripTile}>
                       <LocalVideoTile
                         videoRef={localVideoRef}
-                        stream={localStreamRef.current || localStream}
+                        stream={screenPreviewStream ?? localStream}
                         userName={userName}
                         isScreenSharing={isScreenSharing}
                         isVideoOff={isVideoOff}
                         isMicMuted={isMicMuted}
                         isLocalSpeaking={isLocalSpeaking}
-                        handRaised={handRaised}
+                        handRaised={isHandRaised}
                         facingMode={currentFacingMode}
-                        isPinned={pinnedPeerId === "local"}
-                        onPin={() => setPinnedPeerId(pinnedPeerId === "local" ? null : "local")}
+                        isPinned={pinnedStageId === "local"}
+                        onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === "local" ? null : "local")}
                       />
                     </div>
                   )}
-                  {remotePeers
+                  {peers
                     .filter(p => isPollSpotlight || !spotlightPeer || p.id !== spotlightPeer.id)
                     .map(peer => (
                       <div className={styles.filmstripTile} key={peer.id}>
@@ -3042,8 +3298,8 @@ export default function VideoConference({
                           peer={peer}
                           isHost={isHost}
                           onModerate={moderatePeer}
-                          isPinned={pinnedPeerId === peer.id}
-                          onPin={() => setPinnedPeerId(pinnedPeerId === peer.id ? null : peer.id)}
+                          isPinned={pinnedStageId === peer.id}
+                          onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === peer.id ? null : peer.id)}
                         />
                       </div>
                     ))}
@@ -3062,25 +3318,25 @@ export default function VideoConference({
             >
               <LocalVideoTile
                 videoRef={localVideoRef}
-                stream={localStreamRef.current || localStream}
+                stream={screenPreviewStream ?? localStream}
                 userName={userName}
                 isScreenSharing={isScreenSharing}
                 isVideoOff={isVideoOff}
                 isMicMuted={isMicMuted}
                 isLocalSpeaking={isLocalSpeaking}
-                handRaised={handRaised}
+                handRaised={isHandRaised}
                 facingMode={currentFacingMode}
-                isPinned={pinnedPeerId === "local"}
-                onPin={() => setPinnedPeerId(pinnedPeerId === "local" ? null : "local")}
+                isPinned={pinnedStageId === "local"}
+                onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === "local" ? null : "local")}
               />
-              {remotePeers.map((peer) => (
+              {peers.map((peer) => (
                 <RemoteVideoTile
                   key={peer.id}
                   peer={peer}
                   isHost={isHost}
                   onModerate={moderatePeer}
-                  isPinned={pinnedPeerId === peer.id}
-                  onPin={() => setPinnedPeerId(pinnedPeerId === peer.id ? null : peer.id)}
+                  isPinned={pinnedStageId === peer.id}
+                  onPin={isSharedStage ? undefined : () => setPinnedPeerId(pinnedStageId === peer.id ? null : peer.id)}
                 />
               ))}
             </div>
@@ -3237,13 +3493,13 @@ export default function VideoConference({
         {/* Main levée */}
         <button
           type="button"
-          className={`${styles.ctrlBtn} ${handRaised ? styles.ctrlBtnActive : ""}`}
+          className={`${styles.ctrlBtn} ${isHandRaised ? styles.ctrlBtnActive : ""}`}
           onClick={toggleHand}
-          aria-pressed={handRaised}
-          title={handRaised ? "Baisser la main (H)" : "Lever la main (H)"}
+          aria-pressed={isHandRaised}
+          title={isHandRaised ? "Baisser la main (H)" : "Lever la main (H)"}
         >
           <Hand size={18} />
-          <span>{handRaised ? "Main levée" : "Lever la main"}</span>
+          <span>{isHandRaised ? "Main levée" : "Lever la main"}</span>
         </button>
 
         {/* Réactions */}
@@ -3386,10 +3642,10 @@ export default function VideoConference({
         ) : (
           <button
             type="button"
-            className={`${styles.ctrlBtnRound} ${handRaised ? styles.ctrlBtnRoundActive : ""}`}
+            className={`${styles.ctrlBtnRound} ${isHandRaised ? styles.ctrlBtnRoundActive : ""}`}
             onClick={toggleHand}
-            aria-label={handRaised ? "Baisser la main" : "Lever la main"}
-            title={handRaised ? "Baisser la main" : "Lever la main"}
+            aria-label={isHandRaised ? "Baisser la main" : "Lever la main"}
+            title={isHandRaised ? "Baisser la main" : "Lever la main"}
           >
             <Hand size={22} />
           </button>
@@ -3502,6 +3758,10 @@ export default function VideoConference({
             </div>
 
             <div className={styles.bottomSheetGrid}>
+              {stageResourcesVisible && <button type="button" className={styles.bottomSheetItem} onClick={() => { setMoreSheetOpen(false); openCallTools(call?.canManage ? "training" : "questions"); }}>
+                <SlidersHorizontal size={22} />
+                <span>Outils de réunion</span>
+              </button>}
               <button
                 type="button"
                 className={`${styles.bottomSheetItem} ${chatOpen ? styles.bottomSheetItemActive : ""}`}
@@ -3530,13 +3790,13 @@ export default function VideoConference({
 
               <button
                 type="button"
-                className={`${styles.bottomSheetItem} ${handRaised ? styles.bottomSheetItemActive : ""}`}
+                className={`${styles.bottomSheetItem} ${isHandRaised ? styles.bottomSheetItemActive : ""}`}
                 onClick={() => {
                   toggleHand();
                 }}
               >
                 <Hand size={22} />
-                <span>{handRaised ? "Baisser main" : "Lever main"}</span>
+                <span>{isHandRaised ? "Baisser main" : "Lever main"}</span>
               </button>
 
               <button
@@ -3664,7 +3924,7 @@ export default function VideoConference({
                 <span><strong>Échanges fraternels :</strong> Participez activement aux prières, partages et discussions.</span>
               </div>
               <div className={styles.modalPointRow}>
-                <ShieldCheck size={16} className={styles.modalPointIcon} style={{ color: "var(--gold, #d4af37)" }} />
+                <ShieldCheck size={16} className={styles.modalPointIcon} style={{ color: "var(--accent)" }} />
                 <span><strong>Vie privée préservée :</strong> Les flux vidéo et audio sont chiffrés de bout en bout et jamais enregistrés.</span>
               </div>
               <div className={styles.modalPointRow}>
@@ -3843,6 +4103,7 @@ export default function VideoConference({
                 autoFocus
                 onClick={() => {
                   setShowLeaveModal(false);
+                  leaveCall();
                   allowPageExitRef.current = true;
                   try {
                     sessionStorage.removeItem("visio_active_session");

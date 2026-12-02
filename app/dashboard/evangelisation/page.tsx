@@ -3,15 +3,15 @@
 import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { 
-  Plus, Users, UserCheck, Calendar, MapPin, Phone, User as UserIcon,
-  ChevronDown, ChevronUp, Loader2, CheckCircle2, XCircle, Search, 
-  HelpCircle, Eye, Trash2, ArrowRightLeft, MessageSquare, AlertCircle,
-  Heart, Flame, UserPlus
+  Plus, Users, UserCheck, MapPin, Phone, UserRound, X, XCircle,
+  ChevronDown, Loader2, CheckCircle2, Search,
+  HelpCircle, Trash2, MessageSquare, Heart, Flame
 } from "lucide-react";
 import { supabase, getSafeSession } from "@/lib/supabase";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
+import styles from "./Evangelisation.module.css";
 
 interface Evangelisation {
   id: string;
@@ -774,19 +774,29 @@ export default function EvangelisationPage() {
     );
   }
 
+  const metrics = [
+    { label: "Personnes évangélisées", value: stats.totalPeople, detail: `${stats.totalNominative} nominatives · ${stats.totalAnonymous} anonymes`, icon: Users },
+    { label: "Prière du salut", value: stats.prayersSalvation, detail: "Engagements de foi", icon: Flame },
+    { label: "Prière de guérison", value: stats.prayersHealing, detail: "Pour les malades", icon: Heart },
+    { label: "Autres prières", value: stats.prayersOther, detail: "Sujets spécifiques", icon: HelpCircle },
+    { label: "Invitations", value: stats.invitationsGiven, detail: `${stats.inviteRate} % des personnes`, icon: MessageSquare },
+    { label: "Appels effectués", value: stats.totalContacted, detail: `Sur ${stats.totalContacted + stats.totalToContact} contacts`, icon: Phone },
+    { label: "Présences au culte", value: stats.attendedService, detail: `${stats.conversionRate} % des invitations`, icon: UserCheck },
+  ];
+
   return (
-    <div className="evang-page" style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+    <div className={styles.page}>
       
       {/* Header */}
-      <div className="page-header evang-page-hero fade-in">
+      <header className={styles.heading}>
         <div>
-          <h2 className="page-title">Session d'Évangélisation</h2>
-          <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-            Consignez vos rapports d'échanges, prières et invitations offertes lors des temps d'évangélisation
+          <h1 className="page-title">Évangélisation</h1>
+          <p className={styles.description}>
+            Retrouvez vos rencontres, prières et invitations.
           </p>
         </div>
         <button 
-          className="btn btn-primary btn-sm evang-primary-action" 
+          className={`btn btn-primary btn-sm ${styles.newReport}`}
           onClick={() => { 
             setEditingReport(null);
             setFormData({
@@ -810,148 +820,81 @@ export default function EvangelisationPage() {
             setIsAddModalOpen(true); 
           }}
         >
-          <Plus size={14} /> Nouveau Rapport
+          <Plus size={14} aria-hidden="true" /> Nouveau rapport
         </button>
-      </div>
+      </header>
 
 
-      {/* Stats Bento (Always visible if Leader in overview tab, or as small recap for Counselor) */}
       {(isLeader || activeTab === "mine") && (
-        <div className="bento bento-3 evang-stats-grid fade-in">
-          <div className="stat-card col-span-2">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Personnes Évangélisées</span>
-              <Users className="evang-stat-icon" style={{ color: "var(--sky)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--sky)" }}>{stats.totalPeople}</div>
-            <div className="stat-sub">{stats.totalNominative} nominatives · {stats.totalAnonymous} anonymes</div>
-          </div>
-          
-          <div className="stat-card">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Prière du Salut</span>
-              <Flame className="evang-stat-icon" style={{ color: "var(--gold)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--gold)" }}>{stats.prayersSalvation}</div>
-            <div className="stat-sub">Engagements de foi</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Prière Guérison</span>
-              <Heart className="evang-stat-icon" style={{ color: "var(--red)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--red)" }}>{stats.prayersHealing}</div>
-            <div className="stat-sub">Pour les malades</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Autre Prière</span>
-              <HelpCircle className="evang-stat-icon" style={{ color: "var(--orange)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--orange)" }}>{stats.prayersOther}</div>
-            <div className="stat-sub">Sujets spécifiques</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Invitations</span>
-              <MessageSquare className="evang-stat-icon" style={{ color: "var(--violet)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--violet)" }}>{stats.invitationsGiven}</div>
-            <div className="stat-sub">{stats.inviteRate}% taux invitation</div>
-          </div>
-
-          <div className="stat-card">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Appels Effectués</span>
-              <Phone className="evang-stat-icon" style={{ color: "var(--sky)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--sky)" }}>{stats.totalContacted}</div>
-            <div className="stat-sub">
-              {stats.totalContacted}/{stats.totalContacted + stats.totalToContact} appelés
-            </div>
-          </div>
-
-          <div className="stat-card col-span-2">
-            <div className="evang-stat-head">
-              <span className="stat-label" style={{ margin: 0 }}>Présences au Culte</span>
-              <UserCheck className="evang-stat-icon" style={{ color: "var(--green)" }} />
-            </div>
-            <div className="stat-value" style={{ color: "var(--green)" }}>{stats.attendedService}</div>
-            <div className="stat-sub">{stats.conversionRate}% conversion post-évangélisation</div>
-          </div>
+        <div className={styles.metrics} role="region" aria-label="Bilan des rencontres" tabIndex={0}>
+          <dl>
+            {metrics.map(({ label, value, detail, icon: Icon }) => (
+              <div className={styles.metric} key={label}>
+                <dt><Icon size={15} aria-hidden="true" />{label}</dt>
+                <dd><strong>{value}</strong><span>{detail}</span></dd>
+              </div>
+            ))}
+          </dl>
         </div>
       )}
 
       {/* Tab Switcher (Only visible to Leaders who have both Vue d'ensemble and Mes Saisies) */}
       {isLeader && (
-        <div className="evang-scope-switcher fade-in" style={{ display: "flex", gap: 10, background: "var(--surface)", border: "1px solid var(--border)", padding: 5, borderRadius: "14px", width: "fit-content" }}>
+        <div className={styles.scope} role="group" aria-label="Périmètre des rapports">
           <button 
+            type="button"
             onClick={() => setActiveTab("mine")}
-            className={`pill evang-scope-option ${activeTab === "mine" ? "pill-active active" : "pill-inactive"}`}
-            style={{ border: "none" }}
+            aria-pressed={activeTab === "mine"}
           >
-            Mes Saisies ({evangelisations.filter(e => e.created_by === userId).length})
+            Mes saisies ({evangelisations.filter(e => e.created_by === userId).length})
           </button>
           <button 
+            type="button"
             onClick={() => setActiveTab("all")}
-            className={`pill evang-scope-option ${activeTab === "all" ? "pill-active active" : "pill-inactive"}`}
-            style={{ border: "none" }}
+            aria-pressed={activeTab === "all"}
           >
-            Vue d'ensemble ({isIntegration ? "Département" : "Bergerie"})
+            {isIntegration ? "Département" : "Bergerie"}
           </button>
         </div>
       )}
 
-      {/* List view filter */}
-      <div className="glass evang-filter-panel fade-in" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: 16 }}>
-        <div className="evang-filter-row" style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-          {/* Search bar */}
-          <div className="evang-search-field" style={{ position: "relative", flex: "2 1 300px" }}>
-            <Search size={18} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--cream-dim)" }} />
-            <input 
-              className="input search-bar-premium" 
-              placeholder="Rechercher par nom, description ou notes de rencontre..." 
-              value={search} 
-              onChange={(e) => setSearch(e.target.value)} 
-              style={{ paddingLeft: 42, width: "100%" }} 
-            />
-          </div>
-
-          {/* Date range filters */}
-          <div className="evang-date-range" style={{ display: "flex", gap: 12, flex: "1 1 300px", alignItems: "center", flexWrap: "wrap" }}>
-            <div className="evang-date-filter" style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
-              <span style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap" }}>Du</span>
-              <CustomDatePicker 
-                value={filterStartDate} 
-                onChange={setFilterStartDate} 
-                placeholder="Date de début"
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div className="evang-date-filter" style={{ display: "flex", alignItems: "center", gap: 8, flex: 1 }}>
-              <span style={{ fontSize: 11, color: "var(--muted)", whiteSpace: "nowrap" }}>Au</span>
-              <CustomDatePicker 
-                value={filterEndDate} 
-                onChange={setFilterEndDate} 
-                placeholder="Date de fin"
-                style={{ width: "100%" }}
-              />
-            </div>
-
-            {(filterStartDate || filterEndDate) && (
-              <button 
-                onClick={() => { setFilterStartDate(""); setFilterEndDate(""); }}
-                className="btn btn-subtle btn-xs"
-                style={{ fontSize: 10, padding: "6px 12px", border: "1px dashed var(--border)" }}
-              >
-                Réinitialiser
-              </button>
-            )}
-          </div>
+      <div className={styles.filters} role="group" aria-label="Filtres des rapports">
+        <div className={styles.search}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            className={styles.field}
+            aria-label="Rechercher par nom, description ou notes"
+            placeholder="Nom, description ou notes…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
+        <div className={styles.dateRange}>
+          <CustomDatePicker
+            className={styles.date}
+            value={filterStartDate}
+            onChange={setFilterStartDate}
+            placeholder="Date de début"
+            ariaLabel="Date de début"
+          />
+          <CustomDatePicker
+            className={styles.date}
+            value={filterEndDate}
+            onChange={setFilterEndDate}
+            placeholder="Date de fin"
+            ariaLabel="Date de fin"
+          />
+        </div>
+        {(filterStartDate || filterEndDate) && (
+          <button
+            type="button"
+            onClick={() => { setFilterStartDate(""); setFilterEndDate(""); }}
+            className={styles.secondaryButton}
+          >
+            Réinitialiser
+          </button>
+        )}
       </div>
 
       {/* Main List */}
@@ -960,120 +903,99 @@ export default function EvangelisationPage() {
           <Loader2 className="spinner" size={32} />
         </div>
       ) : filteredList.length === 0 ? (
-        <div className="glass text-center" style={{ padding: 48, border: "1px dashed var(--border)" }}>
-          <AlertCircle size={28} style={{ color: "var(--muted)", margin: "0 auto 12px" }} />
-          <p style={{ color: "var(--muted)", fontSize: 13 }}>Aucun rapport d'évangélisation ne correspond à vos critères.</p>
+        <div className={styles.empty}>
+          <Search size={20} aria-hidden="true" />
+          <p>Aucun rapport d'évangélisation ne correspond à vos critères.</p>
         </div>
       ) : (
-        <div className="evang-report-list fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className={styles.reports}>
           {filteredList.map((e) => {
             const isExpanded = expandedId === e.id;
-            const formattedDate = new Date(e.created_at).toLocaleDateString("fr-FR", {
-              day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
-            });
             const formattedEvangelisationDate = e.evangelisation_date ? new Date(e.evangelisation_date).toLocaleDateString("fr-FR", {
               day: "numeric", month: "short", year: "numeric"
             }) : "";
             
             return (
-              <div 
-                key={e.id} 
-                className="glass glass-flush evang-report-card" 
-                style={{ 
-                  borderLeft: e.converted_guest_id ? "4px solid var(--green)" : e.is_anonymous ? "1px solid var(--border)" : "1px solid var(--gold)", 
-                  transition: "all 0.3s ease" 
-                }}
-              >
-                <div 
-                  className="evang-list-header"
+              <article key={e.id} className={styles.report}>
+                <button
+                  type="button"
+                  className={styles.reportToggle}
+                  aria-expanded={isExpanded}
                   onClick={() => setExpandedId(isExpanded ? null : e.id)}
-                  style={{ 
-                    padding: "16px 24px", display: "flex", alignItems: "center", justifyContent: "space-between",
-                    cursor: "pointer", background: isExpanded ? "rgba(212, 175, 55, 0.03)" : "transparent"
-                  }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 16, flex: 1, minWidth: 0 }}>
-                    <div className="avatar avatar-gradient evang-avatar" style={{ width: 38, height: 38, fontSize: 11, flexShrink: 0 }}>
-                      {e.is_anonymous ? "AN" : `${e.first_name?.[0] || ""}${e.last_name?.[0] || ""}`}
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="evang-info-row" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <h3 className="evang-name" style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)" }}>
-                          {e.is_anonymous ? (
-                            e.people_count > 1 ? `Groupe Anonyme (${e.people_count} pers.) 👥` : "Contact Anonyme 👤"
-                          ) : (
-                            `${e.first_name} ${e.last_name}`
-                          )}
-                        </h3>
-                        <div className="evang-badges" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                          {e.prayer_salvation && <span className="badge badge-gold" style={{ fontSize: 8 }}>Salut</span>}
-                          {e.has_invitation && <span className="badge badge-violet" style={{ fontSize: 8 }}>Invitation</span>}
-                          {e.phone && e.phone.trim() !== "" && (
-                            e.is_contacted ? (
-                              <span className="badge badge-green" style={{ fontSize: 8 }}>📞 Contacté</span>
-                            ) : (
-                              <span className="badge badge-orange" style={{ fontSize: 8 }}>⏳ À contacter</span>
-                            )
-                          )}
-                          {e.converted_guest_id && <span className="badge badge-green" style={{ fontSize: 8 }}>Intégré</span>}
-                        </div>
-                      </div>
-                      <div className="evang-meta" style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                        {formattedEvangelisationDate && <span style={{ color: "var(--gold-light)", fontWeight: 700 }}>Évangélisé le {formattedEvangelisationDate}</span>}
-                        {" · "}Saisi par {e.created_by === userId ? "Moi" : (e.profiles?.display_name || "un équipier")}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0, marginLeft: 8 }}>
-                    {isExpanded ? <ChevronUp size={16} style={{ color: "var(--gold)" }} /> : <ChevronDown size={16} style={{ color: "var(--muted)" }} />}
-                  </div>
-                </div>
+                  <span className={styles.avatar} aria-hidden="true">
+                    {e.is_anonymous
+                      ? e.people_count > 1 ? <Users size={16} /> : <UserRound size={16} />
+                      : `${e.first_name?.[0] || ""}${e.last_name?.[0] || ""}`}
+                  </span>
+                  <span className={styles.reportIdentity}>
+                    <span className={styles.reportName}>
+                      {e.is_anonymous
+                        ? e.people_count > 1 ? `Groupe anonyme (${e.people_count} pers.)` : "Contact anonyme"
+                        : `${e.first_name} ${e.last_name}`}
+                    </span>
+                    <span className={styles.meta}>
+                      {formattedEvangelisationDate && <>Évangélisé le {formattedEvangelisationDate} · </>}
+                      Saisi par {e.created_by === userId ? "moi" : (e.profiles?.display_name || "un équipier")}
+                    </span>
+                  </span>
+                  <span className={styles.reportTags}>
+                    {e.prayer_salvation && <span className={styles.tag}>Salut</span>}
+                    {e.has_invitation && <span className={styles.tag}>Invitation</span>}
+                    {e.phone?.trim() && (
+                      <span className={styles.tag} data-tone={e.is_contacted ? "success" : "pending"}>
+                        {e.is_contacted ? "Contacté" : "À contacter"}
+                      </span>
+                    )}
+                    {e.converted_guest_id && <span className={styles.tag} data-tone="success">Intégré</span>}
+                  </span>
+                  <ChevronDown className={styles.disclosure} size={16} aria-hidden="true" />
+                </button>
 
                 {isExpanded && (
-                  <div className="evang-expanded" style={{ borderTop: "1px solid var(--border)", background: "var(--bg-deep)", padding: 24 }}>
-                    <div className="evang-expanded-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
+                  <div className={styles.details}>
+                    <div className={styles.detailsGrid}>
                       
                       {/* Informations Column */}
                       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                        <h4 style={{ fontSize: 10, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, fontWeight: 700 }}>Détails de la rencontre</h4>
+                        <h3>Détails de la rencontre</h3>
                         
                         {e.is_anonymous ? (
                           e.people_count > 1 ? (
-                            <div style={{ fontSize: 12, color: "var(--cream-dim)", lineHeight: 1.6 }}>
+                            <div style={{ fontSize: 13.5, color: "var(--cream-dim)", lineHeight: 1.6 }}>
                               <strong>Taille du groupe :</strong> {e.people_count} personnes.
                             </div>
                           ) : (
-                            <div style={{ fontSize: 12, color: "var(--cream-dim)", lineHeight: 1.6 }}>
+                            <div style={{ fontSize: 13.5, color: "var(--cream-dim)", lineHeight: 1.6 }}>
                               <strong>Description physique :</strong><br />
                               <span style={{ fontStyle: "italic" }}>{e.anonymous_description || "Aucune description fournie."}</span>
                             </div>
                           )
                         ) : (
                           <>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                              <Phone size={13} style={{ color: "var(--muted)" }} />
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                              <Phone size={15} style={{ color: "var(--muted)" }} />
                               <span style={{ color: "var(--cream-dim)" }}>{e.phone || "Aucun numéro de téléphone"}</span>
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                              <MapPin size={13} style={{ color: "var(--muted)" }} />
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                              <MapPin size={15} style={{ color: "var(--muted)" }} />
                               <span style={{ color: "var(--cream-dim)" }}>{e.address || "Adresse non renseignée"}</span>
                             </div>
                           </>
                         )}
 
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-                          {e.prayer_salvation && <span className="badge badge-gold" style={{ fontSize: 9 }}>Prière du salut</span>}
-                          {e.prayer_healing && <span className="badge badge-sky" style={{ fontSize: 9 }}>Prière de guérison</span>}
+                          {e.prayer_salvation && <span className={styles.tag}>Prière du salut</span>}
+                          {e.prayer_healing && <span className={styles.tag}>Prière de guérison</span>}
                           {e.prayer_other && (
-                            <span className="badge badge-orange" style={{ fontSize: 9 }} title={e.prayer_other_details || ""}>
+                            <span className={styles.tag} title={e.prayer_other_details || ""}>
                               Prière spécifiée
                             </span>
                           )}
                         </div>
                         
                         {e.prayer_other && e.prayer_other_details && (
-                          <div style={{ fontSize: 11, color: "var(--cream-dim)", background: "var(--surface)", padding: 8, borderRadius: 6, border: "1px dashed var(--border)" }}>
+                          <div className={styles.note}>
                             <strong>Sujet de prière :</strong> {e.prayer_other_details}
                           </div>
                         )}
@@ -1081,9 +1003,9 @@ export default function EvangelisationPage() {
 
                       {/* Comments & Integration Actions */}
                       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                        <h4 style={{ fontSize: 10, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, fontWeight: 700 }}>Notes & Suivi culte</h4>
+                        <h3>Notes et suivi du culte</h3>
                         
-                        <div style={{ fontSize: 12, color: "var(--cream-dim)", background: "var(--surface)", padding: 12, borderRadius: 10, border: "1px solid var(--border)", lineHeight: 1.5 }}>
+                        <div className={styles.note}>
                           {e.comment || <span style={{ fontStyle: "italic", color: "var(--muted)" }}>Aucun commentaire ou note d'échange.</span>}
                         </div>
 
@@ -1092,58 +1014,60 @@ export default function EvangelisationPage() {
                             display: "flex", 
                             alignItems: "center", 
                             justifyContent: "space-between",
-                            background: "var(--surface)", 
-                            padding: "10px 16px", 
+                            gap: 12,
+                            flexWrap: "wrap",
+                            background: "var(--surface-solid)",
+                            padding: "12px 16px", 
                             borderRadius: "10px", 
                             border: "1px solid var(--border)"
                           }}>
                             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                              <span style={{ fontSize: 11, color: "var(--cream)", fontWeight: 600 }}>Statut invitation culte</span>
+                              <span style={{ fontSize: 13.5, color: "var(--cream)", fontWeight: 650 }}>Statut invitation culte</span>
                               {e.is_anonymous && e.people_count > 1 ? (
-                                <span style={{ fontSize: 9, color: "var(--muted)" }}>{e.invitations_count || 0} cartons donnés</span>
+                                <span style={{ fontSize: 12.5, color: "var(--muted)" }}>{e.invitations_count || 0} cartons donnés</span>
                               ) : (
-                                <span style={{ fontSize: 9, color: "var(--muted)" }}>1 carton donné</span>
+                                <span style={{ fontSize: 12.5, color: "var(--muted)" }}>1 carton donné</span>
                               )}
                             </div>
                             
                             {(!e.is_anonymous || e.people_count <= 1) ? (
-                              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", minHeight: 36 }}>
                                 <input 
                                   type="checkbox" 
                                   checked={e.attended_service === true}
                                   onChange={() => handleToggleAttended(e.id, e.attended_service)}
                                   disabled={!!e.converted_guest_id}
-                                  style={{ accentColor: "var(--gold)", cursor: "pointer" }}
+                                  style={{ cursor: "pointer" }}
                                 />
                                 <span style={{ 
-                                  fontSize: 11, 
+                                  fontSize: 13, 
                                   fontWeight: 700, 
                                   color: e.attended_service || e.converted_guest_id ? "var(--green)" : "var(--orange)",
                                   display: "flex",
                                   alignItems: "center",
-                                  gap: 4
+                                  gap: 5
                                 }}>
                                   {e.attended_service || e.converted_guest_id ? (
                                     <>
-                                      <CheckCircle2 size={12} /> Venu au culte
+                                      <CheckCircle2 size={15} /> Venu au culte
                                     </>
                                   ) : (
                                     <>
-                                      ⏳ En attente de culte
+                                      En attente de culte
                                     </>
                                   )}
                                 </span>
                               </label>
                             ) : (
                               <span style={{ 
-                                fontSize: 11, 
-                                fontWeight: 700, 
+                                fontSize: 13, 
+                                fontWeight: 650, 
                                 color: "var(--muted)",
                                 display: "flex",
                                 alignItems: "center",
-                                gap: 4
+                                gap: 5
                               }}>
-                                👥 Groupe éligible culte
+                                Groupe invité au culte
                               </span>
                             )}
                           </div>
@@ -1154,39 +1078,39 @@ export default function EvangelisationPage() {
                             display: "flex", 
                             flexDirection: "column",
                             gap: 12,
-                            background: "var(--surface)", 
+                            background: "var(--surface-solid)",
                             padding: "16px", 
                             borderRadius: "10px", 
                             border: "1px solid var(--border)"
                           }}>
-                            <div style={{ display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "space-between" }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                               <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                                <span style={{ fontSize: 11, color: "var(--cream)", fontWeight: 600 }}>Appel post-évangélisation</span>
-                                <span style={{ fontSize: 9, color: "var(--muted)" }}>Rappeler de venir au culte</span>
+                                <span style={{ fontSize: 13.5, color: "var(--cream)", fontWeight: 650 }}>Appel post-évangélisation</span>
+                                <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Rappeler de venir au culte</span>
                               </div>
                               
-                              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", minHeight: 36 }}>
                                 <input 
                                   type="checkbox" 
                                   checked={e.is_contacted === true}
                                   onChange={() => handleUpdateCallTracking(e.id, !e.is_contacted, e.call_comment || "")}
-                                  style={{ accentColor: "var(--gold)", cursor: "pointer" }}
+                                  style={{ cursor: "pointer" }}
                                 />
                                 <span style={{ 
-                                  fontSize: 11, 
+                                  fontSize: 13, 
                                   fontWeight: 700, 
                                   color: e.is_contacted ? "var(--green)" : "var(--orange)",
                                   display: "flex",
                                   alignItems: "center",
-                                  gap: 4
+                                  gap: 5
                                 }}>
                                   {e.is_contacted ? (
                                     <>
-                                      <CheckCircle2 size={12} /> Contacté
+                                      <CheckCircle2 size={15} /> Contacté
                                     </>
                                   ) : (
                                     <>
-                                      ⏳ À contacter
+                                      À contacter
                                     </>
                                   )}
                                 </span>
@@ -1195,17 +1119,17 @@ export default function EvangelisationPage() {
 
                             {e.is_contacted && (
                               <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-                                <label style={{ fontSize: 10, color: "var(--muted)", fontWeight: 600 }}>RÉSUMÉ DE L'APPEL / RETOURS</label>
+                                <label style={{ fontSize: 12.5, color: "var(--cream-dim)", fontWeight: 650 }}>Résumé de l&apos;appel et retours</label>
                                 <textarea
-                                  className="input"
+                                  className={styles.field}
                                   rows={2}
                                   defaultValue={e.call_comment || ""}
                                   onBlur={(evt) => handleUpdateCallTracking(e.id, e.is_contacted, evt.target.value)}
-                                  placeholder="Ex: Enthousiaste, confirme sa présence dimanche / Indisponible ce dimanche mais souhaite rester en contact..."
-                                  style={{ fontSize: 11, resize: "none", width: "100%", padding: "6px 10px", boxSizing: "border-box" }}
+                                  placeholder="Ex : Enthousiaste, confirme sa présence dimanche…"
+                                  style={{ fontSize: 14, resize: "vertical", width: "100%", padding: "8px 12px", boxSizing: "border-box" }}
                                 />
-                                <span style={{ fontSize: 9, color: "var(--muted)", fontStyle: "italic", textAlign: "right" }}>
-                                  Les notes sont sauvegardées automatiquement à la sortie du champ.
+                                <span style={{ fontSize: 12, color: "var(--muted)", textAlign: "right" }}>
+                                  Sauvegarde automatique à la sortie du champ.
                                 </span>
                               </div>
                             )}
@@ -1216,17 +1140,16 @@ export default function EvangelisationPage() {
 
                         {/* Edit and Delete actions ONLY if creator */}
                         {e.created_by === userId && (
-                          <div style={{ display: "flex", gap: 10, alignSelf: "flex-end", marginTop: 12 }}>
+                          <div className={styles.reportActions}>
                             <button 
-                              className="btn btn-subtle btn-sm"
-                              style={{ color: "var(--gold-light)", borderColor: "rgba(212, 175, 55, 0.2)" }}
+                              className={styles.secondaryButton}
                               onClick={() => handleEditClick(e)}
                             >
                               Modifier le rapport
                             </button>
                             <button 
-                              className="btn btn-subtle btn-sm"
-                              style={{ color: "var(--red)", borderColor: "rgba(239, 68, 68, 0.15)" }}
+                              className={styles.secondaryButton}
+                              data-tone="danger"
                               onClick={() => handleDelete(e.id)}
                             >
                               <Trash2 size={12} /> Supprimer le rapport
@@ -1238,7 +1161,7 @@ export default function EvangelisationPage() {
                     </div>
                   </div>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>
@@ -1246,85 +1169,62 @@ export default function EvangelisationPage() {
 
       {/* Add Report Modal */}
       {typeof window !== "undefined" && isAddModalOpen && createPortal(
-        <div className="modal-overlay">
-          <div className="custom-modal evang-report-modal fade-in" style={{ maxWidth: 620 }}>
-            
-            <div className="evang-modal-actions">
+        <div className={styles.overlay}>
+          <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="evang-dialog-title">
+            <header className={styles.dialogHeader}>
+              <h2 id="evang-dialog-title">
+                {editingReport ? "Modifier le rapport" : "Nouveau rapport"}
+              </h2>
               <button
                 type="button"
-                className="evang-modal-icon-action cancel"
+                className={styles.closeButton}
                 onClick={() => { setIsAddModalOpen(false); setEditingReport(null); }}
                 aria-label="Annuler"
-                title="Annuler"
               >
-                <XCircle size={20} />
+                <X size={20} aria-hidden="true" />
               </button>
-              <button
-                type="submit"
-                form="evang-report-form"
-                className="evang-modal-icon-action confirm"
-                disabled={submitting}
-                aria-label={editingReport ? "Enregistrer les modifications" : "Valider le rapport"}
-                title={editingReport ? "Enregistrer les modifications" : "Valider le rapport"}
-              >
-                {submitting ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />}
-              </button>
-            </div>
-
-            <div className="evang-modal-header">
-              <div className="evang-modal-icon">
-                <Flame size={22} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: "clamp(18px, 2.5vw, 24px)", color: "var(--gold-light)", marginBottom: 4, fontFamily: "var(--font-display)" }}>
-                  {editingReport ? "Modifier le Rapport" : "Nouveau Rapport"}
-                </h2>
-                <p>Consignez la rencontre, les prieres et les invitations en quelques etapes.</p>
-              </div>
-            </div>
+            </header>
 
             {/* Mode selection tabs */}
-            <div className="evang-mode-switcher">
-              {[
-                { mode: "nominative", label: "Nominatif", sub: "Personne identifiee" },
-                { mode: "anonymous_single", label: "Anonyme", sub: "Une personne" },
-                { mode: "anonymous_bulk", label: "Groupe", sub: "Plusieurs personnes" }
-              ].map((item, index) => (
+            <div className={styles.modes} role="group" aria-label="Type de rapport">
+              {([
+                { mode: "nominative", label: "Nominatif" },
+                { mode: "anonymous_single", label: "Anonyme" },
+                { mode: "anonymous_bulk", label: "Groupe" }
+              ] as const).map((item) => (
                 <button
                   key={item.mode}
                   type="button"
-                  className={`evang-mode-option ${formMode === item.mode ? "active" : ""}`}
-                  onClick={() => setFormMode(item.mode as any)}
+                  aria-pressed={formMode === item.mode}
+                  onClick={() => setFormMode(item.mode)}
                 >
-                  <span className="evang-mode-step">{index + 1}</span>
-                  <span className="evang-mode-copy">
-                    <span className="evang-mode-label">{item.label}</span>
-                    <span className="evang-mode-sub">{item.sub}</span>
-                  </span>
+                  {item.label}
                 </button>
               ))}
             </div>
 
-            <form id="evang-report-form" className="evang-report-form" onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <div className="evang-modal-scroll">
+            <form className={styles.form} onSubmit={handleSave}>
+              <div className={styles.formBody}>
               
               {/* Conditional Fields based on Mode */}
               {formMode === "nominative" && (
                 <>
-                  <div className="form-grid-2">
+                  <div className={styles.fieldGrid}>
                     <div>
-                      <label className="form-label">PRÉNOM</label>
+                      <label className={styles.label} htmlFor="evang-first-name">Prénom</label>
                       <input 
-                        className="input" 
+                        className={styles.field}
+                        id="evang-first-name"
                         required 
                         value={formData.first_name || ""} 
                         onChange={e => setFormData({...formData, first_name: e.target.value})} 
                       />
                     </div>
                     <div>
-                      <label className="form-label">NOM DE FAMILLE</label>
+                      <label className={styles.label} htmlFor="evang-last-name">Nom de famille</label>
                       <input 
-                        className="input" 
+                        className={styles.field}
+                        id="evang-last-name"
                         required 
                         value={formData.last_name || ""} 
                         onChange={e => setFormData({...formData, last_name: e.target.value})} 
@@ -1332,20 +1232,23 @@ export default function EvangelisationPage() {
                     </div>
                   </div>
                   
-                  <div className="form-grid-2">
+                  <div className={styles.fieldGrid}>
                     <div>
-                      <label className="form-label">TÉLÉPHONE</label>
+                      <label className={styles.label} htmlFor="evang-phone">Téléphone</label>
                       <input 
-                        className="input" 
+                        className={styles.field}
+                        id="evang-phone"
+                        type="tel"
                         value={formData.phone || ""} 
                         onChange={e => setFormData({...formData, phone: e.target.value})} 
                         placeholder="+32..."
                       />
                     </div>
                     <div>
-                      <label className="form-label">ADRESSE DOMICILE</label>
+                      <label className={styles.label} htmlFor="evang-address">Adresse du domicile</label>
                       <input 
-                        className="input" 
+                        className={styles.field}
+                        id="evang-address"
                         value={formData.address || ""} 
                         onChange={e => setFormData({...formData, address: e.target.value})} 
                         placeholder="Rue, Numéro, Ville..."
@@ -1357,15 +1260,15 @@ export default function EvangelisationPage() {
 
               {formMode === "anonymous_single" && (
                 <div>
-                  <label className="form-label">DESCRIPTION PHYSIQUE & SIGNES DISTINCTIFS *</label>
+                  <label className={styles.label} htmlFor="evang-description">Description physique et signes distinctifs</label>
                   <textarea 
-                    className="input" 
+                    className={styles.field}
+                    id="evang-description"
                     required
                     rows={3}
                     value={formData.anonymous_description || ""} 
                     onChange={e => setFormData({...formData, anonymous_description: e.target.value})} 
                     placeholder="ex: Femme, veste jaune, cheveux courts, abordée près du carrefour commercial à 16h..."
-                    style={{ fontSize: 12, resize: "vertical" }}
                   />
                 </div>
               )}
@@ -1373,9 +1276,10 @@ export default function EvangelisationPage() {
               {formMode === "anonymous_bulk" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
                   <div>
-                    <label className="form-label">NOMBRE DE PERSONNES ÉVANGÉLISÉES *</label>
+                    <label className={styles.label} htmlFor="evang-people">Nombre de personnes évangélisées</label>
                     <input 
-                      className="input" 
+                      className={styles.field}
+                      id="evang-people"
                       type="number" 
                       min={1} 
                       required 
@@ -1385,31 +1289,31 @@ export default function EvangelisationPage() {
                     />
                   </div>
 
-                  <div className="evang-form-panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 }}>
+                  <div className={styles.formPanel}>
+                    <label className={styles.checkCard}>
                       <input 
                         type="checkbox" 
                         checked={formData.has_invitation} 
                         onChange={e => setFormData({...formData, has_invitation: e.target.checked})}
-                        style={{ accentColor: "var(--gold)" }}
                       />
                       <div>
-                        <strong style={{ color: "var(--cream)", display: "block" }}>Cartons d'invitation donnés ?</strong>
-                        <span style={{ color: "var(--muted)", fontSize: 10 }}>Des invitations physiques ont été distribuées au groupe</span>
+                        <strong style={{ color: "var(--cream)", display: "block", fontSize: 14 }}>Cartons d&apos;invitation donnés ?</strong>
+                        <span style={{ color: "var(--muted)", fontSize: 12.5 }}>Des invitations physiques ont été distribuées au groupe</span>
                       </div>
                     </label>
 
                     {formData.has_invitation && (
-                      <div className="fade-in" style={{ display: "flex", alignItems: "center", gap: 10, paddingLeft: 24 }}>
-                        <span style={{ fontSize: 12, color: "var(--cream-dim)" }}>Nombre d'invitations :</span>
+                      <div className="fade-in" style={{ display: "flex", alignItems: "center", gap: 10, paddingLeft: 24, flexWrap: "wrap" }}>
+                        <label className={styles.label} style={{ margin: 0 }} htmlFor="evang-invitations">Nombre d&apos;invitations</label>
                         <input 
                           type="number"
-                          className="input"
+                          className={styles.field}
+                          id="evang-invitations"
                           min={1}
                           required
                           value={formData.invitations_count || ""}
                           onChange={e => setFormData({...formData, invitations_count: parseInt(e.target.value, 10) || 0})}
-                          style={{ maxWidth: 100, fontSize: 12, padding: "6px 12px" }}
+                          style={{ maxWidth: 110, fontSize: 14, padding: "8px 12px" }}
                           placeholder="ex. 10"
                         />
                       </div>
@@ -1422,44 +1326,42 @@ export default function EvangelisationPage() {
               {formMode !== "anonymous_bulk" && (
                 <>
                   {/* Prayers Group */}
-                  <div>
-                    <label className="form-label" style={{ marginBottom: 10, display: "block" }}>PRIÈRES ACCOMPAGNÉES</label>
-                    <div className="evang-check-grid">
-                      <label className="evang-check-card" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 }}>
+                  <fieldset className={styles.prayers}>
+                    <legend className={styles.label}>Prières accompagnées</legend>
+                    <div className={styles.checkGrid}>
+                      <label className={styles.checkCard}>
                         <input 
                           type="checkbox" 
                           checked={formData.prayer_salvation} 
                           onChange={e => setFormData({...formData, prayer_salvation: e.target.checked})}
-                          style={{ accentColor: "var(--gold)" }}
                         />
-                        <span style={{ color: "var(--cream-dim)" }}>Prière du Salut</span>
+                        <span>Prière du salut</span>
                       </label>
-                      <label className="evang-check-card" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 }}>
+                      <label className={styles.checkCard}>
                         <input 
                           type="checkbox" 
                           checked={formData.prayer_healing} 
                           onChange={e => setFormData({...formData, prayer_healing: e.target.checked})}
-                          style={{ accentColor: "var(--gold)" }}
                         />
-                        <span style={{ color: "var(--cream-dim)" }}>Guérison</span>
+                        <span>Guérison</span>
                       </label>
-                      <label className="evang-check-card" style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 }}>
+                      <label className={styles.checkCard}>
                         <input 
                           type="checkbox" 
                           checked={formData.prayer_other} 
                           onChange={e => setFormData({...formData, prayer_other: e.target.checked})}
-                          style={{ accentColor: "var(--gold)" }}
                         />
-                        <span style={{ color: "var(--cream-dim)" }}>Autre prière</span>
+                        <span>Autre prière</span>
                       </label>
                     </div>
-                  </div>
+                  </fieldset>
 
                   {formData.prayer_other && (
-                    <div className="fade-in">
-                      <label className="form-label">PRÉCISEZ LE SUJET DE PRIÈRE *</label>
+                    <div>
+                      <label className={styles.label} htmlFor="evang-prayer-subject">Sujet de prière</label>
                       <input 
-                        className="input" 
+                        className={styles.field}
+                        id="evang-prayer-subject"
                         required 
                         value={formData.prayer_other_details || ""} 
                         onChange={e => setFormData({...formData, prayer_other_details: e.target.value})} 
@@ -1469,17 +1371,16 @@ export default function EvangelisationPage() {
                   )}
 
                   {/* Invitations */}
-                  <div className="evang-form-panel" style={{ padding: 12 }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 12 }}>
+                  <div className={styles.formPanel}>
+                    <label className={styles.checkCard}>
                       <input 
                         type="checkbox" 
                         checked={formData.has_invitation} 
                         onChange={e => setFormData({...formData, has_invitation: e.target.checked})}
-                        style={{ accentColor: "var(--gold)" }}
                       />
                       <div>
-                        <strong style={{ color: "var(--cream)", display: "block" }}>Invitation Donnée</strong>
-                        <span style={{ color: "var(--muted)", fontSize: 10 }}>A reçu un carton ou prospectus d'invitation</span>
+                        <strong style={{ color: "var(--cream)", display: "block", fontSize: 14 }}>Invitation donnée</strong>
+                        <span style={{ color: "var(--muted)", fontSize: 12.5 }}>A reçu un carton ou prospectus d&apos;invitation</span>
                       </div>
                     </label>
                   </div>
@@ -1487,9 +1388,11 @@ export default function EvangelisationPage() {
               )}
 
               {/* Date of Evangelisation */}
-              <div className="evang-date-field">
-                <label className="form-label">DATE DE L'ÉVANGÉLISATION *</label>
+              <div>
+                <span className={styles.label}>Date de l'évangélisation</span>
                 <CustomDatePicker 
+                  className={styles.date}
+                  ariaLabel="Date de l'évangélisation"
                   value={formData.evangelisation_date || ""} 
                   onChange={val => setFormData({...formData, evangelisation_date: val})} 
                   placeholder="Sélectionner la date"
@@ -1498,9 +1401,10 @@ export default function EvangelisationPage() {
 
               {/* Comment */}
               <div>
-                <label className="form-label">NOTES / DESCRIPTION DES ÉCHANGES</label>
+                <label className={styles.label} htmlFor="evang-notes">Notes sur les échanges</label>
                 <textarea 
-                  className="input" 
+                  className={styles.field}
+                  id="evang-notes"
                   rows={4} 
                   value={formData.comment || ""} 
                   onChange={e => setFormData({...formData, comment: e.target.value})} 
@@ -1509,12 +1413,24 @@ export default function EvangelisationPage() {
                       ? "Consignez l'atmosphère de cette session de groupe, les retours marquants, les questions récurrentes..." 
                       : "Détails de vos échanges spirituels, questions théologiques soulevées, ouverture d'esprit de la personne..."
                   }
-                  style={{ fontSize: 12, resize: "vertical" }}
                 />
               </div>
 
               </div>
 
+              <footer className={styles.dialogFooter} style={{ gap: 10 }}>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => { setIsAddModalOpen(false); setEditingReport(null); }}
+                >
+                  Annuler
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting && <Loader2 size={16} className="spinner" aria-hidden="true" />}
+                  Enregistrer
+                </button>
+              </footer>
             </form>
           </div>
         </div>,

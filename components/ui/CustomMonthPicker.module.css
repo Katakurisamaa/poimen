@@ -5,45 +5,40 @@
 }
 
 .trigger {
-  min-height: 40px;
-  height: 40px;
+  min-height: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 0 14px;
-  background: var(--bg-deep);
-  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   color: var(--cream);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
   box-sizing: border-box;
   outline: none;
   white-space: nowrap;
   text-transform: capitalize;
 }
 
-:global(html[data-theme="light"]) .trigger {
-  background: #ffffff;
-  color: #1c1917;
-  border-color: #e5e7eb;
-}
-
 .trigger:hover:not(:disabled) {
-  border-color: rgba(212, 175, 55, 0.4);
+  border-color: var(--accent);
+  background: var(--card-hover);
 }
 
 .trigger:focus-visible,
 .triggerActive {
-  border-color: var(--gold) !important;
-  box-shadow: 0 0 0 2px var(--gold-glow) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--gold-glow) !important;
 }
 
 .calendarIcon {
-  color: var(--gold);
+  color: var(--accent);
   flex-shrink: 0;
 }
 
@@ -56,8 +51,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
+  background: var(--overlay);
   z-index: 9998;
 }
 
@@ -67,19 +61,13 @@
   left: 0;
   background: var(--surface-solid);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(212, 175, 55, 0.15);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow-dialog);
   z-index: 9999;
-  width: 290px;
+  width: 300px;
   box-sizing: border-box;
   animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-:global(html[data-theme="light"]) .popover {
-  background: #ffffff;
-  border-color: #e5e7eb;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(212, 175, 55, 0.2);
 }
 
 @media (max-width: 768px) {
@@ -90,18 +78,17 @@
     left: 0;
     right: 0;
     width: 100%;
-    border-radius: 20px 20px 0 0;
-    padding: 18px 20px 28px;
+    border-radius: 22px 22px 0 0;
+    padding: 18px 20px max(28px, env(safe-area-inset-bottom));
     z-index: 9999;
-    animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .dragHandle {
-    width: 38px;
+    width: 40px;
     height: 4px;
-    border-radius: 2px;
-    background: var(--muted);
-    opacity: 0.4;
+    border-radius: 999px;
+    background: var(--control-border);
     margin: 0 auto 12px;
   }
 }
@@ -114,38 +101,30 @@
 }
 
 .yearTitle {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--cream);
-}
-
-:global(html[data-theme="light"]) .yearTitle {
-  color: #1e293b;
 }
 
 .navButton {
-  width: 28px;
-  height: 28px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-deep);
+  background: var(--surface-soft);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 9px;
   color: var(--cream);
   cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-:global(html[data-theme="light"]) .navButton {
-  background: #f1f5f9;
-  color: #334155;
-  border-color: #e2e8f0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .navButton:hover {
-  border-color: var(--gold);
-  color: var(--gold);
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .monthsGrid {
@@ -155,93 +134,72 @@
 }
 
 .monthCell {
-  padding: 10px 4px;
+  min-height: 44px;
+  padding: 10px 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  border: none;
-  background: var(--bg-deep);
+  background: var(--surface-soft);
   color: var(--cream);
-  border-radius: 8px;
-  border: 1px solid transparent;
+  border-radius: 10px;
+  border: 1px solid var(--border);
   cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-:global(html[data-theme="light"]) .monthCell {
-  background: #f8fafc;
-  color: #334155;
-  border-color: #f1f5f9;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .monthCell:hover:not(.monthSelected) {
-  background: rgba(212, 175, 55, 0.15);
-  border-color: rgba(212, 175, 55, 0.3);
-  color: var(--gold-light);
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .monthSelected {
-  background: var(--gold) !important;
-  color: #0b0f19 !important;
-  font-weight: 800 !important;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.4);
+  background: var(--action-bg) !important;
+  color: var(--action-ink) !important;
+  border-color: var(--action-bg) !important;
+  font-weight: 700 !important;
 }
 
-.monthCurrent {
-  border-color: var(--gold) !important;
+.monthCurrent:not(.monthSelected) {
+  border-color: var(--accent) !important;
+  color: var(--accent);
+  font-weight: 700;
 }
 
-/* Footer shortcut */
 .footer {
   margin-top: 14px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
 }
 
 .currentBtn {
   width: 100%;
-  padding: 6px;
-  background: var(--bg-deep);
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--surface-soft);
   border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: 11px;
+  border-radius: 9px;
+  color: var(--cream-dim);
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-:global(html[data-theme="light"]) .currentBtn {
-  background: #f8fafc;
-  color: #64748b;
-  border-color: #e2e8f0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .currentBtn:hover {
-  color: var(--gold);
-  border-color: var(--gold);
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 @keyframes popIn {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(100%);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
 }

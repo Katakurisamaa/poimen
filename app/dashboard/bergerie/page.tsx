@@ -18,7 +18,6 @@ import { isCulteActivity, isPresentialAttendance } from "@/lib/attendance";
 import PersonPanel, { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
-import PeopleNavigation from "@/components/experience/PeopleNavigation";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { compareTableMembers, memberLeadershipRank, MEMBER_STATUS_MARKS, PCNC_CODES, type MemberExportIndicatorId, type MemberExportSource, type MemberStatusColumn } from "@/lib/bergerie-export";
@@ -992,18 +991,17 @@ function BergeriePage() {
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
-      <PeopleNavigation current="members" />
       {personView.requestedId && !personView.selected && !loading && <div className="ux-list-context"><span>Cette fiche n’est pas disponible dans la liste actuelle.</span><button type="button" onClick={personView.closePerson}>Fermer</button></div>}
       {personView.selected && <PersonPanel person={personView.selected} kind="member" onClose={personView.closePerson} onContinue={canManageMembers ? () => { setNewMember(personView.selected!); setIsConseillerChecked(!!personView.selected!.is_conseiller); setIsAddModalOpen(true); } : undefined} continueLabel="Modifier les informations" />}
       <div className="page-header">
         <div>
-          <h2 className="page-title">{showCorbeille ? "Corbeille" : "Membres"}</h2>
+          <h1 className="page-title">{showCorbeille ? "Corbeille" : "Membres"}</h1>
           <p style={{ fontSize:12, color:"var(--muted)", marginTop:4 }}>
             {showCorbeille 
               ? `${archivedMembers.length} membre(s) archivé(s)`
               : hasActiveFilters || search
                 ? `${filtered.length} membre(s) trouvé(s) sur ${activeMembers.length} membres`
-                : `${activeMembers.length} membres actifs dans la bergerie`
+                : activeMembers.length === 1 ? "1 membre actif dans la bergerie" : `${activeMembers.length} membres actifs dans la bergerie`
             }
           </p>
         </div>
@@ -1044,21 +1042,21 @@ function BergeriePage() {
 
       {/* External Conseiller Card */}
       {!showCorbeille && externalConseiller && (
-        <div className="glass" style={{ padding: 14, display: "flex", alignItems: "center", justifyContent: "space-between", borderLeft: "3px solid var(--sky)" }}>
+        <div className="glass" style={{ padding: "14px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", border: "1px solid var(--border)", gap: 12, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div className="avatar" style={{ width: 34, height: 34, background: "rgba(91,168,224,0.15)", border: "1px solid var(--sky)", color: "var(--sky)" }}>
+            <div className="avatar" style={{ width: 38, height: 38, background: "var(--sky-bg)", border: "1px solid color-mix(in srgb, var(--sky) 28%, transparent)", color: "var(--sky)" }}>
               {externalConseiller.firstName[0]}{externalConseiller.lastName[0]}
             </div>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 13 }}>{externalConseiller.firstName} {externalConseiller.lastName}</div>
-              <div style={{ fontSize: 10, color: "var(--sky)" }}>Conseiller externe</div>
+              <div style={{ fontWeight: 600, fontSize: 14, color: "var(--cream)" }}>{externalConseiller.firstName} {externalConseiller.lastName}</div>
+              <div style={{ fontSize: 12.5, color: "var(--sky)", fontWeight: 500 }}>Conseiller externe</div>
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 4, background: "rgba(91,168,224,0.15)", color: "var(--sky)", fontWeight: 700 }}>EXTERNE</div>
+            <div style={{ fontSize: 12, padding: "4px 10px", borderRadius: 999, background: "var(--sky-bg)", color: "var(--sky)", fontWeight: 600 }}>Externe</div>
             {canManageMembers && (
-              <button className="btn-icon" style={{ color: "var(--red)", opacity: 0.6 }} onClick={() => handleDeleteMember(externalConseiller.id)}>
-                <Trash2 size={14} />
+              <button className="btn-icon btn-icon-red" onClick={() => handleDeleteMember(externalConseiller.id)} title="Retirer">
+                <Trash2 size={15} />
               </button>
             )}
           </div>
@@ -1069,38 +1067,40 @@ function BergeriePage() {
         <div className="search-bar-container" style={{ display:"flex", gap:10, alignItems:"center", flex: 1 }}>
           <div style={{ position:"relative", flex: 1 }}>
             <Search size={18} style={{ position:"absolute", left: 14, top:"50%", transform:"translateY(-50%)", color:"var(--muted)" }} />
-            <input className="input search-bar-premium" placeholder="Rechercher par nom/prénom..." value={search} onChange={(e)=>setSearch(e.target.value)} />
+            <input className="input search-bar-premium" type="search" aria-label="Rechercher un membre par nom ou prénom" placeholder="Nom ou prénom…" value={search} onChange={(e)=>setSearch(e.target.value)} />
           </div>
           <button 
             type="button"
             onClick={() => setShowFiltersPanel(!showFiltersPanel)} 
             className="btn btn-outline"
             style={{ 
-              height: 42, 
+              minHeight: 44, 
               padding: "0 16px", 
-              fontSize: 12, 
+              fontSize: 13.5, 
               display: "flex", 
               alignItems: "center", 
               gap: 8,
-              borderColor: showFiltersPanel || hasActiveFilters ? "var(--gold)" : "rgba(212,175,55,0.25)",
-              background: showFiltersPanel ? "var(--gold-glow)" : "transparent",
-              color: showFiltersPanel || hasActiveFilters ? "var(--gold)" : "var(--muted)",
+              borderColor: showFiltersPanel || hasActiveFilters ? "var(--accent)" : "var(--border)",
+              background: showFiltersPanel || hasActiveFilters ? "var(--tint)" : "var(--surface-solid)",
+              color: showFiltersPanel || hasActiveFilters ? "var(--accent)" : "var(--cream-dim)",
             }}
           >
-            <SlidersHorizontal size={14} />
+            <SlidersHorizontal size={15} />
             <span>Filtres</span>
             {hasActiveFilters && (
               <span style={{ 
-                background: "var(--gold)", 
-                color: "var(--bg)", 
-                borderRadius: "50%", 
-                width: 18, 
-                height: 18, 
-                display: "flex", 
+                background: "var(--action-bg)", 
+                color: "var(--action-ink)", 
+                borderRadius: 999, 
+                minWidth: 20, 
+                height: 20, 
+                padding: "0 6px",
+                display: "inline-flex", 
                 alignItems: "center", 
                 justifyContent: "center", 
-                fontSize: 10, 
-                fontWeight: 700 
+                fontSize: 11.5, 
+                fontWeight: 700,
+                fontVariantNumeric: "tabular-nums"
               }}>
                 {activeFiltersCount}
               </span>
@@ -1108,17 +1108,17 @@ function BergeriePage() {
           </button>
         </div>
         
-        <div style={{ display: "flex", gap: 6, alignItems: "center", background: "var(--surface-solid)", padding: "4px 6px", borderRadius: 10, border: "1px solid var(--border)" }}>
+        <div style={{ display: "flex", gap: 4, alignItems: "center", background: "var(--surface-soft)", padding: 4, borderRadius: 12, border: "1px solid var(--border)" }}>
           <button 
             type="button"
             onClick={() => setView("list")} 
             style={{ 
               display: "flex", alignItems: "center", gap: 6,
-              padding: "6px 12px", borderRadius: 8, border: "none", 
+              minHeight: 36, padding: "6px 14px", borderRadius: 8, border: "none", 
               background: view === "list" ? "var(--action-bg)" : "transparent", 
-              color: view === "list" ? "var(--action-ink)" : "var(--muted)", 
-              fontSize: 12, fontWeight: view === "list" ? 700 : 500,
-              cursor: "pointer", transition: "all 0.2s ease"
+              color: view === "list" ? "var(--action-ink)" : "var(--cream-dim)", 
+              fontSize: 13, fontWeight: view === "list" ? 600 : 500,
+              cursor: "pointer", transition: "all 0.18s ease"
             }} 
             title="Vue Liste"
           >
@@ -1131,11 +1131,11 @@ function BergeriePage() {
             onClick={() => setView("grid")} 
             style={{ 
               display: "flex", alignItems: "center", gap: 6,
-              padding: "6px 12px", borderRadius: 8, border: "none", 
+              minHeight: 36, padding: "6px 14px", borderRadius: 8, border: "none", 
               background: view === "grid" ? "var(--action-bg)" : "transparent", 
-              color: view === "grid" ? "var(--action-ink)" : "var(--muted)", 
-              fontSize: 12, fontWeight: view === "grid" ? 700 : 500,
-              cursor: "pointer", transition: "all 0.2s ease"
+              color: view === "grid" ? "var(--action-ink)" : "var(--cream-dim)", 
+              fontSize: 13, fontWeight: view === "grid" ? 600 : 500,
+              cursor: "pointer", transition: "all 0.18s ease"
             }} 
             title="Vue Grille"
           >
@@ -1149,11 +1149,11 @@ function BergeriePage() {
             onClick={() => setView("table")} 
             style={{ 
               display: "flex", alignItems: "center", gap: 6,
-              padding: "6px 12px", borderRadius: 8, border: "none", 
+              minHeight: 36, padding: "6px 14px", borderRadius: 8, border: "none", 
               background: view === "table" ? "var(--action-bg)" : "transparent", 
-              color: view === "table" ? "var(--action-ink)" : "var(--muted)", 
-              fontSize: 12, fontWeight: view === "table" ? 700 : 500,
-              cursor: "pointer", transition: "all 0.2s ease"
+              color: view === "table" ? "var(--action-ink)" : "var(--cream-dim)", 
+              fontSize: 13, fontWeight: view === "table" ? 600 : 500,
+              cursor: "pointer", transition: "all 0.18s ease"
             }} 
             title="Vue Tableau (Grand écran uniquement)"
           >
@@ -1164,10 +1164,10 @@ function BergeriePage() {
       </div>
 
       {showFiltersPanel && (
-        <div className="glass-compact fade-in" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, border: "1px solid rgba(212,175,55,0.15)", marginTop: -8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h4 style={{ fontSize: 11, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1, fontWeight: 700, margin: 0 }}>
-              Filtres démographiques & engagement
+        <div className="glass-compact fade-in" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, border: "1px solid var(--border)", marginTop: -8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <h4 style={{ fontSize: 14, color: "var(--cream)", fontWeight: 600, margin: 0 }}>
+              Filtres démographiques et engagement
             </h4>
             {hasActiveFilters && (
               <button 
@@ -1183,7 +1183,7 @@ function BergeriePage() {
                   setFilterProfession("all");
                 }}
                 className="btn btn-ghost btn-sm"
-                style={{ fontSize: 11, padding: "2px 8px", color: "var(--red)", border: "1px solid rgba(239,68,68,0.2)" }}
+                style={{ fontSize: 12.5, minHeight: 36, padding: "4px 12px", color: "var(--red)", background: "var(--red-bg)", border: "1px solid color-mix(in srgb, var(--red) 25%, transparent)" }}
               >
                 Réinitialiser les filtres
               </button>
@@ -1193,7 +1193,7 @@ function BergeriePage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(160px, 100%), 1fr))", gap: 12 }}>
             {/* 1. Baptisé */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>Baptisé(e)</label>
+              <label className="label" style={{ marginBottom: 6 }}>Baptisé(e)</label>
               <CustomSelect
                 size="sm"
                 value={filterBaptise}
@@ -1209,7 +1209,7 @@ function BergeriePage() {
 
             {/* 2. P.C.N.C (formations) */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>P.C.N.C</label>
+              <label className="label" style={{ marginBottom: 6 }}>P.C.N.C</label>
               <CustomSelect
                 size="sm"
                 value={filterPCNC}
@@ -1228,7 +1228,7 @@ function BergeriePage() {
 
             {/* 3. Date d'entrée (juste le mois) */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>Mois d'entrée</label>
+              <label className="label" style={{ marginBottom: 6 }}>Mois d&apos;entrée</label>
               <CustomSelect
                 size="sm"
                 value={filterEntreeMois}
@@ -1246,7 +1246,7 @@ function BergeriePage() {
 
             {/* 4. Anniversaire (juste le mois) */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>Mois d'anniv.</label>
+              <label className="label" style={{ marginBottom: 6 }}>Mois d&apos;anniversaire</label>
               <CustomSelect
                 size="sm"
                 value={filterAnnivMois}
@@ -1264,7 +1264,7 @@ function BergeriePage() {
 
             {/* 5. S.T.A.R */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>S.T.A.R</label>
+              <label className="label" style={{ marginBottom: 6 }}>S.T.A.R</label>
               <CustomSelect
                 size="sm"
                 value={filterStar}
@@ -1280,7 +1280,7 @@ function BergeriePage() {
 
             {/* 6. C.D.M */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>Est dans une C.D.M</label>
+              <label className="label" style={{ marginBottom: 6 }}>Est dans une C.D.M</label>
               <CustomSelect
                 size="sm"
                 value={filterCDM}
@@ -1296,7 +1296,7 @@ function BergeriePage() {
 
             {/* 7. Profession */}
             <div>
-              <label className="label" style={{ marginBottom: 4, fontSize: 10 }}>Profession</label>
+              <label className="label" style={{ marginBottom: 6 }}>Profession</label>
               <CustomSelect
                 size="sm"
                 value={filterProfession}
@@ -1341,15 +1341,15 @@ function BergeriePage() {
                       </td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                          <div className={`badge badge-${m.status.toLowerCase().replace(/\s+/g, '-')}`} style={{ fontSize: 9, minWidth: 80, justifyContent: "center" }}>
-                            {m.status.toUpperCase()}
+                          <div className={`badge badge-${m.status.toLowerCase().replace(/\s+/g, '-')}`} style={{ fontSize: 12, minWidth: 84, justifyContent: "center" }}>
+                            {m.status}
                           </div>
                           {m.is_conseiller && (
-                            <div style={{ fontSize: 8, padding: "2px 6px", borderRadius: 4, background: "rgba(91,168,224,0.15)", color: "var(--sky)", fontWeight: 700, letterSpacing: 0.5 }}>CONSEILLER</div>
+                            <div style={{ fontSize: 11.5, padding: "3px 8px", borderRadius: 999, background: "var(--sky-bg)", color: "var(--sky)", fontWeight: 600 }}>Conseiller</div>
                           )}
                           <CustomSelect
                             size="sm"
-                            style={{ width: 125 }}
+                            style={{ width: 132 }}
                             value={m.status}
                             onChange={(val) => updateStatus(m.id, val)}
                             disabled={!isLeader}
@@ -1358,13 +1358,12 @@ function BergeriePage() {
                           />
                         </div>
                       </td>
-                      <td className="hide-mobile" style={{ color:"var(--muted)" }}>{m.age}</td>
-                      <td className="hide-mobile" style={{ color:"var(--muted)", fontSize:12 }}>{m.phone}</td>
+                      <td className="hide-mobile" style={{ color:"var(--muted)", fontSize: 13 }}>{m.age}</td>
+                      <td className="hide-mobile" style={{ color:"var(--muted)", fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{m.phone}</td>
                       <td>
                         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                          <div className="progress" style={{ width:44 }}><div className="progress-fill" style={{ width:`${engagement}%`, background:color }} /></div>
-                          <span style={{ color: color, fontWeight: 700, fontSize: 11, minWidth: 35, textAlign: "right" }}>{engagement}</span>
-                          <span style={{ fontSize: 10, color: "var(--muted)" }}>%</span>
+                          <div className="progress" style={{ width:48 }}><div className="progress-fill" style={{ width:`${engagement}%`, background:color }} /></div>
+                          <span style={{ color: color, fontWeight: 700, fontSize: 12.5, minWidth: 38, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{engagement}%</span>
                         </div>
                       </td>
                       <td style={{ textAlign:"right" }}>
@@ -1529,9 +1528,9 @@ function BergeriePage() {
                 </div>
 
                 {/* Assiduité / Engagement Progress */}
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border-light, rgba(212, 175, 55, 0.08))" }}>
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border-light)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 7 }}>
-                    <span style={{ fontSize: 11, fontWeight: 500, color: "var(--muted)" }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 500, color: "var(--muted)" }}>
                       Assiduité ce mois
                     </span>
                     <span className={`member-rate-pill ${rateClass}`}>
@@ -1563,7 +1562,7 @@ function BergeriePage() {
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", flex: 1 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <Table size={18} className="text-[var(--gold)]" />
-                <span style={{ fontWeight: 700, fontSize: 15, color: "var(--cream)", whiteSpace: "nowrap" }}>
+                <span style={{ fontWeight: 700, fontSize: 15, color: "var(--cream)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                   Tableau synthétique ({filtered.length})
                 </span>
               </div>
@@ -1576,7 +1575,7 @@ function BergeriePage() {
                   placeholder="Rechercher nom, prénom, tél..." 
                   value={search} 
                   onChange={(e) => setSearch(e.target.value)} 
-                  style={{ fontSize: 12, height: 36, paddingLeft: 34, paddingRight: search ? 30 : 10, background: "var(--surface-solid)", color: "var(--cream)", borderColor: "var(--border)", width: "100%" }}
+                  style={{ fontSize: 13, height: 38, paddingLeft: 34, paddingRight: search ? 30 : 10, background: "var(--surface-solid)", color: "var(--cream)", borderColor: "var(--border)", width: "100%" }}
                 />
                 {search && (
                   <button
@@ -1591,7 +1590,7 @@ function BergeriePage() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <span style={{ color: "var(--cream-dim)", fontSize: 12, marginRight: 4 }} aria-live="polite">
+              <span style={{ color: "var(--cream-dim)", fontSize: 12.5, marginRight: 4 }} aria-live="polite">
                 Tri par {STATUS_COLUMN_LABELS[tableSort]}
               </span>
               {!showCorbeille && <MemberTableExport members={filtered} accessibleMembers={accessibleMembers}
@@ -1604,12 +1603,12 @@ function BergeriePage() {
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
-                  height: 36,
-                  borderColor: isTableFullscreen ? "var(--red)" : "rgba(212, 175, 55, 0.3)",
-                  background: isTableFullscreen ? "rgba(239, 68, 68, 0.1)" : "rgba(212, 175, 55, 0.05)",
-                  color: isTableFullscreen ? "var(--red)" : "var(--gold)",
-                  fontSize: 12,
-                  fontWeight: 700
+                  minHeight: 38,
+                  borderColor: isTableFullscreen ? "var(--red)" : "var(--border)",
+                  background: isTableFullscreen ? "var(--red-bg)" : "var(--surface-soft)",
+                  color: isTableFullscreen ? "var(--red)" : "var(--cream-dim)",
+                  fontSize: 12.5,
+                  fontWeight: 600
                 }}
               >
                 {isTableFullscreen ? (
@@ -1949,14 +1948,14 @@ function BergeriePage() {
                                     updateMemberField(m.id, { formations: newFormations });
                                   }}
                                   style={{
-                                    padding: "3px 6px",
-                                    borderRadius: 4,
-                                    fontSize: 10,
-                                    fontWeight: 700,
+                                    padding: "4px 8px",
+                                    borderRadius: 6,
+                                    fontSize: 11.5,
+                                    fontWeight: 600,
                                     cursor: isReadOnly ? "default" : "pointer",
-                                    background: isChecked ? "var(--gold-glow)" : "var(--card)",
-                                    border: `1px solid ${isChecked ? "var(--gold)" : "var(--border)"}`,
-                                    color: isChecked ? "var(--gold-light)" : "var(--muted)",
+                                    background: isChecked ? "var(--tint)" : "var(--surface-solid)",
+                                    border: `1px solid ${isChecked ? "var(--accent)" : "var(--border)"}`,
+                                    color: isChecked ? "var(--accent)" : "var(--muted)",
                                     transition: "all 0.15s ease"
                                   }}
                                 >
@@ -2064,11 +2063,11 @@ function BergeriePage() {
 
       {/* Add Member Modal */}
       {typeof window !== "undefined" && isAddModalOpen && createPortal(
-        <div className="modal-overlay">
-          <div className="custom-modal fade-in">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 25 }}>
-              <h2 style={{ fontSize: 20, color: "var(--gold)" }}>{newMember.id ? "Modifier le Membre" : "Nouveau Membre"}</h2>
-              <button onClick={() => setIsAddModalOpen(false)} className="btn-icon"><XCircle size={20} /></button>
+        <div className="modal-overlay" onClick={() => setIsAddModalOpen(false)}>
+          <div className="custom-modal fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: 540 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--cream)", margin: 0 }}>{newMember.id ? "Modifier le membre" : "Nouveau membre"}</h2>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className="btn-icon" aria-label="Fermer"><XCircle size={20} /></button>
             </div>
             
             <form onSubmit={handleSaveMember} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -2076,8 +2075,8 @@ function BergeriePage() {
               <p className="ux-form-help">Commencez par l’essentiel. Les autres informations peuvent être complétées plus tard.</p>
               <fieldset disabled={isSaving} style={{ display: "contents", border: 0 }}>
 
-              <div style={{ borderBottom: "1px dashed rgba(212,175,55,0.15)", paddingBottom: 12, marginBottom: 4 }}>
-                <h4 style={{ fontSize: 12, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1, fontWeight: 700 }}>1. Informations Personnelles</h4>
+              <div style={{ borderBottom: "1px solid var(--border-light)", paddingBottom: 10, marginBottom: 2 }}>
+                <h4 style={{ fontSize: 14, color: "var(--accent)", fontWeight: 700, margin: 0 }}>1. Informations personnelles</h4>
               </div>
 
               <div className="form-grid-3">
@@ -2148,17 +2147,17 @@ function BergeriePage() {
               </div>
 
               <div>
-                <label className="label">Adresse E-mail (pour la connexion)</label>
+                <label className="label">Adresse e-mail (pour la connexion)</label>
                 <input className="input" type="email" value={newMember.email} onChange={e => setNewMember({...newMember, email: e.target.value})} placeholder="membre@email.com" />
               </div>
 
-              <div style={{ borderBottom: "1px dashed rgba(212,175,55,0.15)", paddingBottom: 12, marginTop: 10, marginBottom: 4 }}>
-                <h4 style={{ fontSize: 12, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1, fontWeight: 700 }}>2. Vie de Famille & Profil Social</h4>
+              <div style={{ borderBottom: "1px solid var(--border-light)", paddingBottom: 10, marginTop: 8, marginBottom: 2 }}>
+                <h4 style={{ fontSize: 14, color: "var(--accent)", fontWeight: 700, margin: 0 }}>2. Vie de famille et profil social</h4>
               </div>
 
               <div className="form-grid-2">
                 <div>
-                  <label className="label">État Civil</label>
+                  <label className="label">État civil</label>
                   <CustomSelect
                     value={newMember.etat_civil || "Célibataire"}
                     onChange={val => setNewMember({...newMember, etat_civil: val})}
@@ -2192,21 +2191,21 @@ function BergeriePage() {
               </div>
 
               <div className="form-grid-2" style={{ alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, height: 42 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
                   <input 
                     type="checkbox" 
                     id="aEnfants" 
                     checked={!!newMember.a_enfants} 
                     onChange={e => setNewMember({...newMember, a_enfants: e.target.checked})} 
-                    style={{ width: 18, height: 18, accentColor: "var(--gold)", cursor: "pointer" }}
+                    style={{ width: 18, height: 18, accentColor: "var(--accent)", cursor: "pointer" }}
                   />
-                  <label htmlFor="aEnfants" style={{ fontSize: 12, color: "var(--cream-dim)", cursor: "pointer", userSelect: "none" }}>
+                  <label htmlFor="aEnfants" style={{ fontSize: 13.5, fontWeight: 500, color: "var(--cream)", cursor: "pointer", userSelect: "none" }}>
                     A des enfants
                   </label>
                 </div>
                 {newMember.a_enfants && (
                   <div>
-                    <label className="label">Nombre d'enfants</label>
+                    <label className="label">Nombre d&apos;enfants</label>
                     <input 
                       className="input" 
                       type="number" 
@@ -2218,13 +2217,13 @@ function BergeriePage() {
                 )}
               </div>
 
-              <div style={{ borderBottom: "1px dashed rgba(212,175,55,0.15)", paddingBottom: 12, marginTop: 10, marginBottom: 4 }}>
-                <h4 style={{ fontSize: 12, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1, fontWeight: 700 }}>3. Église & Engagement</h4>
+              <div style={{ borderBottom: "1px solid var(--border-light)", paddingBottom: 10, marginTop: 8, marginBottom: 2 }}>
+                <h4 style={{ fontSize: 14, color: "var(--accent)", fontWeight: 700, margin: 0 }}>3. Église et engagement</h4>
               </div>
 
               <div className="form-grid-2">
                 <div>
-                  <label className="label">Date d'entrée</label>
+                  <label className="label">Date d&apos;entrée</label>
                   <CustomDatePicker
                     value={newMember.date_entree || new Date().toISOString().split('T')[0]} 
                     onChange={val => setNewMember({...newMember, date_entree: val})} 
@@ -2244,22 +2243,22 @@ function BergeriePage() {
 
 
               <div className="form-grid-2" style={{ alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, height: 42 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
                   <input 
                     type="checkbox" 
                     id="estBaptise" 
                     checked={!!newMember.est_baptise} 
                     onChange={e => setNewMember({...newMember, est_baptise: e.target.checked})} 
-                    style={{ width: 18, height: 18, accentColor: "var(--gold)", cursor: "pointer" }}
+                    style={{ width: 18, height: 18, accentColor: "var(--accent)", cursor: "pointer" }}
                   />
-                  <label htmlFor="estBaptise" style={{ fontSize: 12, color: "var(--cream-dim)", cursor: "pointer", userSelect: "none" }}>
-                    Est baptisé(e) d'eau
+                  <label htmlFor="estBaptise" style={{ fontSize: 13.5, fontWeight: 500, color: "var(--cream)", cursor: "pointer", userSelect: "none" }}>
+                    Est baptisé(e) d&apos;eau
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="label">P.C.N.C</label>
+                <label className="label">Formations P.C.N.C</label>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
                   {["001", "101", "201", "301"].map(f => {
                     const currentFormations = newMember.formations || [];
@@ -2276,16 +2275,16 @@ function BergeriePage() {
                           }
                         }}
                         style={{
-                          height: 32,
+                          minHeight: 40,
                           padding: "0 14px",
-                          borderRadius: 8,
-                          fontSize: 11,
-                          fontWeight: 700,
+                          borderRadius: 10,
+                          fontSize: 13,
+                          fontWeight: 600,
                           cursor: "pointer",
-                          transition: "all 0.2s",
-                          background: isSelected ? "var(--gold)" : "rgba(255,255,255,0.05)",
-                          color: isSelected ? "var(--bg)" : "var(--muted)",
-                          border: `1px solid ${isSelected ? "transparent" : "rgba(212,175,55,0.15)"}`
+                          transition: "all 0.18s ease",
+                          background: isSelected ? "var(--action-bg)" : "var(--surface-soft)",
+                          color: isSelected ? "var(--action-ink)" : "var(--cream-dim)",
+                          border: `1px solid ${isSelected ? "var(--action-bg)" : "var(--border)"}`
                         }}
                       >
                         Classe {f}
@@ -2295,23 +2294,23 @@ function BergeriePage() {
                 </div>
               </div>
 
-              <div style={{ background: "var(--surface)", padding: 12, borderRadius: 10, border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ background: "var(--surface-soft)", padding: 14, borderRadius: 12, border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 12 }}>
                 <div className="form-grid-2" style={{ alignItems: "center" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, height: 42 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
                     <input 
                       type="checkbox" 
                       id="estStar" 
                       checked={!!newMember.est_star} 
                       onChange={e => setNewMember({...newMember, est_star: e.target.checked})} 
-                      style={{ width: 18, height: 18, accentColor: "var(--gold)", cursor: "pointer" }}
+                      style={{ width: 18, height: 18, accentColor: "var(--accent)", cursor: "pointer" }}
                     />
-                    <label htmlFor="estStar" style={{ fontSize: 12, color: "var(--cream-dim)", cursor: "pointer", userSelect: "none" }}>
+                    <label htmlFor="estStar" style={{ fontSize: 13.5, fontWeight: 500, color: "var(--cream)", cursor: "pointer", userSelect: "none" }}>
                       Est S.T.A.R
                     </label>
                   </div>
                   {newMember.est_star && (
                     <div>
-                      <label className="label">Département STAR</label>
+                      <label className="label">Département S.T.A.R</label>
                       <input 
                         className="input" 
                         required
@@ -2324,17 +2323,17 @@ function BergeriePage() {
                 </div>
               </div>
 
-              <div style={{ background: "var(--surface)", padding: 12, borderRadius: 10, border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ background: "var(--surface-soft)", padding: 14, borderRadius: 12, border: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: 12 }}>
                 <div className="form-grid-2" style={{ alignItems: "center" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, height: 42 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
                     <input 
                       type="checkbox" 
                       id="estCdm" 
                       checked={!!newMember.est_cdm} 
                       onChange={e => setNewMember({...newMember, est_cdm: e.target.checked})} 
-                      style={{ width: 18, height: 18, accentColor: "var(--gold)", cursor: "pointer" }}
+                      style={{ width: 18, height: 18, accentColor: "var(--accent)", cursor: "pointer" }}
                     />
-                    <label htmlFor="estCdm" style={{ fontSize: 12, color: "var(--cream-dim)", cursor: "pointer", userSelect: "none" }}>
+                    <label htmlFor="estCdm" style={{ fontSize: 13.5, fontWeight: 500, color: "var(--cream)", cursor: "pointer", userSelect: "none" }}>
                       Est dans une C.D.M
                     </label>
                   </div>
@@ -2370,24 +2369,24 @@ function BergeriePage() {
 
       {/* Conseiller Assignment Modal */}
       {typeof window !== "undefined" && isConseillerModalOpen && createPortal(
-        <div className="modal-overlay">
-          <div className="custom-modal fade-in">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 25 }}>
-              <h2 style={{ fontSize: 20, color: "var(--sky)" }}>Assigner un Conseiller</h2>
-              <button onClick={() => setIsConseillerModalOpen(false)} className="btn-icon"><XCircle size={20} /></button>
+        <div className="modal-overlay" onClick={() => setIsConseillerModalOpen(false)}>
+          <div className="custom-modal fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: 500 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--cream)", margin: 0 }}>Assigner un conseiller</h2>
+              <button type="button" onClick={() => setIsConseillerModalOpen(false)} className="btn-icon" aria-label="Fermer"><XCircle size={20} /></button>
             </div>
 
             {(() => {
               const currentConseiller = data.find(m => m.is_conseiller && !m.archived);
               if (currentConseiller) {
                 return (
-                  <div style={{ padding: 20, borderRadius: 10, background: "rgba(91,168,224,0.08)", border: "1px solid rgba(91,168,224,0.2)", marginBottom: 20 }}>
-                    <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>Conseiller actuel :</p>
-                    <p style={{ fontSize: 16, fontWeight: 700, color: "var(--sky)" }}>{currentConseiller.firstName} {currentConseiller.lastName}</p>
-                    <p style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
+                  <div style={{ padding: 20, borderRadius: 12, background: "var(--sky-bg)", border: "1px solid color-mix(in srgb, var(--sky) 25%, transparent)", marginBottom: 20 }}>
+                    <p style={{ fontSize: 13, color: "var(--cream-dim)", marginBottom: 6 }}>Conseiller actuel :</p>
+                    <p style={{ fontSize: 16, fontWeight: 700, color: "var(--sky)", margin: 0 }}>{currentConseiller.firstName} {currentConseiller.lastName}</p>
+                    <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>
                       {currentConseiller.status === "Externe" ? "Conseiller externe (hors bergerie)" : `Membre de la bergerie — ${currentConseiller.status}`}
                     </p>
-                    <button className="btn btn-outline" style={{ marginTop: 14, borderColor: "var(--red)", color: "var(--red)", fontSize: 11 }}
+                    <button type="button" className="btn btn-outline" style={{ marginTop: 14, borderColor: "var(--red)", color: "var(--red)", fontSize: 13 }}
                       onClick={async () => {
                         if (!await confirm("Voulez-vous retirer ce conseiller ?")) return;
                         const { error } = await supabase.from("members").update({ is_conseiller: false }).eq("id", currentConseiller.id);
@@ -2403,18 +2402,18 @@ function BergeriePage() {
 
               return (
                 <>
-                  <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
-                    <button className={`btn btn-sm ${conseillerSource === "existing" ? "btn-primary" : "btn-ghost"}`} style={{ flex: 1, height: 32, fontSize: 11 }} onClick={() => setConseillerSource("existing")}>Membre de la Bergerie</button>
-                    <button className={`btn btn-sm ${conseillerSource === "new" ? "btn-primary" : "btn-ghost"}`} style={{ flex: 1, height: 32, fontSize: 11 }} onClick={() => setConseillerSource("new")}>Conseiller Externe</button>
+                  <div style={{ display: "flex", gap: 6, marginBottom: 20, background: "var(--surface-soft)", padding: 4, borderRadius: 12, border: "1px solid var(--border)" }}>
+                    <button type="button" className={`btn btn-sm ${conseillerSource === "existing" ? "btn-primary" : "btn-ghost"}`} style={{ flex: 1, minHeight: 38, fontSize: 13 }} onClick={() => setConseillerSource("existing")}>Membre de la bergerie</button>
+                    <button type="button" className={`btn btn-sm ${conseillerSource === "new" ? "btn-primary" : "btn-ghost"}`} style={{ flex: 1, minHeight: 38, fontSize: 13 }} onClick={() => setConseillerSource("new")}>Conseiller externe</button>
                   </div>
 
                   {conseillerSource === "existing" ? (
                     <div>
                       {potentialConseillers.length === 0 ? (
-                        <p style={{ fontSize: 13, color: "var(--muted)", textAlign: "center", padding: "20px 0" }}>Aucun Responsable ou Second disponible dans la bergerie.</p>
+                        <p style={{ fontSize: 13.5, color: "var(--muted)", textAlign: "center", padding: "20px 0" }}>Aucun Responsable ou Second disponible dans la bergerie.</p>
                       ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
-                          <label className="label">SÉLECTIONNER UN MEMBRE ACTIF</label>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+                          <label className="label">Sélectionner un membre actif</label>
                           <CustomSelect
                             value={selectedConseillerId}
                             onChange={setSelectedConseillerId}
@@ -2431,8 +2430,8 @@ function BergeriePage() {
                         </div>
                       )}
                       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                        <button className="btn btn-outline" onClick={() => setIsConseillerModalOpen(false)}>Annuler</button>
-                        <button className="btn btn-primary" style={{ background: "var(--sky)" }} disabled={!selectedConseillerId}
+                        <button type="button" className="btn btn-outline" onClick={() => setIsConseillerModalOpen(false)}>Annuler</button>
+                        <button type="button" className="btn btn-primary" disabled={!selectedConseillerId}
                           onClick={async () => {
                             if (!selectedConseillerId) return;
                             const { error } = await supabase.from("members").update({ is_conseiller: true }).eq("id", selectedConseillerId);
@@ -2446,12 +2445,12 @@ function BergeriePage() {
                     </div>
                   ) : (
                     <div>
-                      <p style={{ fontSize: 11, color: "var(--sky)", marginBottom: 14, fontWeight: 600 }}>
+                      <p style={{ fontSize: 13, color: "var(--sky)", marginBottom: 14, fontWeight: 500, background: "var(--sky-bg)", padding: "10px 12px", borderRadius: 10 }}>
                         Le conseiller externe ne fait pas partie de la bergerie et ne sera pas compté dans les membres.
                       </p>
                       <div className="form-grid-3" style={{ marginBottom: 12 }}>
                         <div>
-                          <label className="label">CIV.</label>
+                          <label className="label">Civilité</label>
                           <CustomSelect
                             value={newMember.civility || "M."}
                             onChange={val => setNewMember({...newMember, civility: val})}
@@ -2463,17 +2462,17 @@ function BergeriePage() {
                           />
                         </div>
                         <div>
-                          <label className="label">PRÉNOM</label>
+                          <label className="label">Prénom</label>
                           <input className="input" value={newMember.firstName} onChange={e => setNewMember({...newMember, firstName: e.target.value})} placeholder="Prénom" />
                         </div>
                         <div>
-                          <label className="label">NOM</label>
+                          <label className="label">Nom</label>
                           <input className="input" value={newMember.lastName} onChange={e => setNewMember({...newMember, lastName: e.target.value})} placeholder="Nom" />
                         </div>
                       </div>
                       <div className="form-grid-2" style={{ marginBottom: 12 }}>
                         <div>
-                           <label className="label">TÉLÉPHONE</label>
+                           <label className="label">Téléphone</label>
                            <input 
                              className="input" 
                              value={newMember.phone} 
@@ -2483,13 +2482,13 @@ function BergeriePage() {
                            />
                         </div>
                         <div>
-                          <label className="label">E-MAIL</label>
+                          <label className="label">E-mail</label>
                           <input className="input" type="email" value={newMember.email} onChange={e => setNewMember({...newMember, email: e.target.value})} placeholder="email@..." />
                         </div>
                       </div>
                       <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                        <button className="btn btn-outline" onClick={() => setIsConseillerModalOpen(false)}>Annuler</button>
-                        <button className="btn btn-primary" style={{ background: "var(--sky)" }}
+                        <button type="button" className="btn btn-outline" onClick={() => setIsConseillerModalOpen(false)}>Annuler</button>
+                        <button type="button" className="btn btn-primary"
                           onClick={async () => {
                             if (!newMember.firstName || !newMember.lastName) { notify("Veuillez remplir le nom et prénom."); return; }
                             if (!familyId) return;
@@ -2539,46 +2538,25 @@ function BergeriePage() {
       />
 
       <style jsx>{`
-        .modal-overlay {
-          position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-          background: rgba(0,0,0,0.8); backdrop-filter: blur(8px);
-          z-index: 1000; display: flex; align-items: center; justify-content: center;
-          padding: 20px;
-        }
-        .custom-modal {
-          background: rgba(18, 12, 38, 0.85) !important;
-          backdrop-filter: blur(16px) !important;
-          -webkit-backdrop-filter: blur(16px) !important;
-          border: 1px solid var(--gold) !important;
-          border-radius: 16px !important;
-          padding: 30px !important;
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6) !important;
-          width: 100% !important;
-          max-width: 500px !important;
-          max-height: 85vh !important;
-          overflow-y: auto !important;
-          position: relative !important;
-          z-index: 1001 !important;
-        }
         .label {
-          font-size: 11px; color: var(--muted); display: block; margin-bottom: 6px;
-          text-transform: uppercase; letter-spacing: 0.5px;
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--cream-dim);
+          display: block;
+          margin-bottom: 6px;
         }
         .leader-row {
-          background: rgba(212, 160, 60, 0.05) !important;
+          background: color-mix(in srgb, var(--tint) 45%, transparent) !important;
         }
         .leader-row td {
-          border-bottom: 1px solid rgba(212, 160, 60, 0.2) !important;
-        }
-        .leader-card {
-          border-left: 3.5px solid var(--gold) !important;
+          border-bottom: 1px solid var(--border) !important;
         }
 
         .bergerie-table-container {
           width: 100%;
           max-height: clamp(450px, 70vh, 750px);
           overflow: auto;
-          border-radius: 12px;
+          border-radius: 14px;
           border: 1px solid var(--border);
           background: var(--surface-solid);
           position: relative;
@@ -2588,15 +2566,12 @@ function BergeriePage() {
           height: 8px;
         }
         .bergerie-table-container::-webkit-scrollbar-track {
-          background: rgba(212, 175, 55, 0.02);
+          background: var(--surface-soft);
           border-radius: 4px;
         }
         .bergerie-table-container::-webkit-scrollbar-thumb {
-          background: rgba(212, 175, 55, 0.15);
+          background: var(--control-border);
           border-radius: 4px;
-        }
-        .bergerie-table-container::-webkit-scrollbar-thumb:hover {
-          background: rgba(212, 175, 55, 0.3);
         }
         .bergerie-table {
           border-collapse: separate;
@@ -2608,14 +2583,14 @@ function BergeriePage() {
           position: sticky;
           top: 0;
           z-index: 80;
-          background: var(--surface-solid) !important;
-          color: var(--gold);
-          font-weight: 700;
+          background: var(--surface-soft) !important;
+          color: var(--muted);
+          font-weight: 600;
           text-align: left;
           padding: 12px 14px;
-          border-bottom: 2px solid rgba(212, 175, 55, 0.25);
-          border-right: 1px solid rgba(212, 175, 55, 0.08);
-          font-size: 11px;
+          border-bottom: 1px solid var(--border);
+          border-right: 1px solid var(--border-light);
+          font-size: 12.5px;
         }
         .bergerie-table tbody td:first-child,
         .bergerie-table thead tr th:first-child {
@@ -2623,7 +2598,7 @@ function BergeriePage() {
           left: 0;
           z-index: 90;
           background: var(--surface-solid) !important;
-          border-right: 2.5px solid rgba(212, 175, 55, 0.25);
+          border-right: 2px solid var(--border);
           width: 220px;
           min-width: 220px;
           max-width: 220px;
@@ -2632,21 +2607,21 @@ function BergeriePage() {
           z-index: 100;
           top: 0;
           left: 0;
-          background: var(--surface-solid) !important;
+          background: var(--surface-soft) !important;
         }
         .bergerie-table td {
           padding: 10px 12px;
-          border-bottom: 1px solid rgba(212, 175, 55, 0.08);
-          border-right: 1px solid rgba(212, 175, 55, 0.08);
-          background: var(--bg-deep);
+          border-bottom: 1px solid var(--border-light);
+          border-right: 1px solid var(--border-light);
+          background: var(--surface-solid);
           color: var(--cream);
-          transition: background-color 0.2s;
+          transition: background-color 0.15s ease;
         }
         .bergerie-table tr:hover td {
-          background-color: rgba(212, 175, 55, 0.04) !important;
+          background-color: var(--card-hover) !important;
         }
         .bergerie-table tr:hover td:first-child {
-          background-color: var(--surface-solid) !important;
+          background-color: var(--card-hover) !important;
         }
 
         .presentation-mode {

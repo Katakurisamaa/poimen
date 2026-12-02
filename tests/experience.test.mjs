@@ -34,6 +34,14 @@ test('active navigation distinguishes admin tabs and grouped people routes', () 
   assert.equal(isNavigationActive(family.primary[0], '/dashboard/activities', null), false);
 });
 
+test('integration navigation highlights the section while viewing a room or a seating plan', () => {
+  const { primary, secondary } = getNavigation({ role: 'integration_second', hasFamily: false });
+  const links = [...primary, ...secondary];
+  assert.equal(links.find(item => isNavigationActive(item, '/dashboard/visio', null))?.label, 'Visio & Entretiens');
+  assert.equal(links.find(item => isNavigationActive(item, '/dashboard/positionnement-integration', null))?.label, 'Planning');
+  assert.equal(links.filter(item => isNavigationActive(item, '/dashboard/bilan-integration', null)).length, 1);
+});
+
 test('person summary preserves explicit absences, services and unknown statuses', () => {
   let attendance = buildAttendanceUpdate({}, 'culte', '2026-09-20', 'present', '', 'culte_1_2');
   attendance = buildAttendanceUpdate(attendance, 'culte', '2026-09-13', 'present', '', 'culte_2');

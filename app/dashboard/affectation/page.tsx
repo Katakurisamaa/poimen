@@ -3302,7 +3302,7 @@ function AffectationPage() {
                                 alignItems: "center", 
                                 justifyContent: "center", 
                                 gap: 6,
-                                ...(guest.isInBergerie ? { color: "var(--red)", borderColor: "rgba(239, 68, 68, 0.2)" } : { background: "linear-gradient(135deg, var(--green) 0%, #16a34a 100%)", border: "none" })
+                                ...(guest.isInBergerie ? { color: "var(--red)", borderColor: "color-mix(in srgb, var(--red) 30%, transparent)" } : { background: "var(--green)", color: "#ffffff", border: "1px solid var(--green)" })
                               }}
                               onClick={() => guest.isInBergerie ? removeFromMember(guest) : promoteToMember(guest)}
                             >
@@ -3765,17 +3765,17 @@ function AffectationPage() {
                                     className="btn btn-primary"
                                     disabled={!starDepartmentDraft.trim() || isSavingStarDepartment}
                                     onClick={() => saveStarDepartment(guest.id)}
-                                    style={{ width: "100%", minWidth: 0, justifyContent: "center", padding: "7px 10px", fontSize: 11, display: "inline-flex", alignItems: "center", gap: 6 }}
-                                  >{isSavingStarDepartment && <Loader2 size={13} className="animate-spin" />} Confirmer le département</button>
+                                    style={{ width: "100%", minWidth: 0, minHeight: 40, justifyContent: "center", padding: "8px 12px", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}
+                                  >{isSavingStarDepartment && <Loader2 size={14} className="animate-spin" />} Confirmer le département</button>
                                 </div>
                               </div>
                             )}
                           </div>
 
                           {/* 12 Piliers (Formation en 4 séances) */}
-                          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px dashed rgba(212,175,55,0.18)" }}>
-                            <h5 style={{ fontSize: 10, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 12, fontFamily: "var(--font-body)", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-                              <span>🏛️</span> 12 Piliers (Formation - 4 séances)
+                          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border-light)" }}>
+                            <h5 style={{ fontSize: 13.5, color: "var(--accent)", marginBottom: 12, fontFamily: "var(--font-body)", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+                              <span>🏛️</span> 12 Piliers (Formation — 4 séances)
                             </h5>
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12 }}>
                               <SuiviToggle label="Séance 1" checked={Boolean(guest.piliers1)} onChange={() => toggleSuivi(guest.id, 'piliers1')} disabled={isRestricted} />
@@ -3787,7 +3787,7 @@ function AffectationPage() {
                           </div>
                           
                           <div style={{ marginTop: 16 }}>
-                            <label className="form-label" style={{ fontSize: 9 }}>Commentaires de suivi / Notes d'accompagnement</label>
+                            <label className="form-label">Commentaires de suivi / Notes d&apos;accompagnement</label>
                             <textarea 
                               className="input" 
                               rows={3} 

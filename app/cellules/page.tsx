@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownUp, ArrowRight, List, LocateFixed, Map as MapIcon, MapPin, Search, Users } from "lucide-react";
+import { ArrowDownUp, ArrowRight, CalendarDays, List, LocateFixed, Map as MapIcon, MapPin, Search, Users } from "lucide-react";
 import { listPublicHouseCells } from "@/app/actions/cellules";
 import { belgianLocality } from "@/lib/belgian-locality";
 import { addressMatches, rankedCells, type AddressMatch, type Point } from "@/lib/cellules-proximity";
@@ -102,24 +102,50 @@ export default function PublicCellulesPage() {
   const visibleCells = useMemo(() => rankedCells(cells, position), [cells, position]);
 
   return <main className={styles.page}>
-    <header className={styles.hero}><div className={styles.logo}><Users size={22} /></div><span className={styles.kicker}>POIMÉN · CELLULES DE MAISON</span><h1>Une cellule près de chez vous</h1><p>Découvrez les rencontres et envoyez une demande au pilote de la cellule qui vous convient.</p></header>
+    <header className={styles.hero}>
+      <div className={styles.heroTop}>
+        <div className={styles.logo} aria-hidden="true"><Users size={21} /></div>
+        <span className={styles.kicker}>Poimén · Cellules de maison</span>
+      </div>
+      <h1>Rejoignez une cellule de maison près de chez vous</h1>
+      <p>Indiquez votre commune ou votre rue pour afficher les cellules les plus proches et envoyer une demande au pilote.</p>
+      {!loading && cells.length > 0 && (
+        <div className={styles.heroFacts}>
+          <span><Users size={15} aria-hidden="true" />{cells.length} cellule{cells.length > 1 ? "s" : ""} ouverte{cells.length > 1 ? "s" : ""}</span>
+          <span><CalendarDays size={15} aria-hidden="true" />Rencontres chaque jeudi à 19 h</span>
+        </div>
+      )}
+    </header>
     <section className={styles.finder}>
-      <div className={styles.finderTop}><div><span className={styles.kicker}>RECHERCHE</span><h2>D’où partez-vous ?</h2></div><button type="button" className={styles.locationButton} onClick={useLocation} disabled={locating}><LocateFixed size={16} />{locating ? "Localisation…" : "Utiliser ma position"}</button></div>
+      <div className={styles.finderTop}>
+        <div>
+          <span className={styles.kicker}>Localisation</span>
+          <h2>Où habitez-vous ?</h2>
+        </div>
+        <button type="button" className={styles.locationButton} onClick={useLocation} disabled={locating}>
+          <LocateFixed size={16} />{locating ? "Localisation…" : "Utiliser ma position"}
+        </button>
+      </div>
       <form className={styles.addressForm} onSubmit={event => { event.preventDefault(); void searchAddress(); }}>
-        <label className={styles.search}><Search size={18} /><input aria-label="Adresse de départ" placeholder="Rue, numéro et commune ou code postal" maxLength={240} value={query} onChange={event => { resetSearch(); setQuery(event.target.value); }} /></label>
-        <button className={styles.locationButton} disabled={searching || !query.trim()}>{searching ? "Recherche…" : "Trouver les cellules"}</button>
+        <label className={styles.search}>
+          <Search size={18} aria-hidden="true" />
+          <input aria-label="Adresse de départ" placeholder="Rue, commune ou code postal (ex. 1050 Ixelles)" maxLength={240} value={query} onChange={event => { resetSearch(); setQuery(event.target.value); }} />
+        </label>
+        <button type="submit" className={styles.primaryButton} disabled={searching || !query.trim()}>
+          {searching ? "Recherche…" : "Trouver les cellules"}
+        </button>
       </form>
-      {position && <div role="status" className={styles.locationStatus}><ArrowDownUp size={15} />Point de départ : {originLabel}.</div>}
-      {error && <p className={styles.error}>{error}</p>}
+      {position && <div role="status" className={styles.locationStatus}><ArrowDownUp size={15} aria-hidden="true" />Point de départ : {originLabel}</div>}
+      {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.resultsHeading}>
         <div>
-          <strong>{loading ? "Recherche des cellules…" : `${visibleCells.length} cellule${visibleCells.length === 1 ? "" : "s"}`}</strong>
-          <span>{position ? "Les plus proches en premier" : "Indiquez votre adresse pour classer les cellules"}</span>
+          <strong>{loading ? "Chargement des cellules…" : `${visibleCells.length} cellule${visibleCells.length === 1 ? "" : "s"}`}</strong>
+          <span>{position ? "Les plus proches en premier" : "Saisissez votre commune pour classer par distance"}</span>
         </div>
         {!loading && visibleCells.length > 0 && (
           <div className={styles.viewToggle} role="group" aria-label="Mode d’affichage">
-            <button type="button" aria-pressed={viewMode === "list"} className={viewMode === "list" ? styles.viewToggleActive : ""} onClick={() => setViewMode("list")}><List size={14} /> Liste</button>
-            <button type="button" aria-pressed={viewMode === "map"} className={viewMode === "map" ? styles.viewToggleActive : ""} onClick={() => setViewMode("map")}><MapIcon size={14} /> Carte</button>
+            <button type="button" aria-pressed={viewMode === "list"} className={viewMode === "list" ? styles.viewToggleActive : ""} onClick={() => setViewMode("list")}><List size={15} /> Liste</button>
+            <button type="button" aria-pressed={viewMode === "map"} className={viewMode === "map" ? styles.viewToggleActive : ""} onClick={() => setViewMode("map")}><MapIcon size={15} /> Carte</button>
           </div>
         )}
       </div>
@@ -138,12 +164,32 @@ export default function PublicCellulesPage() {
             distance: c.distance,
           }))}
         />
-      ) : <div className={styles.cellList}>{visibleCells.map(cell => {
+      ) : <div className={styles.cellList}>{visibleCells.map((cell, index) => {
         const churchName = Array.isArray(cell.churches) ? cell.churches[0]?.name : cell.churches?.name;
-        return <article className={styles.cellCard} key={cell.id}><div className={styles.cellIcon}><Users size={19} /></div><div className={styles.cellInfo}><h3>{cell.name}</h3><p><MapPin size={14} />{[cell.meeting_area, cell.city].filter(Boolean).join(", ")}{churchName ? ` · ${churchName}` : ""}</p>{cell.meeting_day && <span className={styles.schedule}>Rencontre {cell.meeting_day}{cell.meeting_time ? ` à ${String(cell.meeting_time).slice(0, 5)}` : ""}</span>}{position && cell.localityEstimate && <span className={styles.description}>Position de la cellule estimée au centre de {cell.localityEstimate}.</span>}{cell.description && <span className={styles.description}>{cell.description}</span>}</div><div className={styles.cellAction}>{position && cell.distance === null && <span className={styles.distance}>Distance inconnue</span>}{cell.distance !== null && <span className={styles.distance}>{cell.distance < 1 ? "moins de 1 km" : `${cell.distance.toLocaleString("fr-BE", { maximumFractionDigits: 1 })} km`}</span>}<Link href={`/cellules/${cell.public_code}?source=general_qr`}>Demander à rejoindre <ArrowRight size={15} /></Link></div></article>;
+        const isClosest = Boolean(position && index === 0 && cell.distance !== null);
+        return (
+          <article className={`${styles.cellCard} ${isClosest ? styles.cellCardClosest : ""}`} key={cell.id}>
+            <div className={styles.cellIcon} aria-hidden="true"><Users size={19} /></div>
+            <div className={styles.cellInfo}>
+              <div className={styles.cellTitleRow}>
+                <h3>{cell.name}</h3>
+                {isClosest && <span className={styles.closestTag}>La plus proche</span>}
+              </div>
+              <p><MapPin size={15} aria-hidden="true" />{[cell.meeting_area, cell.city].filter(Boolean).join(", ")}{churchName ? ` · ${churchName}` : ""}</p>
+              {cell.meeting_day && <span className={styles.schedule}>Rencontre {cell.meeting_day}{cell.meeting_time ? ` à ${String(cell.meeting_time).slice(0, 5)}` : ""}</span>}
+              {position && cell.localityEstimate && <span className={styles.description}>Position estimée au centre de {cell.localityEstimate}.</span>}
+              {cell.description && <span className={styles.description}>{cell.description}</span>}
+            </div>
+            <div className={styles.cellAction}>
+              {position && cell.distance === null && <span className={`${styles.distance} ${styles.distanceUnknown}`}>Distance non calculée</span>}
+              {cell.distance !== null && <span className={styles.distance}>{cell.distance < 1 ? "moins de 1 km" : `${cell.distance.toLocaleString("fr-BE", { maximumFractionDigits: 1 })} km`}</span>}
+              <Link href={`/cellules/${cell.public_code}?source=general_qr`}>Rejoindre la cellule <ArrowRight size={15} /></Link>
+            </div>
+          </article>
+        );
       })}</div>}
-      <p className={styles.privacy}>Poimén ne conserve pas votre adresse de recherche. Les distances sont calculées dans votre navigateur, à vol d’oiseau. Les cellules sans position connue apparaissent en dernier. Localités belges : <a href="https://www.geonames.org/">GeoNames</a>. Adresses : <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>.</p>
+      <p className={styles.privacy}>Poimén ne conserve pas votre adresse de recherche. Les distances sont calculées dans votre navigateur, à vol d’oiseau. Localités belges : <a href="https://www.geonames.org/">GeoNames</a> · Adresses : <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>.</p>
     </section>
-    <footer className={styles.footer}>Une question ? Présentez-vous à la cellule ou envoyez une demande pour être recontacté.</footer>
+    <footer className={styles.footer}>Une question ? Envoyez une demande au pilote de la cellule qui vous convient pour être recontacté.</footer>
   </main>;
 }

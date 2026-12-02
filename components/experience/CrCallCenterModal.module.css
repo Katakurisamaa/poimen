@@ -1,20 +1,20 @@
 /* Component-scoped tokens keep the preview and controls consistent in both themes. */
 .modal {
   --cr-surface: #ffffff;
-  --cr-panel: #f7f8fb;
-  --cr-canvas: #edf0f5;
+  --cr-panel: var(--surface-soft);
+  --cr-canvas: var(--surface-soft);
   --cr-paper: #ffffff;
-  --cr-ink: #253047;
-  --cr-muted: #596780;
-  --cr-line: #dce2ec;
-  --cr-soft: #f5f6fa;
-  --cr-accent: #554585;
-  --cr-tint: #efedf8;
-  --cr-action: #544383;
+  --cr-ink: var(--cream);
+  --cr-muted: var(--muted);
+  --cr-line: var(--border);
+  --cr-soft: var(--surface-soft);
+  --cr-accent: var(--accent);
+  --cr-tint: var(--tint);
+  --cr-action: var(--action-bg);
   --cr-on-action: #ffffff;
   --cr-input: #ffffff;
-  --cr-error: #b52d42;
-  --cr-focus: #7160a8;
+  --cr-error: var(--red);
+  --cr-focus: var(--accent);
   color-scheme: light;
   width: min(1320px, 100%);
   height: min(980px, 94dvh);
@@ -29,21 +29,21 @@
   outline: none;
 }
 :global(html[data-theme="dark"]) .modal {
-  --cr-surface: #192230;
-  --cr-panel: #151e2b;
-  --cr-canvas: #0e1622;
-  --cr-paper: #1c2737;
-  --cr-ink: #edf1f8;
-  --cr-muted: #b4c0d3;
-  --cr-line: #3b4860;
-  --cr-soft: #212e42;
-  --cr-accent: #d3c4ff;
-  --cr-tint: #332e4d;
-  --cr-action: #cbbcfa;
-  --cr-on-action: #211934;
-  --cr-input: #202d40;
-  --cr-error: #ffadb8;
-  --cr-focus: #d3c4ff;
+  --cr-surface: var(--surface-solid);
+  --cr-panel: var(--surface);
+  --cr-canvas: var(--bg-deep);
+  --cr-paper: var(--surface-solid);
+  --cr-ink: var(--cream);
+  --cr-muted: var(--muted);
+  --cr-line: var(--border);
+  --cr-soft: var(--surface-soft);
+  --cr-accent: var(--accent);
+  --cr-tint: var(--tint);
+  --cr-action: var(--action-bg);
+  --cr-on-action: var(--surface-solid);
+  --cr-input: var(--surface-soft);
+  --cr-error: var(--red);
+  --cr-focus: var(--accent);
   color-scheme: dark;
 }
 .overlay { position: fixed; inset: 0; z-index: 10000; background: #080e1d99; backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -55,7 +55,7 @@
 .heading, .actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .heading > div { min-width: 0; }
 .icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; background: var(--cr-tint); border: 1px solid var(--cr-line); border-radius: 12px; color: var(--cr-accent); }
-.eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--cr-muted); }
+.eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: 1.5px; color: var(--cr-muted); }
 .heading h2 { font-size: 19px; margin: 4px 0 0; font-weight: 700; line-height: 1.35; }
 .modal button { cursor: pointer; font-family: inherit; }
 .primary, .secondary, .close { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 650; border: 1px solid var(--cr-line); background: var(--cr-surface); }
@@ -103,10 +103,8 @@
   gap: 8px;
 }
 .dateTriggerBadge {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--cr-tint);
@@ -123,7 +121,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--cr-muted);
   border-top: 1px dashed var(--cr-line);
   padding-top: 8px;
@@ -139,35 +137,35 @@
 .selection strong { font-size: 27px; color: var(--cr-accent); }
 .selection span { color: var(--cr-ink); font-size: 12px; }
 .settings hr { margin: 24px 0; border: 0; border-top: 1px solid var(--cr-line); }
-:global(html[data-theme]) .modal .settings .hint { font-size: 11px; }
+:global(html[data-theme]) .modal .settings .hint { font-size: 12.5px; }
 :global(html[data-theme]) .modal .settings .error { color: var(--cr-error) !important; }
-.privacy { margin-top: 26px; font-size: 11px; line-height: 1.65; color: var(--cr-accent); }
+.privacy { margin-top: 26px; font-size: 12.5px; line-height: 1.65; color: var(--cr-accent); }
 .privacy span { color: var(--cr-muted); }
 .preview { background: var(--cr-canvas); overflow-y: auto; min-width: 0; padding: 20px 28px 40px; color: var(--cr-ink); }
 .settings, .preview, .workspace { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--cr-muted) transparent; }
-.previewBar { max-width: 860px; margin: 0 auto 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--cr-muted); font-size: 11px; }
+.previewBar { max-width: 860px; margin: 0 auto 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--cr-muted); font-size: 12.5px; }
 .sheet { max-width: 860px; margin: 0 auto; background: var(--cr-paper); padding: 36px; border: 1px solid var(--cr-line); box-shadow: 0 5px 22px #0000000c; border-radius: 8px; color: var(--cr-ink); overflow-wrap: anywhere; }
 .reportHeader { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 22px; border-bottom: 2px solid var(--cr-accent); }
-.reportKicker { font-size: 10px; letter-spacing: 1.2px; font-weight: 700; color: var(--cr-muted); }
+.reportKicker { font-size: 12.5px; letter-spacing: 1.2px; font-weight: 700; color: var(--cr-muted); }
 :global(html[data-theme]) .modal .reportHeader h1 { font-size: 30px; font-weight: 750; line-height: 1.2; letter-spacing: -.8px; margin: 15px 0 12px; color: var(--cr-ink) !important; }
 .reportHeader h1 em { font-style: normal; font-weight: 400; }
 :global(html[data-theme]) .modal .reportHeader p { font-size: 13px; color: var(--cr-muted) !important; margin: 0; }
-.reportStamp { align-self: flex-start; flex-shrink: 0; border: 1px solid var(--cr-line); border-radius: 4px; padding: 10px; text-align: center; font-size: 9px; line-height: 1.7; letter-spacing: 1px; color: var(--cr-accent); }
+.reportStamp { align-self: flex-start; flex-shrink: 0; border: 1px solid var(--cr-line); border-radius: 4px; padding: 10px; text-align: center; font-size: 12px; line-height: 1.7; letter-spacing: 1px; color: var(--cr-accent); }
 .reportTable { margin-top: 24px; }
 .reportGroup { margin-bottom: 18px; }
 :global(html[data-theme]) .modal .reportGroup h2 { display: grid; grid-template-columns: 22px minmax(0, 1fr) 72px; align-items: center; gap: 8px; margin: 0; padding: 11px 12px; background: var(--cr-tint) !important; color: var(--cr-accent) !important; border: 1px solid var(--cr-line); border-radius: 7px 7px 0 0; font-size: 13px; font-weight: 700; line-height: 1.45; break-after: avoid; }
-.groupNumber { font-size: 10px; color: var(--cr-accent); }
+.groupNumber { font-size: 12.5px; color: var(--cr-accent); }
 .reportGroup h2 strong { text-align: center; font-size: 21px; font-variant-numeric: tabular-nums; }
 .reportGroup dl { margin: 0; border-inline: 1px solid var(--cr-line); }
 .reportGroup dl > div { display: grid; grid-template-columns: minmax(0, 1fr) 96px; border-bottom: 1px solid var(--cr-line); font-size: 12px; line-height: 1.5; break-inside: avoid; }
 .reportGroup dl > div:nth-child(even) { background: var(--cr-soft); }
 .reportGroup dt { padding: 8px 14px; }
 .reportGroup dd { margin: 0; padding: 8px 10px; display: grid; place-items: center; font-weight: 650; border-left: 1px solid var(--cr-line); font-variant-numeric: tabular-nums; }
-.reportGroup .unavailable { font-size: 10px; font-weight: 400; color: var(--cr-muted); }
+.reportGroup .unavailable { font-size: 12.5px; font-weight: 400; color: var(--cr-muted); }
 .observations { margin-top: 24px; }
 :global(html[data-theme]) .modal .observations h2 { font-size: 13px; color: var(--cr-accent) !important; padding: 11px 14px; margin: 0; background: var(--cr-tint) !important; border: 1px solid var(--cr-line); border-radius: 7px 7px 0 0; break-after: avoid; }
 .observations p { padding: 14px; margin: 0; border: 1px solid var(--cr-line); border-top: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; }
-.reportFooter { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--cr-line); padding-top: 15px; margin-top: 26px; font-size: 10px; color: var(--cr-muted); }
+.reportFooter { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid var(--cr-line); padding-top: 15px; margin-top: 26px; font-size: 12.5px; color: var(--cr-muted); }
 .empty { text-align: center; padding: 80px 25px; max-width: 480px; margin: auto; color: var(--cr-muted); }
 .empty svg { margin: auto; color: var(--cr-accent); }
 .empty h3 { margin-top: 20px; font-size: 20px; }
@@ -180,7 +178,7 @@
   .heading { padding-right: 45px; }
   .heading h2 { font-size: 16px; }
   .heading .icon { width: 36px; height: 36px; }
-  .eyebrow { font-size: 9px; }
+  .eyebrow { font-size: 12px; }
   .actions { width: 100%; gap: 8px; }
   .actions .primary, .actions .secondary { flex: 1; font-size: 12px; padding: 10px 7px; }
   .close { position: absolute; right: 12px; top: 14px; }
@@ -201,8 +199,8 @@
 @media print {
   @page { size: A4; margin: 0mm; }
   :global(html[data-theme]) .modal {
-    --cr-paper: #fff; --cr-ink: #253047; --cr-muted: #596780; --cr-line: #dce2ec;
-    --cr-accent: #554585; --cr-tint: #efedf8; --cr-soft: #f5f6fa;
+    --cr-paper: #fff; --cr-ink: var(--cream); --cr-muted: var(--muted); --cr-line: var(--border);
+    --cr-accent: var(--accent); --cr-tint: var(--tint); --cr-soft: var(--surface-soft);
     color-scheme: light;
   }
   .overlay, .modal, .workspace, .preview { display: block !important; position: static !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: white !important; box-shadow: none !important; backdrop-filter: none !important; }
@@ -213,14 +211,14 @@
   .reportStamp { display: block; }
   .reportTable { margin-top: 16px; }
   .reportGroup { margin-bottom: 12px; }
-  :global(html[data-theme]) .modal .reportGroup h2 { padding: 6px 12px; font-size: 11px; break-after: avoid; }
+  :global(html[data-theme]) .modal .reportGroup h2 { padding: 6px 12px; font-size: 12.5px; break-after: avoid; }
   .reportGroup h2 strong { font-size: 17px; }
-  .reportGroup dl > div { font-size: 10px; }
+  .reportGroup dl > div { font-size: 12.5px; }
   .reportGroup dt, .reportGroup dd { padding-top: 4px; padding-bottom: 4px; }
   .observations { margin-top: 16px; break-inside: avoid; }
-  :global(html[data-theme]) .modal .observations h2 { font-size: 11px; padding: 8px 12px; break-after: avoid; }
-  .observations p { font-size: 10px; padding: 10px 12px; orphans: 3; widows: 3; }
-  .reportFooter { margin-top: 16px; break-inside: avoid; font-size: 9px; }
+  :global(html[data-theme]) .modal .observations h2 { font-size: 12.5px; padding: 8px 12px; break-after: avoid; }
+  .observations p { font-size: 12.5px; padding: 10px 12px; orphans: 3; widows: 3; }
+  .reportFooter { margin-top: 16px; break-inside: avoid; font-size: 12px; }
 }
 
 /* ── Dedicated Export Sheet Styling (always canonical A4 width, never squished by mobile) ── */

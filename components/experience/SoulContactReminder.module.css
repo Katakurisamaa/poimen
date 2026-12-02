@@ -1,5 +1,5 @@
 .reminderContainer {
-  --reminder-accent: #b45309;
+  --reminder-accent: var(--orange);
   margin-bottom: 16px;
   min-width: 0;
   border: 1px solid var(--border);
@@ -9,13 +9,11 @@
   font: 13px/1.45 var(--font-body), sans-serif;
   overflow: hidden;
 }
-:global(html[data-theme="dark"]) .reminderContainer { --reminder-accent: #f4b85c; }
 .reminderContainer[data-urgent="true"] {
   border-color: color-mix(in srgb, var(--reminder-accent) 45%, var(--border));
-  box-shadow: inset 3px 0 var(--reminder-accent);
 }
 .reminderContainer[data-urgent="true"] .reminderHeader {
-  background: linear-gradient(100deg, color-mix(in srgb, var(--reminder-accent) 13%, transparent), color-mix(in srgb, var(--reminder-accent) 3%, transparent));
+  background: var(--orange-bg);
 }
 .reminderContainer[data-urgent="true"] .reminderHeader:hover {
   background: color-mix(in srgb, var(--reminder-accent) 16%, transparent);
@@ -28,12 +26,7 @@
 }
 .reminderContainer[data-urgent="true"] .urgentBadge::before {
   content: ""; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%;
-  background: var(--reminder-accent); animation: attentionPulse 2s ease-out 3;
-}
-@keyframes attentionPulse {
-  0%,100% { box-shadow: 0 0 0 0 transparent; }
-  25% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--reminder-accent) 35%, transparent); }
-  80% { box-shadow: 0 0 0 5px transparent; }
+  background: var(--reminder-accent);
 }
 .reminderContainer * { box-sizing: border-box; }
 .reminderContainer [hidden] { display: none !important; }
@@ -48,7 +41,7 @@
 .reminderHeader:hover { background: var(--gold-glow); }
 .headerIcon { color: var(--gold); }
 .headerTitle { font-size: 13px; font-weight: 650; white-space: nowrap; }
-.urgentBadge { font-size: 11px; font-weight: 600; color: var(--gold); background: var(--gold-glow); padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
+.urgentBadge { font-size: 12.5px; font-weight: 600; color: var(--gold); background: var(--gold-glow); padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
 .headerPreview { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toggleLabel { margin-left: auto; font-size: 12px; color: var(--muted); }
 .soulsList { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -56,7 +49,7 @@
 .soulCardTop { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .soulCardTop > div { min-width: 0; }
 .soulName { margin: 0; font: 600 14px/1.4 var(--font-body),sans-serif; color: var(--cream); overflow-wrap: anywhere; }
-.soulDate { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.soulDate { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
 .soulDate > svg { display: none; }
 .daysTag { color: var(--muted); }
 .daysTag::before { content: '·'; margin-right: 5px; }
@@ -90,7 +83,7 @@
   .reminderHeader { gap: 7px; padding: 8px 10px; }
   .headerIcon { width: 16px; }
   .headerTitle { font-size: 12px; }
-  .urgentBadge { font-size: 10px; padding: 3px 5px; }
+  .urgentBadge { font-size: 12.5px; padding: 3px 5px; }
   .headerPreview,.toggleLabel { display: none; }
   .reminderHeader > svg:last-child { margin-left: auto; }
   .soulCard { padding: 10px; }

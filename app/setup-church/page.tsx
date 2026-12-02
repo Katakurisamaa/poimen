@@ -76,27 +76,22 @@ function SetupChurchContent() {
   if (step === "success") {
     return (
       <div style={{ minHeight: "100dvh", background: "var(--bg)", color: "var(--cream)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-        {/* Background Decor */}
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, pointerEvents: "none" }}>
-          <div style={{ position: "absolute", top: "-10%", right: "-10%", width: "60vw", height: "60vw", background: "radial-gradient(circle, rgba(61,191,140,0.05) 0%, transparent 70%)" }} />
-        </div>
-
-        <div className="glass fade-in" style={{ maxWidth: 500, padding: 48, textAlign: "center", position: "relative", zIndex: 1 }}>
-          <div style={{ width: 80, height: 80, borderRadius: "50%", background: "rgba(61,191,140,0.1)", border: "2px solid var(--green)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
-            <CheckCircle2 size={40} style={{ color: "var(--green)" }} />
+        <div className="glass fade-in" style={{ maxWidth: 500, padding: 40, textAlign: "center", position: "relative" }}>
+          <div style={{ width: 72, height: 72, borderRadius: "50%", background: "var(--green-bg)", border: "1.5px solid var(--green)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
+            <CheckCircle2 size={36} style={{ color: "var(--green)" }} />
           </div>
           
-          <h2 style={{ fontSize: 28, fontWeight: 700, marginBottom: 8 }}>Église enregistrée !</h2>
-          <p style={{ color: "var(--muted)", fontSize: 14, marginBottom: 32 }}>
-            <strong style={{ color: "var(--gold-light)" }}>{church.name}</strong> a été ajoutée avec succès à la plateforme Poimén.
+          <h2 style={{ fontSize: 26, fontWeight: 700, marginBottom: 8 }}>Église enregistrée</h2>
+          <p style={{ color: "var(--muted)", fontSize: 15, marginBottom: 28 }}>
+            <strong style={{ color: "var(--accent)" }}>{church.name}</strong> a été ajoutée avec succès à la plateforme Poimén.
           </p>
 
-          <div style={{ background: "var(--bg-deep)", borderRadius: 12, padding: 24, marginBottom: 32, border: "1px solid var(--border)" }}>
-            <p style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 2, color: "var(--muted)", fontWeight: 700, marginBottom: 12 }}>Code d'accès de votre église</p>
-            <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: 6, color: "var(--gold)", fontFamily: "monospace" }}>
+          <div style={{ background: "var(--surface-soft)", borderRadius: 12, padding: 24, marginBottom: 28, border: "1px solid var(--border)" }}>
+            <p style={{ fontSize: 13, color: "var(--muted)", fontWeight: 650, marginBottom: 10 }}>Code d'accès de votre église</p>
+            <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: 4, color: "var(--accent)", fontVariantNumeric: "tabular-nums" }}>
               {church.access_code}
             </div>
-            <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 12 }}>
+            <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 12 }}>
               Communiquez ce code à vos membres pour qu'ils puissent accéder à la plateforme.
             </p>
           </div>
@@ -104,14 +99,14 @@ function SetupChurchContent() {
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <button 
               className="btn btn-primary" 
-              style={{ width: "100%", justifyContent: "center", height: 50 }} 
+              style={{ width: "100%", justifyContent: "center", minHeight: 50 }} 
               onClick={() => router.push("/")}
             >
               Accéder à Poimén
             </button>
             <button 
               className="btn btn-subtle" 
-              style={{ width: "100%", justifyContent: "center" }}
+              style={{ width: "100%", justifyContent: "center", minHeight: 46 }}
               onClick={() => {
                 navigator.clipboard.writeText(church.access_code);
                 setCopied(true);
@@ -128,21 +123,15 @@ function SetupChurchContent() {
 
   return (
     <div style={{ minHeight: "100dvh", background: "var(--bg)", color: "var(--cream)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      {/* Background Decor */}
-      <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, pointerEvents: "none" }}>
-        <div style={{ position: "absolute", top: "-10%", right: "-10%", width: "60vw", height: "60vw", background: "radial-gradient(circle, rgba(212,160,60,0.04) 0%, transparent 70%)" }} />
-        <div style={{ position: "absolute", bottom: "-10%", left: "-10%", width: "50vw", height: "50vw", background: "radial-gradient(circle, rgba(91,168,224,0.03) 0%, transparent 70%)" }} />
-      </div>
-
-      <div className="glass fade-in" style={{ width: "100%", maxWidth: 520, padding: 40, position: "relative", zIndex: 1 }}>
+      <div className="glass fade-in" style={{ width: "100%", maxWidth: 520, padding: 36, position: "relative" }}>
         {/* Header */}
-        <div style={{ textAlign: "center", marginBottom: 36 }}>
-          <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--gold-glow)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", margin: "0 auto 16px" }}>
-            <Church size={32} />
+        <div style={{ textAlign: "center", marginBottom: 32 }}>
+          <div style={{ width: 60, height: 60, borderRadius: 16, background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 25%, var(--border))", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", margin: "0 auto 16px" }}>
+            <Church size={30} />
           </div>
-          <h1 style={{ margin: "0 0 18px", lineHeight: 1 }}><PoimenLogo  /></h1>
-          <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 8 }}>Enregistrez votre Église</h2>
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+          <h1 style={{ margin: "0 0 16px", lineHeight: 1 }}><PoimenLogo /></h1>
+          <h2 style={{ fontSize: 22, fontWeight: 680, marginBottom: 8 }}>Enregistrez votre église</h2>
+          <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.55 }}>
             Vous avez été invité à rejoindre la plateforme. Remplissez les informations ci-dessous pour configurer votre église.
           </p>
         </div>
@@ -150,70 +139,70 @@ function SetupChurchContent() {
         {/* Form */}
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--muted)", marginBottom: 6, display: "block" }}>
+            <label style={{ fontSize: 13.5, fontWeight: 650, color: "var(--cream)", marginBottom: 6, display: "block" }}>
               Nom de l'église *
             </label>
             <input
               className="input"
-              placeholder="ex: ICC Charleroi"
+              placeholder="ex : ICC Charleroi"
               value={church.name}
               onChange={e => setChurch({ ...church, name: e.target.value })}
               required
-              style={{ height: 48 }}
+              style={{ minHeight: 48 }}
             />
           </div>
 
           <div className="form-grid-2">
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--muted)", marginBottom: 6, display: "block" }}>
+              <label style={{ fontSize: 13.5, fontWeight: 650, color: "var(--cream)", marginBottom: 6, display: "block" }}>
                 Ville *
               </label>
               <div style={{ position: "relative" }}>
-                <MapPin size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} />
+                <MapPin size={16} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} />
                 <input
                   className="input"
                   placeholder="Charleroi"
                   value={church.city}
                   onChange={e => setChurch({ ...church, city: e.target.value })}
                   required
-                  style={{ paddingLeft: 36, height: 48 }}
+                  style={{ paddingLeft: 38, minHeight: 48 }}
                 />
               </div>
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--muted)", marginBottom: 6, display: "block" }}>
+              <label style={{ fontSize: 13.5, fontWeight: 650, color: "var(--cream)", marginBottom: 6, display: "block" }}>
                 Pays
               </label>
               <input
                 className="input"
                 value={church.country}
                 onChange={e => setChurch({ ...church, country: e.target.value })}
-                style={{ height: 48 }}
+                style={{ minHeight: 48 }}
               />
             </div>
           </div>
 
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--muted)", marginBottom: 6, display: "block" }}>
+            <label style={{ fontSize: 13.5, fontWeight: 650, color: "var(--cream)", marginBottom: 6, display: "block" }}>
               Code d'accès secret
             </label>
             <div style={{ position: "relative" }}>
-              <Key size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--gold)" }} />
+              <Key size={16} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--accent)" }} />
               <input
                 className="input"
                 placeholder="Laissez vide pour en générer un automatiquement"
                 value={church.access_code}
                 onChange={e => setChurch({ ...church, access_code: e.target.value.toUpperCase() })}
-                style={{ paddingLeft: 36, height: 48, letterSpacing: 2 }}
+                style={{ paddingLeft: 38, minHeight: 48, letterSpacing: 1.5 }}
               />
             </div>
-            <p style={{ fontSize: 10, color: "var(--muted)", marginTop: 6 }}>
-              Ce code sera requis par vos membres pour accéder à la plateforme. Si vous n'en saisissez pas, il sera généré automatiquement.
+            <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.5 }}>
+              Ce code sera demandé à vos membres pour accéder à la plateforme. S'il est laissé vide, il sera généré automatiquement.
             </p>
           </div>
 
           {error && (
-            <div style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", borderRadius: 8, padding: "10px 16px", color: "#ef4444", fontSize: 13 }}>
+            <div style={{ background: "var(--red-bg)", border: "1px solid color-mix(in srgb, var(--red) 32%, var(--border))", borderRadius: 10, padding: "12px 16px", color: "var(--red)", fontSize: 13.5, fontWeight: 550 }}>
               {error}
             </div>
           )}
@@ -221,15 +210,15 @@ function SetupChurchContent() {
           <button
             type="submit"
             className="btn btn-primary"
-            style={{ width: "100%", height: 52, justifyContent: "center", fontSize: 16, fontWeight: 700, marginTop: 8 }}
+            style={{ width: "100%", minHeight: 50, justifyContent: "center", fontSize: 15, fontWeight: 680, marginTop: 6 }}
             disabled={loading}
           >
-            {loading ? <Loader2 className="animate-spin" size={20} /> : "Enregistrer mon Église"}
+            {loading ? <Loader2 className="animate-spin" size={20} /> : "Enregistrer mon église"}
           </button>
         </form>
 
-        <p style={{ fontSize: 11, color: "var(--muted)", textAlign: "center", marginTop: 24 }}>
-          En enregistrant votre église, vous acceptez de rejoindre l'écosystème Poimén.
+        <p style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "center", marginTop: 22 }}>
+          En enregistrant votre église, vous rejoignez l'espace pastoral Poimén.
         </p>
       </div>
 

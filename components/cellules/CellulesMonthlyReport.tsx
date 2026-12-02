@@ -159,7 +159,7 @@ export default function CellulesMonthlyReport({
       <section className={styles.panel}>
         <div className={styles.panelHeader}>
           <div>
-            <span className={styles.kicker}>PAR SEMAINE</span>
+            <span className={styles.kicker}>Par semaine</span>
             <h3>Présence jeudi par jeudi</h3>
           </div>
           <TrendingUp size={20} className={styles.headerIcon} />
@@ -202,7 +202,7 @@ export default function CellulesMonthlyReport({
       <section className={styles.panel}>
         <div className={styles.panelHeader}>
           <div>
-            <span className={styles.kicker}>DÉTAIL PAR CELLULE</span>
+            <span className={styles.kicker}>Détail par cellule</span>
             <h3>Vue d’ensemble</h3>
           </div>
           <Users size={20} className={styles.headerIcon} />

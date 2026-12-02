@@ -1009,7 +1009,7 @@ export default function ActivitiesPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }} className="fade-in">
       {/* Page Header */}
-      <div style={{ borderBottom: "1px solid rgba(212, 175, 55, 0.12)", paddingBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+      <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
         <div>
           <h2 className="page-title" style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Calendar size={28} className="text-[var(--gold)]" />
@@ -1150,13 +1150,14 @@ export default function ActivitiesPage() {
               style={{
                 alignItems: "center",
                 gap: 8,
-                padding: "10px 20px",
+                minHeight: 44,
+                padding: "10px 22px",
                 borderRadius: 12,
                 fontWeight: 700,
-                fontSize: 13,
+                fontSize: 13.5,
                 background: "var(--action-bg)",
                 color: "var(--action-ink)",
-                boxShadow: "0 4px 14px rgba(212, 175, 55, 0.2)",
+                boxShadow: "var(--shadow-soft)",
                 border: "none",
                 cursor: "pointer",
               }}
@@ -1168,8 +1169,8 @@ export default function ActivitiesPage() {
           {attendanceViewMode === "by-activity" ? (
             /* BY ACTIVITY ROLL CALL VIEW */
             activeActivitiesForPeriod.length === 0 ? (
-              <div className="glass" style={{ padding: 60, textAlign: "center", border: "1px solid rgba(212, 175, 55, 0.15)" }}>
-                <Calendar size={48} className="text-[var(--gold)]" style={{ opacity: 0.2, margin: "0 auto 20px" }} />
+              <div className="glass" style={{ padding: 60, textAlign: "center", border: "1px solid var(--border)" }}>
+                <Calendar size={48} className="text-[var(--gold)]" style={{ opacity: 0.25, margin: "0 auto 20px" }} />
                 <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--cream)", marginBottom: 10 }}>
                   {activities.length === 0 ? "Aucune activité configurée" : "Aucune activité active"}
                 </h3>
@@ -1186,7 +1187,7 @@ export default function ActivitiesPage() {
               </div>
             ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-              <div className="glass" style={{ padding: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, alignItems: "end", border: "1px solid rgba(212, 175, 55, 0.15)" }}>
+              <div className="glass" style={{ padding: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, alignItems: "end", border: "1px solid var(--border)" }}>
                 <div>
                    <label className="form-label" style={{ marginBottom: 8 }}>Activité</label>
                    <CustomSelect
@@ -1207,7 +1208,7 @@ export default function ActivitiesPage() {
                    />
                 </div>
                 <div>
-                  <label className="form-label" style={{ marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="form-label" style={{ marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <span>Date de la séance</span>
                     {isLeader && selectedDate && (
                       <button
@@ -1233,14 +1234,14 @@ export default function ActivitiesPage() {
                           await saveActivities(updatedActs);
                         }}
                         style={{
-                          fontSize: 10,
-                          background: activeActivity?.cancelledDates?.includes(selectedDate) ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.15)",
+                          fontSize: 11.5,
+                          background: activeActivity?.cancelledDates?.includes(selectedDate) ? "var(--green-bg)" : "var(--red-bg)",
                           color: activeActivity?.cancelledDates?.includes(selectedDate) ? "var(--green)" : "var(--red)",
-                          border: `1px solid ${activeActivity?.cancelledDates?.includes(selectedDate) ? "var(--green)" : "var(--red)"}`,
-                          padding: "2px 8px",
-                          borderRadius: 4,
+                          border: `1px solid ${activeActivity?.cancelledDates?.includes(selectedDate) ? "color-mix(in srgb, var(--green) 35%, transparent)" : "color-mix(in srgb, var(--red) 35%, transparent)"}`,
+                          padding: "3px 10px",
+                          borderRadius: 999,
                           cursor: "pointer",
-                          fontWeight: 700,
+                          fontWeight: 600,
                           display: "flex",
                           alignItems: "center",
                           gap: 4
@@ -1287,16 +1288,16 @@ export default function ActivitiesPage() {
               </div>
 
               {activeActivity?.cancelledDates?.includes(selectedDate) ? (
-                <div className="glass" style={{ padding: "48px 24px", textAlign: "center", border: "1px solid rgba(239,68,68,0.25)", background: "rgba(239,68,68,0.02)" }}>
+                <div className="glass" style={{ padding: "48px 24px", textAlign: "center", border: "1px solid color-mix(in srgb, var(--red) 30%, transparent)", background: "var(--red-bg)" }}>
                   <AlertTriangle size={48} className="text-[var(--red)]" style={{ margin: "0 auto 16px" }} />
-                  <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--red)", marginBottom: 8 }}>Séance Annulée</h3>
-                  <p style={{ color: "var(--muted)", maxWidth: 460, margin: "0 auto 20px", fontSize: 13, lineHeight: 1.6 }}>
-                    Cette séance a été annulée pour le <strong>{formatDate(selectedDate)}</strong>. Elle est exclue de tous les calculs d'assiduité et d'engagement des membres.
+                  <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--red)", marginBottom: 8 }}>Séance annulée</h3>
+                  <p style={{ color: "var(--cream-dim)", maxWidth: 460, margin: "0 auto 20px", fontSize: 13.5, lineHeight: 1.6 }}>
+                    Cette séance a été annulée pour le <strong>{formatDate(selectedDate)}</strong>. Elle est exclue de tous les calculs d&apos;assiduité et d&apos;engagement des membres.
                   </p>
                   {isLeader && (
                     <button 
                       className="btn btn-outline btn-sm" 
-                      style={{ color: "var(--green)", borderColor: "rgba(16,185,129,0.3)", background: "rgba(16,185,129,0.05)", margin: "0 auto" }}
+                      style={{ color: "var(--green)", borderColor: "color-mix(in srgb, var(--green) 35%, transparent)", background: "var(--surface-solid)", margin: "0 auto" }}
                       onClick={async () => {
                         if (!selectedActivityId || !activeActivity) return;
                         const currentCancelled = activeActivity.cancelledDates || [];
@@ -1307,7 +1308,7 @@ export default function ActivitiesPage() {
                         await saveActivities(updatedActs);
                       }}
                     >
-                      <CheckCircle2 size={12} className="text-[var(--green)]" /> Réactiver cette Séance
+                      <CheckCircle2 size={14} className="text-[var(--green)]" /> Réactiver cette séance
                     </button>
                   )}
                 </div>
@@ -1315,29 +1316,29 @@ export default function ActivitiesPage() {
                 <>
                   {/* Stats & Actions */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 4px", flexWrap: "wrap", gap: 12 }}>
-                    <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>
+                    <div style={{ fontSize: 13.5, color: "var(--muted)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
                       {presenceFilter === "absent" ? "Absences : " : "Présences : "}
-                      <span className={presenceFilter === "absent" ? "text-[var(--red)]" : "text-[var(--green)]"} style={{ fontWeight: 800 }}>
+                      <span className={presenceFilter === "absent" ? "text-[var(--red)]" : "text-[var(--green)]"} style={{ fontWeight: 700 }}>
                         {presenceFilter === "absent" 
                           ? activeMembersOnDate.filter(m => !m.attendance[selectedActivityId || ""]?.[selectedDate]).length
                           : activeMembersOnDate.filter(m => m.attendance[selectedActivityId || ""]?.[selectedDate]).length
                         }
                       </span> sur <span style={{ color: "var(--cream)" }}>{activeMembersOnDate.length}</span> brebis
                     </div>
-                    <div style={{ display: "flex", gap: 10 }}>
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                       <button 
                         className="btn btn-subtle btn-sm" 
-                        style={{ fontSize: 11, height: 32 }}
+                        style={{ fontSize: 12.5, minHeight: 38 }}
                         onClick={() => handleBatchAttendance(true)}
                       >
-                        <CheckCircle2 size={12} className="text-[var(--green)]" /> Tous Présents
+                        <CheckCircle2 size={14} className="text-[var(--green)]" /> Tous présents
                       </button>
                       <button 
                         className="btn btn-subtle btn-sm" 
-                        style={{ fontSize: 11, height: 32, border: "1px solid rgba(255, 100, 100, 0.15)", color: "var(--red)" }}
+                        style={{ fontSize: 12.5, minHeight: 38, border: "1px solid color-mix(in srgb, var(--red) 25%, transparent)", color: "var(--red)" }}
                         onClick={() => handleBatchAttendance(false)}
                       >
-                        <XCircle size={12} className="text-[var(--red)]" /> Tout effacer
+                        <XCircle size={14} className="text-[var(--red)]" /> Tout effacer
                       </button>
                     </div>
                   </div>
@@ -1349,51 +1350,44 @@ export default function ActivitiesPage() {
                       return (
                         <div 
                           key={m.id} 
-                          className={`arch-card glass activity-attendance-card ${isPresent ? "is-present hover-glow" : "is-absent"}`}
+                          className={`arch-card glass activity-attendance-card ${isPresent ? "is-present" : "is-absent"}`}
                           onClick={() => toggleAttendance(m.id, selectedActivityId!, selectedDate)}
                           style={{ 
-                            padding: "18px 24px", display: "flex", flexDirection: "column", gap: 12, 
-                            cursor: "pointer", transition: "all 0.3s ease",
-                            border: isPresent ? "1px solid rgba(0, 255, 136, 0.35)" : "1px solid rgba(212, 175, 55, 0.15)",
-                            background: isPresent ? "rgba(0, 255, 136, 0.04)" : "var(--card)",
-                            boxShadow: isPresent ? "0 0 20px rgba(0, 255, 136, 0.08)" : "none"
+                            padding: "16px 20px", display: "flex", flexDirection: "column", gap: 12, 
+                            cursor: "pointer", transition: "all 0.2s ease",
+                            border: isPresent ? "1px solid color-mix(in srgb, var(--green) 42%, var(--border))" : "1px solid var(--border)",
+                            background: isPresent ? "color-mix(in srgb, var(--green-bg) 55%, var(--surface-solid))" : "var(--surface-solid)"
                           }}
                         >
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                               <div className="avatar" style={{ 
-                                width: 36, height: 36, fontSize: 12, fontWeight: 700,
-                                background: isPresent ? "rgba(0, 200, 100, 0.18)" : "linear-gradient(135deg, #171412, #4d443d)",
-                                border: `1px solid ${isPresent ? "var(--green)" : "rgba(212,175,55,0.2)"}`,
-                                color: "#fffaf4",
-                                WebkitTextFillColor: "#fffaf4"
+                                width: 38, height: 38, fontSize: 13, fontWeight: 700,
+                                background: isPresent ? "var(--green-bg)" : "var(--tint)",
+                                border: `1px solid ${isPresent ? "color-mix(in srgb, var(--green) 35%, transparent)" : "color-mix(in srgb, var(--accent) 25%, transparent)"}`,
+                                color: isPresent ? "var(--green)" : "var(--accent)"
                               }}>
                                 {m.firstName[0]}{m.lastName[0]}
                               </div>
                               <div>
-                                <div style={{ fontWeight: 700, fontSize: 14, color: isPresent ? "var(--cream)" : "var(--cream-dim)" }}>{m.firstName} {m.lastName}</div>
-                                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-                                  Assiduité: <span style={{ color: "var(--gold-light)", fontWeight: 700 }}>{calculateEngagement(m)}%</span>
+                                <div style={{ fontWeight: 700, fontSize: 14.5, color: "var(--cream)" }}>{m.firstName} {m.lastName}</div>
+                                <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+                                  Assiduité : <span style={{ color: "var(--accent)", fontWeight: 700 }}>{calculateEngagement(m)}%</span>
                                 </div>
                               </div>
                             </div>
                             <div className={`attendance-switch ${isPresent ? "is-on" : ""}`} style={{ 
-                              width: 46, height: 22, borderRadius: 11, position: "relative",
-                              background: isPresent
-                                ? "linear-gradient(180deg, rgba(143, 166, 147, 0.95), rgba(85, 115, 60, 0.9))"
-                                : "linear-gradient(180deg, rgba(221, 223, 224, 0.24), rgba(221, 223, 224, 0.12))",
-                              transition: "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
-                              border: `1px solid ${isPresent ? "rgba(143, 166, 147, 0.72)" : "rgba(221, 223, 224, 0.42)"}`,
-                              boxShadow: isPresent
-                                ? "0 0 0 1px rgba(143, 166, 147, 0.18), 0 8px 18px rgba(0,0,0,0.28)"
-                                : "inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 18px rgba(0,0,0,0.24)"
+                              width: 46, height: 24, borderRadius: 999, position: "relative",
+                              background: isPresent ? "var(--green)" : "var(--surface-soft)",
+                              transition: "all 0.2s ease",
+                              border: `1px solid ${isPresent ? "var(--green)" : "var(--control-border)"}`
                             }}>
                               <div className="attendance-switch-knob" style={{ 
-                                position: "absolute", top: 2, left: isPresent ? 26 : 2,
-                                width: 16, height: 16, borderRadius: "50%",
-                                background: isPresent ? "#f0f1f1" : "#f7f3ec",
-                                boxShadow: "0 2px 8px rgba(0,0,0,0.42), 0 0 0 1px rgba(255,255,255,0.32)",
-                                transition: "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)"
+                                position: "absolute", top: 2, left: isPresent ? 24 : 2,
+                                width: 18, height: 18, borderRadius: "50%",
+                                background: "#ffffff",
+                                boxShadow: "0 1px 3px rgba(0,0,0,0.22)",
+                                transition: "all 0.2s ease"
                               }} />
                             </div>
                           </div>
@@ -1426,15 +1420,16 @@ export default function ActivitiesPage() {
                                       await supabase.from("members").update({ attendance: nextAttendance }).eq("id", m.id);
                                     }}
                                     style={{
-                                      padding: "3px 9px",
-                                      borderRadius: 6,
-                                      fontSize: 11,
-                                      fontWeight: 700,
+                                      minHeight: 34,
+                                      padding: "4px 12px",
+                                      borderRadius: 8,
+                                      fontSize: 12,
+                                      fontWeight: 600,
                                       cursor: "pointer",
-                                      border: isSubSelected ? "1px solid var(--gold)" : "1px solid rgba(212,175,55,0.18)",
-                                      background: isSubSelected ? "var(--gold-glow)" : "transparent",
-                                      color: isSubSelected ? "var(--gold-light)" : "var(--muted)",
-                                      transition: "all 0.2s"
+                                      border: isSubSelected ? "1px solid var(--accent)" : "1px solid var(--border)",
+                                      background: isSubSelected ? "var(--tint)" : "var(--surface-solid)",
+                                      color: isSubSelected ? "var(--accent)" : "var(--cream-dim)",
+                                      transition: "all 0.18s ease"
                                     }}
                                   >
                                     {sub.label}
@@ -1447,18 +1442,18 @@ export default function ActivitiesPage() {
                           {/* Comment section */}
                           {!isPresent && (
                             <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }} onClick={e => e.stopPropagation()}>
-                              <div style={{ fontSize: 10, color: "var(--gold-light)", fontWeight: 600 }}>Motif d'absence (ex: Maladie, Voyage, Travail)</div>
+                              <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>Motif d&apos;absence (ex : Maladie, Voyage, Travail)</div>
                               <input 
                                 className="input"
                                 value={comment}
                                 onChange={e => saveAttendanceComment(m.id, selectedActivityId!, selectedDate, e.target.value)}
                                 placeholder="Renseigner le motif d'absence..."
                                 style={{ 
-                                  height: 32, 
-                                  fontSize: 11,
-                                  background: "var(--bg-deep)",
-                                  borderColor: "rgba(212, 175, 55, 0.15)",
-                                  padding: "4px 10px",
+                                  height: 38, 
+                                  fontSize: 13,
+                                  background: "var(--surface-soft)",
+                                  borderColor: "var(--border)",
+                                  padding: "6px 12px",
                                   width: "100%",
                                   color: "var(--cream)",
                                   outline: "none",
@@ -1519,12 +1514,12 @@ export default function ActivitiesPage() {
                     style={{ padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer" }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
-                      <div className="avatar" style={{ width: 36, height: 36, background: "linear-gradient(135deg, #171412, #4d443d)", border: `1px solid ${color}`, color: "#fffaf4", WebkitTextFillColor: "#fffaf4" }}>
+                      <div className="avatar" style={{ width: 38, height: 38, background: "var(--tint)", border: `1.5px solid ${color}`, color: "var(--accent)", fontWeight: 700 }}>
                         {m.firstName[0]}{m.lastName[0]}
                       </div>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 14 }}>{m.firstName} {m.lastName}</div>
-                        <div style={{ fontSize: 11, color: "var(--muted)" }}>{m.status} · Engagement: <span style={{ color: color, fontWeight: 700 }}>{engagement}%</span></div>
+                        <div style={{ fontWeight: 600, fontSize: 14.5, color: "var(--cream)" }}>{m.firstName} {m.lastName}</div>
+                        <div style={{ fontSize: 12.5, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>{m.status} · Engagement : <span style={{ color: color, fontWeight: 700 }}>{engagement}%</span></div>
                       </div>
                     </div>
                     <div style={{ color: "var(--muted)" }}>
@@ -1533,24 +1528,24 @@ export default function ActivitiesPage() {
                   </div>
 
                   {isExpanded && (
-                    <div style={{ padding: "20px", borderTop: "1px solid var(--border)", background: "var(--bg-deep)" }}>
+                    <div style={{ padding: "20px", borderTop: "1px solid var(--border)", background: "var(--surface-soft)" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 15 }}>
                         {activeActivitiesForPeriod.map(act => {
                           const dates = filterElapsedDateKeys(activityDates[act.id] || []);
                           const nonCancelledDates = dates.filter(d => !act.cancelledDates?.includes(d));
                           const presentCount = nonCancelledDates.filter(d => m.attendance[act.id]?.[d]).length;
                           const rate = nonCancelledDates.length === 0 ? 0 : Math.round((presentCount / nonCancelledDates.length) * 100);
-                          const rateColor = rate >= 75 ? "var(--green)" : rate >= 45 ? "var(--gold)" : "var(--red)";
+                          const rateColor = rate >= 75 ? "var(--green)" : rate >= 45 ? "var(--orange)" : "var(--red)";
 
                           return (
-                            <div key={act.id} className="glass-compact" style={{ background: "var(--surface)" }}>
+                            <div key={act.id} className="glass-compact" style={{ background: "var(--surface-solid)", border: "1px solid var(--border)" }}>
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                                 <div>
                                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--gold)" }}>{act.name}</div>
-                                    <div style={{ fontSize: 10, fontWeight: 800, color: rateColor, padding: "2px 6px", background: "var(--bg-deep)", borderRadius: 4 }}>{rate}%</div>
+                                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--cream)" }}>{act.name}</div>
+                                    <div style={{ fontSize: 12, fontWeight: 700, color: rateColor, padding: "2px 8px", background: "var(--surface-soft)", borderRadius: 999, fontVariantNumeric: "tabular-nums" }}>{rate}%</div>
                                   </div>
-                                  <div style={{ fontSize: 10, color: "var(--muted)" }}>
+                                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
                                     {act.noFixedHours 
                                       ? `Horaires variables · ${act.location}` 
                                       : `${act.startTime} - ${act.endTime} · ${act.location}`
@@ -1568,14 +1563,14 @@ export default function ActivitiesPage() {
                                       key={date}
                                       onClick={() => toggleAttendance(m.id, act.id, date)}
                                       style={{ 
-                                        width: 28, height: 28, borderRadius: 6, fontSize: 9,
+                                        width: 34, height: 34, borderRadius: 8, fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums",
                                         display: "flex", alignItems: "center", justifyContent: "center",
-                                        cursor: "pointer", transition: "all 0.2s",
-                                        background: isPresent ? "var(--green-glow)" : "var(--bg-deep)",
+                                        cursor: "pointer", transition: "all 0.18s ease",
+                                        background: isPresent ? "var(--green-bg)" : "var(--surface-soft)",
                                         border: comment 
-                                          ? "1.5px solid var(--gold)" 
+                                          ? "1.5px solid var(--accent)" 
                                           : `1px solid ${isPresent ? "var(--green)" : "var(--border)"}`,
-                                        color: isPresent ? "var(--green)" : (comment ? "var(--gold-light)" : "var(--muted)"),
+                                        color: isPresent ? "var(--green)" : (comment ? "var(--accent)" : "var(--cream-dim)"),
                                         position: "relative"
                                       }}
                                       title={`${date}${comment ? `\nNote : ${comment}` : ""}`}
@@ -1583,9 +1578,9 @@ export default function ActivitiesPage() {
                                       {date.split('-')[2]}
                                       {comment && (
                                         <span style={{ 
-                                          position: "absolute", top: 2, right: 2, 
-                                          width: 4, height: 4, borderRadius: "50%", 
-                                          background: "var(--gold)" 
+                                          position: "absolute", top: 3, right: 3, 
+                                          width: 5, height: 5, borderRadius: "50%", 
+                                          background: "var(--accent)" 
                                         }} />
                                       )}
                                     </div>
@@ -1607,20 +1602,20 @@ export default function ActivitiesPage() {
             /* BY YEAR ANNUAL TABLE VIEW */
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               {/* Warning on Mobile */}
-              <div className="annual-table-mobile-warning glass" style={{ padding: 40, textAlign: "center", border: "1px solid rgba(212, 175, 55, 0.15)" }}>
+              <div className="annual-table-mobile-warning glass" style={{ padding: 40, textAlign: "center", border: "1px solid var(--border)" }}>
                 <AlertTriangle size={48} className="text-[var(--gold)]" style={{ margin: "0 auto 20px" }} />
                 <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--cream)", marginBottom: 10 }}>
                   Écran trop étroit
                 </h3>
                 <p style={{ color: "var(--muted)", maxWidth: 460, margin: "0 auto" }}>
-                  La vue sous forme de tableau annuel nécessite un espace d'affichage important et n'est disponible que sur ordinateur ou grand écran. Veuillez utiliser la vue « Faire l'Appel » ou « Suivi Global (Par Membre) » sur mobile.
+                  La vue sous forme de tableau annuel nécessite un espace d&apos;affichage important et n&apos;est disponible que sur ordinateur ou grand écran. Veuillez utiliser la vue « Faire l&apos;Appel » ou « Suivi Global (Par Membre) » sur mobile.
                 </p>
               </div>
 
               {/* Desktop Content */}
               <div ref={presentationRef} className={`annual-table-desktop-only ${isPresentationMode ? "presentation-mode" : ""}`} style={{ display: "flex", flexDirection: "column", gap: 20, width: "100%" }}>
                 {/* Controls */}
-                <div className="glass" style={{ padding: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, alignItems: "end", border: "1px solid rgba(212, 175, 55, 0.15)" }}>
+                <div className="glass" style={{ padding: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, alignItems: "end", border: "1px solid var(--border)" }}>
                   <div>
                     <label className="form-label" style={{ marginBottom: 8 }}>Activité</label>
                     <CustomSelect
@@ -1653,16 +1648,16 @@ export default function ActivitiesPage() {
                       onClick={togglePresentationMode}
                       className="btn btn-outline w-full"
                       style={{ 
-                        height: 42, 
+                        minHeight: 44, 
                         display: "flex", 
                         alignItems: "center", 
                         justifyContent: "center", 
                         gap: 8,
-                        borderColor: isPresentationMode ? "var(--red)" : "rgba(212, 175, 55, 0.3)",
-                        background: isPresentationMode ? "rgba(239, 68, 68, 0.1)" : "rgba(212, 175, 55, 0.05)",
-                        color: isPresentationMode ? "var(--red)" : "var(--gold)",
-                        fontSize: 13,
-                        fontWeight: 700
+                        borderColor: isPresentationMode ? "var(--red)" : "var(--border)",
+                        background: isPresentationMode ? "var(--red-bg)" : "var(--surface-soft)",
+                        color: isPresentationMode ? "var(--red)" : "var(--cream-dim)",
+                        fontSize: 13.5,
+                        fontWeight: 600
                       }}
                     >
                       {isPresentationMode ? (
@@ -1680,20 +1675,20 @@ export default function ActivitiesPage() {
 
                 {/* Table section */}
                 {!selectedActivityId || !activeActivity ? (
-                  <div className="glass" style={{ padding: 60, textAlign: "center", border: "1px solid rgba(212, 175, 55, 0.15)" }}>
-                    <Calendar size={48} className="text-[var(--gold)]" style={{ opacity: 0.2, margin: "0 auto 20px" }} />
+                  <div className="glass" style={{ padding: 60, textAlign: "center", border: "1px solid var(--border)" }}>
+                    <Calendar size={48} className="text-[var(--gold)]" style={{ opacity: 0.25, margin: "0 auto 20px" }} />
                     <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--cream)", marginBottom: 10 }}>
                       Aucune activité sélectionnée
                     </h3>
                   </div>
                 ) : allYearDates.length === 0 ? (
-                  <div className="glass" style={{ padding: 60, textAlign: "center", border: "1px solid rgba(212, 175, 55, 0.15)" }}>
-                    <Calendar size={48} className="text-[var(--gold)]" style={{ opacity: 0.2, margin: "0 auto 20px" }} />
+                  <div className="glass" style={{ padding: 60, textAlign: "center", border: "1px solid var(--border)" }}>
+                    <Calendar size={48} className="text-[var(--gold)]" style={{ opacity: 0.25, margin: "0 auto 20px" }} />
                     <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--cream)", marginBottom: 10 }}>
                       Aucune séance planifiée pour {selectedYear}
                     </h3>
                     <p style={{ color: "var(--muted)", maxWidth: 460, margin: "0 auto" }}>
-                      Cette activité commence le {formatDate(activeActivity.startDate || "2026-03-29")}. Il n'y a pas d'occurrences pour le jour de la semaine configuré sur cette période.
+                      Cette activité commence le {formatDate(activeActivity.startDate || "2026-03-29")}. Il n&apos;y a pas d&apos;occurrences pour le jour de la semaine configuré sur cette période.
                     </p>
                   </div>
                 ) : (
@@ -1703,16 +1698,16 @@ export default function ActivitiesPage() {
                       <thead>
                         {/* Row 1: Months */}
                         <tr>
-                          <th rowSpan={2} style={{ width: 220, minWidth: 220, borderBottom: "2px solid rgba(212, 175, 55, 0.2)" }}>Membres ({alphabeticalMembers.length})</th>
+                          <th rowSpan={2} style={{ width: 220, minWidth: 220, borderBottom: "2px solid var(--border)" }}>Membres ({alphabeticalMembers.length})</th>
                           {datesByMonthForYear.map((m, idx) => (
                             <th 
                               key={m.monthName} 
                               colSpan={m.dates.length}
                               className={m.monthIndex % 2 === 0 ? "month-header-even" : "month-header-odd"}
                               style={{ 
-                                borderBottom: "2px solid rgba(212, 175, 55, 0.2)",
-                                borderRight: idx < datesByMonthForYear.length - 1 ? "2px solid rgba(212, 175, 55, 0.15)" : "none",
-                                fontSize: 12
+                                borderBottom: "1px solid var(--border)",
+                                borderRight: idx < datesByMonthForYear.length - 1 ? "2px solid var(--border)" : "none",
+                                fontSize: 12.5
                               }}
                             >
                               {m.monthName}
@@ -1731,7 +1726,7 @@ export default function ActivitiesPage() {
                                   key={date}
                                   className={`${m.monthIndex % 2 === 0 ? "month-header-even" : "month-header-odd"} ${isCancelled ? "header-cancelled" : ""}`}
                                   style={{
-                                    borderRight: isLastInMonth && !isLastMonth ? "2px solid rgba(212, 175, 55, 0.15)" : "1px solid rgba(212, 175, 55, 0.08)",
+                                    borderRight: isLastInMonth && !isLastMonth ? "2px solid var(--border)" : "1px solid var(--border-light)",
                                     minWidth: 50,
                                     width: 50,
                                     padding: "6px 2px"
@@ -1798,23 +1793,22 @@ export default function ActivitiesPage() {
                       <tbody>
                         {alphabeticalMembers.map(m => {
                           const { rate: annualRate, present: annualPresent, total: annualTotal } = calculateAnnualEngagement(m);
-                          const annualRateColor = annualRate >= 75 ? "var(--green)" : annualRate >= 45 ? "var(--gold-light)" : "var(--red)";
+                          const annualRateColor = annualRate >= 75 ? "var(--green)" : annualRate >= 45 ? "var(--orange)" : "var(--red)";
                           return (
                             <tr key={m.id}>
                               <td style={{ width: 220, minWidth: 220 }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                                   <div className="avatar" style={{ 
-                                    width: 24, height: 24, fontSize: 10, fontWeight: 700,
-                                    background: "linear-gradient(135deg, #171412, #4d443d)",
+                                    width: 28, height: 28, fontSize: 11, fontWeight: 700,
+                                    background: "var(--tint)",
                                     border: `1.5px solid ${annualRateColor}`,
-                                    color: "#fffaf4",
-                                    WebkitTextFillColor: "#fffaf4"
+                                    color: "var(--accent)"
                                   }}>
                                     {m.firstName[0]}{m.lastName[0]}
                                   </div>
                                   <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                    <span style={{ fontWeight: 600, fontSize: 13, color: "var(--cream)" }}>{m.firstName} {m.lastName}</span>
-                                    <span style={{ display: "block", fontSize: 9, color: "var(--muted)", marginTop: 1 }}>
+                                    <span style={{ fontWeight: 600, fontSize: 13.5, color: "var(--cream)" }}>{m.firstName} {m.lastName}</span>
+                                    <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
                                       Assiduité : <span style={{ color: annualRateColor, fontWeight: 700 }}>{annualRate}%</span> ({annualPresent}/{annualTotal})
                                     </span>
                                   </div>
@@ -1837,10 +1831,10 @@ export default function ActivitiesPage() {
                                         key={date}
                                         className={monthGrp.monthIndex % 2 === 0 ? "month-group-even" : "month-group-odd"}
                                         style={{
-                                          borderRight: isLastInMonth && !isLastMonth ? "2px solid rgba(212, 175, 55, 0.15)" : "1px solid rgba(212, 175, 55, 0.08)",
+                                          borderRight: isLastInMonth && !isLastMonth ? "2px solid var(--border)" : "1px solid var(--border-light)",
                                           color: "var(--muted)",
-                                          fontSize: 10,
-                                          opacity: 0.4,
+                                          fontSize: 12,
+                                          opacity: 0.45,
                                           userSelect: "none"
                                         }}
                                         title="Non inscrit à cette date"
@@ -1856,15 +1850,15 @@ export default function ActivitiesPage() {
                                         key={date}
                                         className="cell-cancelled"
                                         style={{
-                                          borderRight: isLastInMonth && !isLastMonth ? "2px solid rgba(212, 175, 55, 0.15)" : "1px solid rgba(212, 175, 55, 0.08)",
+                                          borderRight: isLastInMonth && !isLastMonth ? "2px solid var(--border)" : "1px solid var(--border-light)",
                                           color: "var(--red)",
-                                          fontSize: 10,
-                                          opacity: 0.6,
+                                          fontSize: 11,
+                                          opacity: 0.7,
                                           userSelect: "none"
                                         }}
                                         title="Séance annulée"
                                       >
-                                        ❌
+                                        ✕
                                       </td>
                                     );
                                   }
@@ -1874,7 +1868,7 @@ export default function ActivitiesPage() {
                                       key={date}
                                       className={monthGrp.monthIndex % 2 === 0 ? "month-group-even" : "month-group-odd"}
                                       style={{
-                                        borderRight: isLastInMonth && !isLastMonth ? "2px solid rgba(212, 175, 55, 0.15)" : "1px solid rgba(212, 175, 55, 0.08)",
+                                        borderRight: isLastInMonth && !isLastMonth ? "2px solid var(--border)" : "1px solid var(--border-light)",
                                         cursor: "pointer"
                                       }}
                                       onClick={() => toggleAttendance(m.id, selectedActivityId!, date)}
@@ -1890,23 +1884,23 @@ export default function ActivitiesPage() {
                                       >
                                         <div 
                                           style={{
-                                            width: 18,
-                                            height: 18,
+                                            width: 20,
+                                            height: 20,
                                             borderRadius: "50%",
                                             border: isPresent
                                               ? "2px solid var(--green)"
                                               : isOnline
-                                                ? "2px solid rgba(80, 160, 240, 0.55)"
-                                                : "2px solid rgba(212, 175, 55, 0.3)",
+                                                ? "2px solid var(--sky)"
+                                                : "2px solid var(--control-border)",
                                             background: isPresent
                                               ? "var(--green)"
                                               : isOnline
-                                                ? "rgba(80, 160, 240, 0.12)"
+                                                ? "var(--sky-bg)"
                                                 : "transparent",
                                             display: "flex",
                                             alignItems: "center",
                                             justifyContent: "center",
-                                            transition: "all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)"
+                                            transition: "all 0.18s ease"
                                           }}
                                           title={
                                             isPresent
@@ -1923,10 +1917,10 @@ export default function ActivitiesPage() {
                                           }
                                         >
                                           {isPresent && (
-                                            <CheckCircle2 size={10} style={{ color: "var(--bg)", strokeWidth: 3 }} />
+                                            <CheckCircle2 size={11} style={{ color: "#ffffff", strokeWidth: 3 }} />
                                           )}
                                           {isOnline && (
-                                            <span style={{ fontSize: 9, color: "var(--blue, #60a5fa)", lineHeight: 1 }} aria-label="En ligne">
+                                            <span style={{ fontSize: 10, color: "var(--sky)", lineHeight: 1 }} aria-label="En ligne">
                                               🌐
                                             </span>
                                           )}
@@ -1948,42 +1942,42 @@ export default function ActivitiesPage() {
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: 12,
+                      gap: 14,
                       flexWrap: "wrap",
-                      fontSize: 10.5,
-                      color: "var(--muted)",
-                      padding: "4px 10px",
-                      background: "rgba(255, 255, 255, 0.02)",
-                      border: "1px solid rgba(212, 175, 55, 0.12)",
-                      borderRadius: 20,
+                      fontSize: 12.5,
+                      color: "var(--cream-dim)",
+                      padding: "6px 14px",
+                      background: "var(--surface-solid)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 999,
                       width: "fit-content",
-                      marginTop: -10
+                      marginTop: -6
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 5 }} title="Présentiel (Culte 1 et/ou 2)">
-                      <div style={{ width: 12, height: 12, borderRadius: "50%", background: "var(--green)", border: "1.5px solid var(--green)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                        <CheckCircle2 size={7} style={{ color: "var(--bg)", strokeWidth: 3 }} />
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }} title="Présentiel (Culte 1 et/ou 2)">
+                      <div style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--green)", border: "1.5px solid var(--green)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <CheckCircle2 size={9} style={{ color: "#ffffff", strokeWidth: 3 }} />
                       </div>
                       <span>Présentiel</span>
                     </div>
                     {isCulteActivity(selectedActivityId, activeActivity?.name) && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 5 }} title="Culte en ligne (non comptabilisé en présentiel)">
-                        <div style={{ width: 12, height: 12, borderRadius: "50%", background: "rgba(80, 160, 240, 0.15)", border: "1.5px solid rgba(80, 160, 240, 0.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <span style={{ fontSize: 7, lineHeight: 1 }}>🌐</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }} title="Culte en ligne (non comptabilisé en présentiel)">
+                        <div style={{ width: 14, height: 14, borderRadius: "50%", background: "var(--sky-bg)", border: "1.5px solid var(--sky)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <span style={{ fontSize: 9, lineHeight: 1 }}>🌐</span>
                         </div>
                         <span>En ligne</span>
                       </div>
                     )}
-                    <div style={{ display: "flex", alignItems: "center", gap: 5 }} title="Non pointé ou absent">
-                      <div style={{ width: 12, height: 12, borderRadius: "50%", border: "1.5px solid rgba(212, 175, 55, 0.35)" }} />
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }} title="Non pointé ou absent">
+                      <div style={{ width: 14, height: 14, borderRadius: "50%", border: "1.5px solid var(--control-border)" }} />
                       <span>Absent</span>
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 4 }} title="Non inscrit à cette date">
-                      <span style={{ opacity: 0.5 }}>–</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5 }} title="Non inscrit à cette date">
+                      <span style={{ opacity: 0.6 }}>–</span>
                       <span>Non inscrit</span>
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 4 }} title="Séance annulée">
-                      <span style={{ color: "var(--red)", fontSize: 8 }}>❌</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5 }} title="Séance annulée">
+                      <span style={{ color: "var(--red)", fontWeight: 700 }}>✕</span>
                       <span>Annulé</span>
                     </div>
                   </div>
@@ -1996,10 +1990,10 @@ export default function ActivitiesPage() {
       )}
 
       {activeTab === "schedule" && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 15 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
           {activities.length === 0 ? (
             <div className="glass" style={{ gridColumn: "1/-1", padding: 60, textAlign: "center" }}>
-              <Calendar size={48} style={{ color: "var(--gold)", opacity: 0.2, marginBottom: 20 }} />
+              <Calendar size={48} style={{ color: "var(--gold)", opacity: 0.25, marginBottom: 20 }} />
               <h3 style={{ color: "var(--cream)", marginBottom: 10 }}>Aucune activité planifiée</h3>
               <p style={{ color: "var(--muted)", marginBottom: 20 }}>Commencez par ajouter les activités de votre bergerie.</p>
               <button className="btn btn-primary" onClick={() => setIsAddModalOpen(true)}>
@@ -2008,14 +2002,14 @@ export default function ActivitiesPage() {
             </div>
           ) : (
             activities.map(act => (
-              <div key={act.id} className="glass" style={{ position: "relative", padding: 20 }}>
-                <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, background: "var(--gold)" }} />
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 15 }}>
+              <div key={act.id} className="glass" style={{ position: "relative", padding: 20, border: "1px solid var(--border)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14, gap: 12 }}>
                   <div>
-                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--cream)" }}>{act.name}</h3>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--cream)", margin: 0 }}>{act.name}</h3>
                   </div>
-                  <div style={{ display: "flex", gap: 8 }}>
+                  <div style={{ display: "flex", gap: 6 }}>
                     <button 
+                      type="button"
                       className="btn-icon" 
                       onClick={() => {
                         setEditingActivityId(act.id);
@@ -2030,27 +2024,28 @@ export default function ActivitiesPage() {
                         setNoFixedHours(!!act.noFixedHours);
                         setIsAddModalOpen(true);
                       }}
+                      title="Modifier"
                     >
-                      <Pencil size={14} style={{ color: "var(--gold-light)" }} />
+                      <Pencil size={15} style={{ color: "var(--accent)" }} />
                     </button>
                     {act.id !== "culte" && (
-                    <button className="btn-icon" onClick={() => saveActivities(activities.filter(a => a.id !== act.id))}>
-                      <Trash2 size={14} style={{ color: "var(--red)" }} />
+                    <button type="button" className="btn-icon btn-icon-red" onClick={() => saveActivities(activities.filter(a => a.id !== act.id))} title="Supprimer">
+                      <Trash2 size={15} />
                     </button>
                     )}
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--muted)" }}>
-                    <Calendar size={14} style={{ color: "var(--gold)" }} />
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--cream-dim)" }}>
+                    <Calendar size={15} style={{ color: "var(--accent)" }} />
                     <span>{getDaysLabel(act)}</span>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--muted)" }}>
-                    <Clock size={14} style={{ color: "var(--gold)" }} />
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--cream-dim)" }}>
+                    <Clock size={15} style={{ color: "var(--accent)" }} />
                     <span>{act.noFixedHours ? "Horaires variables / Sans heure fixe" : `${act.startTime} - ${act.endTime}`}</span>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "var(--muted)" }}>
-                    <MapPin size={14} style={{ color: "var(--gold)" }} />
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--cream-dim)" }}>
+                    <MapPin size={15} style={{ color: "var(--accent)" }} />
                     <span>{act.location}</span>
                   </div>
                 </div>
@@ -2072,46 +2067,46 @@ export default function ActivitiesPage() {
             <>
               <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                 {/* Dashboard Summary */}
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(160px, 100%), 1fr))", gap: "clamp(10px, 2vw, 15px)" }}>
-                  <div className="glass" style={{ padding: 20, textAlign: "center", borderTop: "3px solid var(--gold)" }}>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Taux Global</div>
-                    <div style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 800, color: "var(--gold)" }}>{Math.round(stats.globalRate)}%</div>
-                    <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>Assiduité moyenne</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "clamp(10px, 2vw, 15px)" }}>
+                  <div className="glass" style={{ padding: 20, textAlign: "center", border: "1px solid var(--border)" }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>Taux global</div>
+                    <div style={{ fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 700, color: "var(--accent)", fontVariantNumeric: "tabular-nums" }}>{Math.round(stats.globalRate)}%</div>
+                    <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>Assiduité moyenne</div>
                   </div>
-                  <div className="glass" style={{ padding: 20, textAlign: "center", borderTop: "3px solid var(--green)" }}>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Engagement Élevé</div>
-                    <div style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 800, color: "var(--green)" }}>{stats.engagementLevels.high}</div>
-                    <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>Membres actifs ({">"}80%)</div>
+                  <div className="glass" style={{ padding: 20, textAlign: "center", border: "1px solid var(--border)" }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>Engagement élevé</div>
+                    <div style={{ fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 700, color: "var(--green)", fontVariantNumeric: "tabular-nums" }}>{stats.engagementLevels.high}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>Membres actifs ({">"}80%)</div>
                   </div>
-                  <div className="glass" style={{ padding: 20, textAlign: "center", borderTop: "3px solid var(--red)" }}>
-                    <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Attention Requise</div>
-                    <div style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 800, color: "var(--red)" }}>{stats.engagementLevels.low}</div>
-                    <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>Engagement faible ({"<"}50%)</div>
+                  <div className="glass" style={{ padding: 20, textAlign: "center", border: "1px solid var(--border)" }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>Attention requise</div>
+                    <div style={{ fontSize: "clamp(24px, 4vw, 32px)", fontWeight: 700, color: "var(--red)", fontVariantNumeric: "tabular-nums" }}>{stats.engagementLevels.low}</div>
+                    <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>Engagement faible ({"<"}50%)</div>
                   </div>
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: "clamp(12px, 2vw, 20px)" }}>
                   {/* Activities Performance */}
-                  <div className="glass" style={{ padding: 25 }}>
-                    <h3 style={{ fontSize: 15, color: "var(--cream)", marginBottom: 20, display: "flex", alignItems: "center", gap: 10 }}>
-                      <TrendingUp size={18} style={{ color: "var(--gold)" }} /> Performance par Activité
+                  <div className="glass" style={{ padding: 24, border: "1px solid var(--border)" }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--cream)", marginBottom: 20, display: "flex", alignItems: "center", gap: 10 }}>
+                      <TrendingUp size={18} style={{ color: "var(--accent)" }} /> Performance par activité
                     </h3>
                     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
                       {stats.activityRates.map((act, i) => {
                         const rate = act.rate;
                         return (
                           <div key={i}>
-                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 8 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, marginBottom: 8 }}>
                               <span style={{ color: "var(--cream)", fontWeight: 500 }}>{act.name}</span>
-                              <span style={{ fontWeight: 700, color: rate > 70 ? "var(--green)" : rate > 40 ? "var(--gold)" : "var(--red)" }}>{Math.round(rate)}%</span>
+                              <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: rate > 70 ? "var(--green)" : rate > 40 ? "var(--orange)" : "var(--red)" }}>{Math.round(rate)}%</span>
                             </div>
-                            <div style={{ height: 8, background: "var(--bg-deep)", borderRadius: 4, overflow: "hidden" }}>
+                            <div style={{ height: 8, background: "var(--surface-soft)", borderRadius: 999, overflow: "hidden" }}>
                               <div style={{ 
                                 height: "100%", 
                                 width: `${rate}%`, 
-                                background: rate > 70 ? "var(--green)" : rate > 40 ? "var(--gold)" : "var(--red)",
-                                boxShadow: `0 0 10px ${rate > 70 ? "rgba(0,255,136,0.3)" : rate > 40 ? "rgba(255,215,0,0.2)" : "rgba(255,100,100,0.2)"}`,
-                                transition: "width 1s ease-out"
+                                background: rate > 70 ? "var(--green)" : rate > 40 ? "var(--orange)" : "var(--red)",
+                                borderRadius: 999,
+                                transition: "width 0.4s ease-out"
                               }} />
                             </div>
                           </div>
@@ -2163,24 +2158,24 @@ export default function ActivitiesPage() {
 
       {/* Add Activity Modal */}
       {typeof window !== "undefined" && isAddModalOpen && createPortal(
-        <div className="modal-overlay">
-          <div className="custom-modal fade-in">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 25 }}>
-              <h2 style={{ fontSize: "clamp(16px, 2.5vw, 20px)", color: "var(--gold)" }}>
-                {editingActivityId ? "Modifier l'Activité" : "Nouvelle Activité"}
+        <div className="modal-overlay" onClick={() => setIsAddModalOpen(false)}>
+          <div className="custom-modal fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: 500 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--cream)", margin: 0 }}>
+                {editingActivityId ? "Modifier l'activité" : "Nouvelle activité"}
               </h2>
-              <button onClick={() => setIsAddModalOpen(false)} className="btn-icon"><XCircle size={20} /></button>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className="btn-icon" aria-label="Fermer"><XCircle size={20} /></button>
             </div>
             
-            <form onSubmit={handleSaveActivity} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <form onSubmit={handleSaveActivity} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
-                <label className="label">NOM DE L'ACTIVITÉ (Texte)</label>
+                <label className="label">Nom de l&apos;activité</label>
                 <input className="input" required value={newActivity.name} onChange={e => setNewActivity({...newActivity, name: e.target.value})} placeholder="Réunion de prière, Séminaire..." />
               </div>
 
               <div>
                 <label className="label">Jours de la semaine</label>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
                   {["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"].map((d, i) => {
                     const isSelected = selectedDays.includes(i);
                     return (
@@ -2197,16 +2192,16 @@ export default function ActivitiesPage() {
                           }
                         }}
                         style={{
-                          height: 38,
-                          padding: "0 12px",
-                          borderRadius: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
+                          minHeight: 42,
+                          padding: "0 14px",
+                          borderRadius: 10,
+                          fontSize: 13,
+                          fontWeight: 600,
                           cursor: "pointer",
-                          transition: "all 0.2s",
-                          background: isSelected ? "var(--gold)" : "var(--bg-deep)",
-                          color: isSelected ? "var(--bg)" : "var(--muted)",
-                          border: `1px solid ${isSelected ? "transparent" : "rgba(212,175,55,0.15)"}`
+                          transition: "all 0.18s ease",
+                          background: isSelected ? "var(--action-bg)" : "var(--surface-soft)",
+                          color: isSelected ? "var(--action-ink)" : "var(--cream-dim)",
+                          border: `1px solid ${isSelected ? "var(--action-bg)" : "var(--border)"}`
                         }}
                       >
                         {d}
@@ -2216,15 +2211,15 @@ export default function ActivitiesPage() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 40 }}>
                 <input 
                   type="checkbox" 
                   id="noFixedHours" 
                   checked={noFixedHours} 
                   onChange={e => setNoFixedHours(e.target.checked)} 
-                  style={{ width: 16, height: 16, cursor: "pointer", accentColor: "var(--gold)" }}
+                  style={{ width: 18, height: 18, cursor: "pointer", accentColor: "var(--accent)" }}
                 />
-                <label htmlFor="noFixedHours" style={{ fontSize: 12, color: "var(--cream-dim)", cursor: "pointer", userSelect: "none" }}>
+                <label htmlFor="noFixedHours" style={{ fontSize: 13.5, fontWeight: 500, color: "var(--cream)", cursor: "pointer", userSelect: "none" }}>
                   Sans horaire fixe (heures variables)
                 </label>
               </div>
@@ -2243,12 +2238,12 @@ export default function ActivitiesPage() {
               )}
 
               <div>
-                <label className="label">LIEU</label>
+                <label className="label">Lieu</label>
                 <input className="input" value={newActivity.location} onChange={e => setNewActivity({...newActivity, location: e.target.value})} placeholder="Temple, Salle A..." />
               </div>
 
               <div>
-                <label className="label">Date de début de l'activité</label>
+                <label className="label">Date de début de l&apos;activité</label>
                 <CustomDatePicker
                   value={newActivity.startDate || "2026-03-29"}
                   onChange={(val) => setNewActivity({ ...newActivity, startDate: val })}
@@ -2256,7 +2251,7 @@ export default function ActivitiesPage() {
                 />
               </div>
 
-              <div style={{ marginTop: 10, display: "flex", gap: 12, justifyContent: "flex-end" }}>
+              <div style={{ marginTop: 8, display: "flex", gap: 12, justifyContent: "flex-end", flexWrap: "wrap" }}>
                 <button type="button" className="btn btn-outline" onClick={() => setIsAddModalOpen(false)}>Annuler</button>
                 <button type="submit" className="btn btn-primary">
                   {editingActivityId ? "Enregistrer les modifications" : "Enregistrer l'activité"}
@@ -2270,23 +2265,32 @@ export default function ActivitiesPage() {
 
       <style jsx>{`
         .label {
-          font-size: 11px; color: var(--muted); display: block; margin-bottom: 6px;
-          text-transform: uppercase; letter-spacing: 0.5px;
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--cream-dim);
+          display: block;
+          margin-bottom: 6px;
         }
         .input-minimal {
-          background: transparent; border: none; color: var(--on-light);
-          font-size: 13px; font-weight: 600; cursor: pointer; outline: none;
-          padding: 2px 4px; border-radius: 4px;
+          background: transparent;
+          border: none;
+          color: var(--cream);
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          outline: none;
+          padding: 2px 4px;
+          border-radius: 4px;
         }
-        .input-minimal:hover { background: rgba(35, 29, 25, 0.06); }
-        .input-minimal option { background: #fffaf4; color: var(--on-light); }
+        .input-minimal:hover { background: var(--surface-soft); }
+        .input-minimal option { background: var(--surface-solid); color: var(--cream); }
 
         .annual-table-container {
           width: 100%;
           max-height: clamp(400px, 65vh, 700px);
           overflow: auto;
-          border-radius: 12px;
-          border: 1px solid rgba(212, 175, 55, 0.15);
+          border-radius: 14px;
+          border: 1px solid var(--border);
           background: var(--surface-solid);
           position: relative;
         }
@@ -2295,15 +2299,12 @@ export default function ActivitiesPage() {
           height: 8px;
         }
         .annual-table-container::-webkit-scrollbar-track {
-          background: rgba(212, 175, 55, 0.02);
+          background: var(--surface-soft);
           border-radius: 4px;
         }
         .annual-table-container::-webkit-scrollbar-thumb {
-          background: rgba(212, 175, 55, 0.15);
+          background: var(--control-border);
           border-radius: 4px;
-        }
-        .annual-table-container::-webkit-scrollbar-thumb:hover {
-          background: rgba(212, 175, 55, 0.3);
         }
         .annual-table {
           border-collapse: separate;
@@ -2313,13 +2314,13 @@ export default function ActivitiesPage() {
         }
         .annual-table th {
           position: sticky;
-          background: var(--surface-solid);
-          color: var(--cream-dim);
-          font-weight: 700;
+          background: var(--surface-soft);
+          color: var(--muted);
+          font-weight: 600;
           text-align: center;
           padding: 8px 12px;
-          border-bottom: 1.5px solid rgba(212, 175, 55, 0.15);
-          border-right: 1px solid rgba(212, 175, 55, 0.08);
+          border-bottom: 1px solid var(--border);
+          border-right: 1px solid var(--border-light);
           z-index: 80;
         }
         /* Top header row (Months) */
@@ -2327,15 +2328,15 @@ export default function ActivitiesPage() {
           top: 0;
           z-index: 95;
           height: 38px;
-          background: var(--surface-solid) !important;
-          border-bottom: 2px solid rgba(212, 175, 55, 0.25);
+          background: var(--surface-soft) !important;
+          border-bottom: 1px solid var(--border);
         }
         /* Second header row (Dates) */
         .annual-table tr:nth-child(2) th {
           top: 38px;
           z-index: 95;
-          background: var(--surface-solid) !important;
-          border-bottom: 2px solid rgba(212, 175, 55, 0.2);
+          background: var(--surface-soft) !important;
+          border-bottom: 1px solid var(--border);
         }
         /* First column (Members) */
         .annual-table tbody td:first-child,
@@ -2344,7 +2345,7 @@ export default function ActivitiesPage() {
           left: 0;
           z-index: 90;
           background: var(--surface-solid) !important;
-          border-right: 2.5px solid rgba(212, 175, 55, 0.25);
+          border-right: 2px solid var(--border);
           width: 220px;
           min-width: 220px;
           max-width: 220px;
@@ -2355,40 +2356,39 @@ export default function ActivitiesPage() {
           z-index: 100;
           top: 0;
           left: 0;
-          background: var(--surface-solid) !important;
+          background: var(--surface-soft) !important;
         }
         .annual-table td {
           padding: 10px 12px;
-          border-bottom: 1px solid rgba(212, 175, 55, 0.06);
-          border-right: 1px solid rgba(212, 175, 55, 0.06);
+          border-bottom: 1px solid var(--border-light);
+          border-right: 1px solid var(--border-light);
           text-align: center;
-          transition: background-color 0.2s;
+          transition: background-color 0.15s ease;
         }
         .annual-table tr:hover td {
-          background-color: rgba(212, 175, 55, 0.04) !important;
+          background-color: var(--card-hover) !important;
         }
         .annual-table tr:hover td:first-child {
-          background-color: var(--surface-solid) !important;
-          color: var(--gold);
+          background-color: var(--card-hover) !important;
+          color: var(--accent);
         }
         .month-group-even {
-          background-color: rgba(212, 175, 55, 0.02);
+          background-color: color-mix(in srgb, var(--surface-soft) 45%, var(--surface-solid));
         }
         .month-group-odd {
-          background-color: transparent;
+          background-color: var(--surface-solid);
         }
         .month-header-even {
-          background-color: rgba(212, 175, 55, 0.08) !important;
+          background-color: var(--surface-soft) !important;
         }
         .month-header-odd {
-          background-color: rgba(255, 255, 255, 0.01) !important;
+          background-color: var(--surface-solid) !important;
         }
         .cell-cancelled {
-          background-color: rgba(239, 68, 68, 0.06) !important;
-          background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(239, 68, 68, 0.05) 5px, rgba(239, 68, 68, 0.05) 10px);
+          background-color: var(--red-bg) !important;
         }
         .header-cancelled {
-          background-color: rgba(239, 68, 68, 0.15) !important;
+          background-color: var(--red-bg) !important;
           color: var(--red) !important;
         }
 

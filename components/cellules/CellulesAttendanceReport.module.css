@@ -1,0 +1,109 @@
+.report { display: grid; gap: clamp(16px, 2.2vw, 24px); min-width: 0; color: var(--cell-text); }
+.toolbar, .panel, .metrics > div {
+  background: var(--cell-panel);
+  border: 1px solid var(--cell-line);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 var(--cell-inner-top);
+}
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--cell-field); border: 1px solid var(--cell-line); border-radius: 12px; }
+.modes button, .period button, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--cell-text);
+  background: transparent;
+  border: 0;
+}
+.modes button { padding: 6px 14px; color: var(--cell-muted); }
+.modes button[aria-pressed="true"] {
+  background: var(--cell-panel);
+  color: var(--cell-text);
+  box-shadow: 0 1px 2px rgba(24, 28, 30, 0.08);
+}
+.period { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.period strong { text-align: center; min-width: 120px; font-size: 15px; font-weight: 650; text-transform: capitalize; }
+.period button { min-width: 44px; border: 1px solid var(--cell-line-strong); background: var(--cell-panel); }
+.report :disabled { opacity: 0.48; cursor: default; }
+.cellFilter { margin-left: auto; min-width: min(220px, 100%); }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.metrics > div { padding: 18px 20px; display: grid; align-content: start; gap: 6px; min-width: 0; }
+.metrics svg { color: var(--cell-green); margin-bottom: 4px; }
+.metrics span { font-size: 14px; font-weight: 600; color: var(--cell-muted); }
+.metrics strong { color: var(--cell-text); font-size: clamp(26px, 3.6vw, 36px); font-weight: 650; line-height: 1.05; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.metrics small, .panel p, .panel small { color: var(--cell-muted); font-size: 13px; }
+.panel { min-width: 0; padding: clamp(16px, 2.5vw, 24px); display: grid; gap: 14px; }
+.panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.panel h2 { color: var(--cell-text); margin: 0; font-size: clamp(19px, 2.4vw, 22px); font-weight: 650; letter-spacing: -0.025em; }
+.panel p { margin: 4px 0 0; font-size: 14px; color: var(--cell-ink-soft); }
+.secondary { flex-shrink: 0; padding: 0 14px; border: 1px solid var(--cell-line-strong); background: var(--cell-panel); }
+.tableWrap { max-width: 100%; overflow: auto; }
+.tableWrap table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; font-variant-numeric: tabular-nums; }
+.tableWrap :is(th, td) { padding: 11px 10px; border-bottom: 1px solid var(--cell-line); white-space: nowrap; }
+.tableWrap thead th { color: var(--cell-muted); font-size: 13px; font-weight: 650; border-bottom-color: var(--cell-line-strong); }
+.tableWrap tbody th { white-space: normal; }
+.tableWrap tbody th button {
+  text-align: left;
+  min-height: 40px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--cell-text);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--cell-line-strong);
+  cursor: pointer;
+}
+.tableWrap tbody th small { display: block; font-weight: 500; }
+.includingExcused { display: block; }
+.tableWrap tbody tr:last-child > * { border-bottom: 0; }
+.rate { color: var(--cell-green); background: var(--cell-green-bg); border-radius: 999px; display: inline-block; padding: 4px 10px; font-size: 13px; font-weight: 650; }
+.trend, .arrivals { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.trend { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.trend li { padding: 11px 12px; border-radius: 12px; background: var(--cell-field); border: 1px solid var(--cell-line); }
+.trend li > div:first-child, .arrivals li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.trend span, .arrivals time { color: var(--cell-muted); font-size: 13px; text-transform: capitalize; font-variant-numeric: tabular-nums; }
+.track { height: 6px; margin-top: 8px; border-radius: 999px; background: var(--cell-selected); overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: inherit; background: var(--cell-green); }
+.dateFilter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.dateFilter label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--cell-muted); }
+.report .dateFilter input {
+  min-height: 44px;
+  border-radius: 10px !important;
+  color: var(--cell-text) !important;
+  background: var(--cell-field) !important;
+  border: 1px solid var(--cell-line-strong) !important;
+  padding: 6px 10px;
+}
+.arrivals { max-height: 390px; overflow: auto; }
+.arrivals li { padding: 10px 0; border-top: 1px solid var(--cell-line); }
+.arrivals strong { display: block; font-size: 15px; font-weight: 650; }
+.arrivals li span { color: var(--cell-muted); font-size: 13px; }
+.arrivals time { white-space: nowrap; }
+.empty { padding: 6px 0; font-size: 15px; color: var(--cell-ink-soft); }
+
+@media (max-width: 720px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .metrics > div { padding: 14px; }
+  .cellFilter { margin-left: 0; }
+  .tableWrap thead th { position: sticky; top: 0; background: var(--cell-panel); }
+}
+@media (max-width: 545px) {
+  .toolbar > * { width: 100%; }
+  .tableWrap table, .tableWrap tbody { display: grid; gap: 10px; }
+  .tableWrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tableWrap tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; border: 1px solid var(--cell-line); border-radius: 14px; padding: 10px; background: var(--cell-field); }
+  .tableWrap tbody tr > * { border: 0; padding: 4px; white-space: normal; }
+  .tableWrap tbody th { grid-column: 1 / -1; padding-bottom: 6px; }
+  .tableWrap tbody th button { min-height: 36px; }
+  .tableWrap tbody td::before { content: attr(data-label); display: block; color: var(--cell-muted); margin-bottom: 2px; font-size: 13px; }
+}

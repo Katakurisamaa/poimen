@@ -144,16 +144,10 @@ export default function MemberPickerModal({
               return (
                 <div
                   key={member.id}
-                  className={styles.memberItem}
+                  className={`${styles.memberItem} ${isSelected ? styles.memberItemSelected : ""}`}
                   onClick={() => {
                     onSelect(member.firstName);
                     onClose();
-                  }}
-                  style={{
-                    borderColor: isSelected ? "var(--gold)" : undefined,
-                    background: isSelected
-                      ? "rgba(212, 175, 55, 0.15)"
-                      : undefined,
                   }}
                 >
                   <div className={styles.memberItemLeft}>
@@ -174,7 +168,7 @@ export default function MemberPickerModal({
                         {member.lastName && (
                           <span
                             style={{
-                              fontSize: 12,
+                              fontSize: 13,
                               color: "var(--muted)",
                               fontWeight: 500,
                             }}
@@ -189,8 +183,8 @@ export default function MemberPickerModal({
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     {isSelected && (
                       <Check
-                        size={16}
-                        style={{ color: "var(--gold, #D4AF37)" }}
+                        size={17}
+                        style={{ color: "var(--accent)" }}
                       />
                     )}
                   </div>
@@ -235,9 +229,9 @@ export default function MemberPickerModal({
               onClose();
             }}
             className={styles.btnSecondary}
-            style={{ fontSize: 12, color: "#EF4444" }}
+            style={{ fontSize: 13, color: "var(--red)" }}
           >
-            <UserX size={14} />
+            <UserX size={15} />
             <span>Retirer l&apos;attribution</span>
           </button>
 
@@ -245,7 +239,7 @@ export default function MemberPickerModal({
             type="button"
             onClick={onClose}
             className={styles.btnSecondary}
-            style={{ fontSize: 12 }}
+            style={{ fontSize: 13 }}
           >
             Fermer
           </button>

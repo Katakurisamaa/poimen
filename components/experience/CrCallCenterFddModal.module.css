@@ -2,20 +2,20 @@
 
 .modal {
   --cr-surface: #ffffff;
-  --cr-panel: #f7f8fb;
-  --cr-canvas: #edf0f5;
+  --cr-panel: var(--surface-soft);
+  --cr-canvas: var(--surface-soft);
   --cr-paper: #ffffff;
-  --cr-ink: #253047;
-  --cr-muted: #596780;
-  --cr-line: #dce2ec;
-  --cr-soft: #f5f6fa;
-  --cr-accent: #554585;
-  --cr-tint: #efedf8;
-  --cr-action: #544383;
+  --cr-ink: var(--cream);
+  --cr-muted: var(--muted);
+  --cr-line: var(--border);
+  --cr-soft: var(--surface-soft);
+  --cr-accent: var(--accent);
+  --cr-tint: var(--tint);
+  --cr-action: var(--action-bg);
   --cr-on-action: #ffffff;
   --cr-input: #ffffff;
-  --cr-error: #b52d42;
-  --cr-focus: #7160a8;
+  --cr-error: var(--red);
+  --cr-focus: var(--accent);
   color-scheme: light;
   width: min(1320px, 100%);
   height: min(980px, 94dvh);
@@ -31,21 +31,21 @@
 }
 
 :global(html[data-theme="dark"]) .modal {
-  --cr-surface: #192230;
-  --cr-panel: #151e2b;
-  --cr-canvas: #0e1622;
-  --cr-paper: #1c2737;
-  --cr-ink: #edf1f8;
-  --cr-muted: #b4c0d3;
-  --cr-line: #3b4860;
-  --cr-soft: #212e42;
-  --cr-accent: #d3c4ff;
-  --cr-tint: #332e4d;
-  --cr-action: #cbbcfa;
-  --cr-on-action: #211934;
-  --cr-input: #202d40;
-  --cr-error: #ffadb8;
-  --cr-focus: #d3c4ff;
+  --cr-surface: var(--surface-solid);
+  --cr-panel: var(--surface);
+  --cr-canvas: var(--bg-deep);
+  --cr-paper: var(--surface-solid);
+  --cr-ink: var(--cream);
+  --cr-muted: var(--muted);
+  --cr-line: var(--border);
+  --cr-soft: var(--surface-soft);
+  --cr-accent: var(--accent);
+  --cr-tint: var(--tint);
+  --cr-action: var(--action-bg);
+  --cr-on-action: var(--surface-solid);
+  --cr-input: var(--surface-soft);
+  --cr-error: var(--red);
+  --cr-focus: var(--accent);
   color-scheme: dark;
 }
 
@@ -109,7 +109,7 @@
 }
 
 .eyebrow {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 1.5px;
   color: var(--cr-muted);
@@ -240,10 +240,8 @@
 }
 
 .dateTriggerBadge {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--cr-tint);
@@ -262,7 +260,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--cr-muted);
   border-top: 1px dashed var(--cr-line);
   padding-top: 8px;
@@ -317,12 +315,12 @@
 }
 
 :global(html[data-theme]) .modal .settings .hint {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .privacy {
   margin-top: 26px;
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.65;
   color: var(--cr-accent);
 }
@@ -353,7 +351,7 @@
   flex-wrap: wrap;
   gap: 8px;
   color: var(--cr-muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .sheet {
@@ -377,7 +375,7 @@
 }
 
 .reportKicker {
-  font-size: 10px;
+  font-size: 12.5px;
   letter-spacing: 1.2px;
   font-weight: 700;
   color: var(--cr-muted);
@@ -410,7 +408,7 @@
   border-radius: 4px;
   padding: 10px;
   text-align: center;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.7;
   letter-spacing: 1px;
   color: var(--cr-accent);
@@ -442,7 +440,7 @@
 }
 
 .groupNumber {
-  font-size: 10px;
+  font-size: 12.5px;
   color: var(--cr-accent);
 }
 
@@ -602,7 +600,7 @@
   border-top: 1px solid var(--cr-line);
   padding-top: 18px;
   margin-top: 32px;
-  font-size: 10px;
+  font-size: 12.5px;
   color: var(--cr-muted);
 }
 
@@ -619,7 +617,7 @@
   border-radius: 8px;
   border: 1px solid var(--cr-line);
   background: var(--cr-surface);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 650;
   display: inline-flex;
   align-items: center;
@@ -728,7 +726,7 @@
   .heading { padding-right: 45px; width: 100%; }
   .heading h2 { font-size: 16px; }
   .heading .icon { width: 36px; height: 36px; }
-  .eyebrow { font-size: 9px; }
+  .eyebrow { font-size: 12px; }
   .actions { width: 100%; gap: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .actions .primary, .actions .secondary { min-width: 0; font-size: 12px; padding: 10px 7px; white-space: normal; line-height: 1.4; }
   .close { position: absolute; right: 12px; top: max(14px, env(safe-area-inset-top)); }

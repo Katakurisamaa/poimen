@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Check, X, ShieldCheck, PhoneCall } from "lucide-react";
 import {
   isNotificationSupported,
@@ -15,6 +15,7 @@ const POSTPONE_KEY = "poimen_notif_prompt_postponed_until";
 export default function NotificationPromptModal() {
   const [isVisible, setIsVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     // Ne s'exécute que côté client
@@ -44,6 +45,13 @@ export default function NotificationPromptModal() {
 
     return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isVisible || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isVisible]);
 
   const handleActivate = async () => {
     setLoading(true);
@@ -76,13 +84,21 @@ export default function NotificationPromptModal() {
   if (!isVisible) return null;
 
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="notif-prompt-title">
-      <div className={styles.modal}>
+    <dialog
+      ref={dialogRef}
+      className={styles.modal}
+      aria-labelledby="notif-prompt-title"
+      onCancel={event => {
+        event.preventDefault();
+        if (!loading) handleLater();
+      }}
+    >
         <button
           type="button"
           className={styles.closeButton}
           onClick={handleLater}
           aria-label="Fermer"
+          disabled={loading}
         >
           <X size={18} />
         </button>
@@ -137,7 +153,6 @@ export default function NotificationPromptModal() {
             Plus tard
           </button>
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }

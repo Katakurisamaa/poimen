@@ -93,6 +93,11 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "no-store, private", "Vary": "Cookie",
       } });
     }
+    const projectedId = request.nextUrl.searchParams.get("projected");
+    if (projectedId && !ctx.trainingId && TRAINING_ID_PATTERN.test(projectedId)) {
+      const projectedPoll = snapshot(room?.state || { polls: [] }, false, ctx.voterId, Date.now(), undefined, projectedId).polls[0] ?? null;
+      return ctx.reply({ ...view, projectedPoll });
+    }
     return ctx.reply(view);
   } catch (error) { return failure(error); }
 }

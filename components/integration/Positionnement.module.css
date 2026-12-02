@@ -15,37 +15,7 @@
     padding: 10px 10px 90px;
   }
 }
-
-/* ── Loading ── */
-.loadingState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 280px;
-  color: var(--muted);
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
-.loadingSpinner {
-  width: 28px;
-  height: 28px;
-  border: 2.5px solid rgba(180, 83, 9, 0.2);
-  border-top-color: #b45309;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-:global(html[data-theme="dark"]) .loadingSpinner {
-  border-color: rgba(212, 175, 55, 0.2);
-  border-top-color: var(--gold);
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
+.container.embedded { min-width: 0; padding: 0 0 32px; }
 
 /* ── Header Bar ── */
 .headerBar {
@@ -102,12 +72,12 @@
 
 .backLink:hover {
   color: var(--cream);
-  border-color: rgba(212, 175, 55, 0.4);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 :global(html[data-theme="light"]) .backLink:hover {
-  border-color: #b45309;
-  color: #1a1207;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  color: var(--action-ink);
 }
 
 .titleBlock {
@@ -115,33 +85,6 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-}
-
-.pageTitle {
-  font-size: clamp(16px, 2.2vw, 20px);
-  font-weight: 500 !important;
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  opacity: 1 !important;
-  margin: 0;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-:global(html[data-theme="dark"]) .pageTitle {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  opacity: 1 !important;
-  font-weight: 500 !important;
-}
-
-:global(html[data-theme="light"]) .pageTitle {
-  color: #1c1917 !important;
-  -webkit-text-fill-color: #1c1917 !important;
-  font-weight: 500 !important;
 }
 
 .pageSubtitle {
@@ -182,9 +125,8 @@
   }
 
   .toolbarTopRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     gap: 8px;
   }
@@ -214,11 +156,11 @@
 
 :global(html[data-theme="light"]) .dateInputWrapper {
   background: #ffffff;
-  border-color: #d6d3d1;
+  border-color: var(--border);
 }
 
 :global(html[data-theme="light"]) .dateInputWrapper:focus-within {
-  border-color: #b45309;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
 }
 
 .dateIcon {
@@ -228,7 +170,7 @@
 }
 
 :global(html[data-theme="light"]) .dateIcon {
-  color: #b45309;
+  color: var(--orange);
 }
 
 .dateInput {
@@ -252,7 +194,7 @@
 }
 
 :global(html[data-theme="light"]) .dateInput {
-  color: #1c1917;
+  color: var(--cream);
 }
 
 .dateInput::-webkit-datetime-edit,
@@ -295,8 +237,8 @@
 }
 
 :global(html[data-theme="light"]) .tabSwitcher {
-  background: #f5f5f4;
-  border-color: #e7e5e4;
+  background: var(--surface-soft);
+  border-color: var(--border);
 }
 
 .tabBtn {
@@ -305,7 +247,7 @@
   justify-content: center;
   gap: 5px;
   padding: 0 10px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   border: none;
   border-radius: 6px;
@@ -322,11 +264,11 @@
 }
 
 :global(html[data-theme="light"]) .tabBtn:hover:not(.tabBtnActive) {
-  color: #1c1917;
+  color: var(--cream);
 }
 
 .tabBtnActive {
-  background: rgba(212, 175, 55, 0.18) !important;
+  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
   color: var(--gold-light) !important;
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
@@ -334,7 +276,7 @@
 
 :global(html[data-theme="light"]) .tabBtnActive {
   background: #ffffff !important;
-  color: #b45309 !important;
+  color: var(--orange) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
@@ -349,7 +291,7 @@
 @media (max-width: 768px) {
   .actionButtonGroup {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     gap: 5px;
   }
@@ -361,14 +303,14 @@
   justify-content: center;
   gap: 5px;
   padding: 0 10px;
-  height: 34px;
-  font-size: 11.5px;
+  min-height: 44px;
+  font-size: 12.5px;
   font-weight: 500;
   border-radius: 7px;
   cursor: pointer;
   font-family: inherit;
   transition: all 0.15s ease;
-  white-space: nowrap;
+  white-space: normal;
   box-sizing: border-box;
 }
 
@@ -376,7 +318,7 @@
   .btnAction {
     width: 100%;
     padding: 0 4px;
-    font-size: 11px;
+    font-size: 12.5px;
     gap: 4px;
   }
 }
@@ -392,24 +334,15 @@
 
 /* Primary Button (Save) */
 .btnPrimary {
-  background: var(--gold);
-  color: #0b0718;
-  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: var(--action-bg);
+  color: var(--action-ink);
+  border: 1px solid var(--action-bg);
   font-weight: 600;
 }
 
 .btnPrimary:not(:disabled):hover {
-  filter: brightness(1.08);
-}
-
-:global(html[data-theme="light"]) .btnPrimary {
-  background: #b45309;
-  color: #ffffff;
-  border-color: #92400e;
-}
-
-:global(html[data-theme="light"]) .btnPrimary:not(:disabled):hover {
-  background: #92400e;
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 
 /* Secondary Button (PDF, WhatsApp) */
@@ -420,20 +353,20 @@
 }
 
 .btnSecondary:hover {
-  border-color: rgba(212, 175, 55, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--gold-light);
 }
 
 :global(html[data-theme="light"]) .btnSecondary {
   background: #ffffff;
   color: #292524;
-  border-color: #d6d3d1;
+  border-color: var(--border);
 }
 
 :global(html[data-theme="light"]) .btnSecondary:hover {
   background: #fbf9f6;
-  border-color: #b45309;
-  color: #b45309;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  color: var(--orange);
 }
 
 /* Ghost Button (Reset) */
@@ -444,19 +377,19 @@
 }
 
 .btnGhost:hover {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.2);
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  border-color: color-mix(in srgb, var(--red) 20%, transparent);
 }
 
 :global(html[data-theme="light"]) .btnGhost {
-  color: #78716c;
+  color: var(--muted);
 }
 
 :global(html[data-theme="light"]) .btnGhost:hover {
-  color: #dc2626;
-  background: #fef2f2;
-  border-color: #fecaca;
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
 }
 
 /* ── Content Cards ── */
@@ -470,7 +403,7 @@
 
 :global(html[data-theme="light"]) .glassCard {
   background: #ffffff;
-  border-color: #e7e5e4;
+  border-color: var(--border);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
@@ -502,11 +435,11 @@
 }
 
 :global(html[data-theme="light"]) .cardSectionTitle {
-  color: #1c1917;
+  color: var(--cream);
 }
 
 .cardSectionHelper {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   font-weight: 400;
 }
@@ -541,12 +474,12 @@
 
 :global(html[data-theme="light"]) .textInput {
   background: #ffffff;
-  color: #1c1917;
-  border-color: #d6d3d1;
+  color: var(--cream);
+  border-color: var(--border);
 }
 
 :global(html[data-theme="light"]) .textInput:focus {
-  border-color: #b45309;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
 }
 
 .btnClearInput {
@@ -569,18 +502,18 @@
 }
 
 .btnClearInput:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
+  background: color-mix(in srgb, var(--red) 20%, transparent);
+  color: var(--red);
 }
 
 :global(html[data-theme="light"]) .btnClearInput {
-  background: #e7e5e4;
-  color: #78716c;
+  background: var(--surface-soft);
+  color: var(--muted);
 }
 
 :global(html[data-theme="light"]) .btnClearInput:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--red-bg);
+  color: var(--red);
 }
 
 /* ── Form Field ── */
@@ -591,18 +524,16 @@
 }
 
 .fieldLabel {
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
 :global(html[data-theme="light"]) .fieldLabel {
-  color: #78716c;
+  color: var(--muted);
 }
 
 /* ── Role Preset Buttons ── */
@@ -614,7 +545,7 @@
 }
 
 .rolePresetBtn {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 450;
   padding: 2px 6px;
   border-radius: 4px;
@@ -627,31 +558,31 @@
 }
 
 .rolePresetBtn:hover {
-  border-color: rgba(212, 175, 55, 0.4);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   color: var(--cream);
 }
 
 :global(html[data-theme="light"]) .rolePresetBtn {
-  border-color: #e7e5e4;
-  color: #78716c;
+  border-color: var(--border);
+  color: var(--muted);
 }
 
 :global(html[data-theme="light"]) .rolePresetBtn:hover {
-  border-color: #b45309;
-  color: #b45309;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  color: var(--orange);
 }
 
 .rolePresetBtnActive {
-  background: rgba(212, 175, 55, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-color: var(--gold);
   color: var(--gold-light);
   font-weight: 550;
 }
 
 :global(html[data-theme="light"]) .rolePresetBtnActive {
-  background: #fef3c7;
-  border-color: #f59e0b;
-  color: #92400e;
+  background: var(--orange-bg);
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  color: var(--orange);
   font-weight: 600;
 }
 
@@ -664,7 +595,7 @@
 }
 
 .quickMemberChip {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 450;
   padding: 2px 6px;
   border-radius: 4px;
@@ -681,55 +612,55 @@
 }
 
 .quickMemberChip:hover {
-  border-color: rgba(212, 175, 55, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--cream);
 }
 
 :global(html[data-theme="light"]) .quickMemberChip {
-  background: #f5f5f4;
-  border-color: #e7e5e4;
+  background: var(--surface-soft);
+  border-color: var(--border);
   color: #57534e;
 }
 
 :global(html[data-theme="light"]) .quickMemberChip:hover {
-  border-color: #b45309;
-  color: #1c1917;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  color: var(--cream);
 }
 
 .quickMemberChipActive {
-  background: rgba(212, 175, 55, 0.18) !important;
+  background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
   color: var(--gold-light) !important;
   border-color: var(--gold) !important;
   font-weight: 600;
 }
 
 .quickMemberChipActive:hover {
-  background: rgba(239, 68, 68, 0.2) !important;
-  color: #fca5a5 !important;
-  border-color: #ef4444 !important;
+  background: color-mix(in srgb, var(--red) 20%, transparent) !important;
+  color: var(--red) !important;
+  border-color: var(--red) !important;
 }
 
 :global(html[data-theme="light"]) .quickMemberChipActive {
-  background: #fef3c7 !important;
-  color: #92400e !important;
-  border-color: #f59e0b !important;
+  background: var(--orange-bg) !important;
+  color: var(--orange) !important;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent) !important;
   font-weight: 600;
 }
 
 :global(html[data-theme="light"]) .quickMemberChipActive:hover {
-  background: #fee2e2 !important;
-  color: #dc2626 !important;
-  border-color: #ef4444 !important;
+  background: var(--red-bg) !important;
+  color: var(--red) !important;
+  border-color: var(--red) !important;
 }
 
 .quickClearChip {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 5px;
   border-radius: 4px;
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  border: 1px solid color-mix(in srgb, var(--red) 25%, transparent);
   background: transparent;
-  color: #ef4444;
+  color: var(--red);
   cursor: pointer;
   min-height: 20px;
   display: inline-flex;
@@ -740,16 +671,16 @@
 }
 
 .quickClearChip:hover {
-  background: rgba(239, 68, 68, 0.1);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 
 :global(html[data-theme="light"]) .quickClearChip {
-  color: #dc2626;
-  border-color: #fecaca;
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
 }
 
 :global(html[data-theme="light"]) .quickClearChip:hover {
-  background: #fee2e2;
+  background: var(--red-bg);
 }
 
 /* ── Seats Grid in Editor ── */
@@ -779,7 +710,7 @@
 
 :global(html[data-theme="light"]) .seatCard {
   background: #ffffff;
-  border-color: #e7e5e4;
+  border-color: var(--border);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
@@ -794,20 +725,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgba(212, 175, 55, 0.14);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--gold-light);
-  border: 1px solid rgba(212, 175, 55, 0.25);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   letter-spacing: 0.3px;
 }
 
 :global(html[data-theme="light"]) .seatBadge {
-  background: #f5f5f4;
+  background: var(--surface-soft);
   color: #292524;
-  border-color: #d6d3d1;
+  border-color: var(--border);
 }
 
 /* ── Observation Toggle Box ── */
@@ -817,7 +748,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-soft);
   border: 1px solid var(--border);
   border-radius: 6px;
   margin-top: 2px;
@@ -825,14 +756,14 @@
 
 :global(html[data-theme="light"]) .obsRow {
   background: #fafaf9;
-  border-color: #e7e5e4;
+  border-color: var(--border);
 }
 
 .obsCheckboxLabel {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--muted);
   cursor: pointer;
@@ -889,7 +820,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   border-radius: 6px;
   border: 1px solid var(--border);
@@ -906,13 +837,13 @@
 
 :global(html[data-theme="light"]) .btnZoomToggle {
   background: #ffffff;
-  border-color: #d6d3d1;
+  border-color: var(--border);
   color: #44403c;
 }
 
 :global(html[data-theme="light"]) .btnZoomToggle:hover {
-  border-color: #b45309;
-  color: #b45309;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  color: var(--orange);
 }
 
 .previewViewport {
@@ -938,7 +869,7 @@
 /* ── Print Document Container ── */
 .previewViewport :global(.positionnement-print-document) {
   background-color: #ffffff !important;
-  color: #0f172a !important;
+  color: var(--cream) !important;
 }
 
 /* ═════════════════════════════════════════════════════════════
@@ -957,7 +888,7 @@
 
 :global(html[data-theme="light"]) .interactiveMapCard {
   background: #ffffff;
-  border-color: #e2e8f0;
+  border-color: var(--border);
 }
 
 .interactiveMapHeader {
@@ -978,16 +909,16 @@
   font-size: 12.5px;
   font-weight: 700;
   color: var(--gold);
-  background: rgba(212, 175, 55, 0.1);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid rgba(212, 175, 55, 0.25);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 :global(html[data-theme="light"]) .interactiveMapBadge {
-  color: #b45309;
-  background: #fffbeb;
-  border-color: #fde68a;
+  color: var(--orange);
+  background: var(--orange-bg);
+  border-color: color-mix(in srgb, var(--orange) 35%, transparent);
 }
 
 .sanctuaryGridContainer {
@@ -1003,11 +934,9 @@
   grid-template-columns: 85px 1fr 1fr 1.3fr;
   gap: 14px;
   text-align: center;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 800;
   color: var(--muted);
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 
 @media (max-width: 640px) {
@@ -1026,7 +955,7 @@
   border-radius: 8px;
   padding: 8px 0;
   text-align: center;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 900;
   letter-spacing: 2.5px;
   color: var(--foreground);
@@ -1035,9 +964,9 @@
 }
 
 :global(html[data-theme="light"]) .estradeBar {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #0f172a;
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--cream);
 }
 
 @media (max-width: 640px) {
@@ -1073,8 +1002,8 @@
 }
 
 :global(html[data-theme="light"]) .couloirColumn {
-  background: #fffbeb;
-  border-color: #fcd34d;
+  background: var(--orange-bg);
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
 }
 
 @media (max-width: 640px) {
@@ -1085,10 +1014,10 @@
 }
 
 .polyBadge {
-  border: 1px solid #b45309;
+  border: 1px solid color-mix(in srgb, var(--orange) 40%, transparent);
   background: var(--surface-solid);
-  color: #b45309;
-  font-size: 9.5px;
+  color: var(--orange);
+  font-size: 12px;
   font-weight: 800;
   border-radius: 4px;
   padding: 3px 2px;
@@ -1102,7 +1031,7 @@
   border: 1px solid var(--border);
   background: var(--surface-solid);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
   border-radius: 4px;
   padding: 3px 2px;
@@ -1110,7 +1039,7 @@
 
 :global(html[data-theme="light"]) .sortieBadge {
   background: #ffffff;
-  color: #475569;
+  color: var(--cream-dim);
 }
 
 .couloirLabelBlock {
@@ -1131,7 +1060,7 @@
 .verticalCouloirText {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 900;
   letter-spacing: 2px;
   color: var(--sky);
@@ -1168,7 +1097,7 @@
   border: 1.5px dashed var(--border);
   border-radius: 8px;
   padding: 10px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-soft);
   display: flex;
   flex-direction: column;
   justifyContent: space-between;
@@ -1177,16 +1106,14 @@
 }
 
 :global(html[data-theme="light"]) .rowBlock {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--surface-soft);
+  border-color: var(--border);
 }
 
 .rowBlockTag {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
   color: var(--muted);
-  letter-spacing: 0.5px;
   text-align: center;
 }
 
@@ -1199,7 +1126,7 @@
 
 .rowDirectionArrow {
   color: var(--sky);
-  font-size: 10px;
+  font-size: 12.5px;
 }
 
 /* Rear Section */
@@ -1207,20 +1134,18 @@
   border: 1.5px dashed var(--border);
   border-radius: 8px;
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-soft);
 }
 
 :global(html[data-theme="light"]) .rearSectionCard {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--surface-soft);
+  border-color: var(--border);
 }
 
 .rearSectionHeader {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 800;
-  text-transform: uppercase;
   color: var(--muted);
-  letter-spacing: 0.8px;
   text-align: center;
   margin-bottom: 8px;
 }
@@ -1246,7 +1171,7 @@
 }
 
 .rearSubLabel {
-  font-size: 9px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1278,18 +1203,18 @@
 
 .interactiveSeatBtnActive {
   border-color: var(--gold) !important;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent) !important;
   transform: translateY(-2px);
 }
 
 .interactiveSeatBtnAssigned {
-  border-color: rgba(16, 185, 129, 0.45);
-  background: rgba(16, 185, 129, 0.05);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  background: color-mix(in srgb, var(--green) 5%, transparent);
 }
 
 :global(html[data-theme="light"]) .interactiveSeatBtnAssigned {
-  background: #f0fdf4;
-  border-color: #86efac;
+  background: var(--green-bg);
+  border-color: color-mix(in srgb, var(--green) 35%, transparent);
 }
 
 .interactiveSeatBtnVacant {
@@ -1298,9 +1223,9 @@
 }
 
 .interactiveSeatBtnObs {
-  border-color: #facc15;
-  background: #fef08a;
-  color: #854d0e;
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  background: var(--orange-bg);
+  color: var(--orange);
 }
 
 .interactiveSeatHeader {
@@ -1312,7 +1237,7 @@
 }
 
 .interactiveSeatCode {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 900;
   color: var(--foreground);
 }
@@ -1325,7 +1250,7 @@
 }
 
 .interactiveSeatName {
-  font-size: 10.5px;
+  font-size: 12.5px;
   color: var(--foreground);
   white-space: nowrap;
   overflow: hidden;
@@ -1334,10 +1259,10 @@
 }
 
 .interactiveSeatObsBadge {
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 700;
-  color: #854d0e;
-  background: #fef08a;
+  color: var(--orange);
+  background: var(--orange-bg);
   border-radius: 3px;
   padding: 0 3px;
   margin-top: 1px;
@@ -1379,16 +1304,16 @@
 }
 
 :global(html[data-theme="light"]) .popoverHeader {
-  background: #f8fafc;
+  background: var(--surface-soft);
 }
 
 .popoverBadge {
   font-size: 13px;
-  font-weight: 900;
-  color: #ffffff;
-  background: #1e3a8a;
-  padding: 2px 7px;
-  border-radius: 5px;
+  font-weight: 800;
+  color: var(--action-ink);
+  background: var(--action-bg);
+  padding: 2px 8px;
+  border-radius: 6px;
 }
 
 .popoverCloseBtn {
@@ -1413,18 +1338,18 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 20%, transparent);
   border-radius: 4px;
   padding: 2px 6px;
   cursor: pointer;
 }
 
 .popoverClearBtn:hover {
-  background: rgba(239, 68, 68, 0.15);
+  background: color-mix(in srgb, var(--red) 15%, transparent);
 }
 
 .popoverMembersGrid {
@@ -1441,7 +1366,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   border-radius: 5px;
   border: 1px solid var(--border);
@@ -1457,21 +1382,15 @@
 }
 
 .popoverMemberBtnActive {
-  background: var(--gold) !important;
-  color: #0f172a !important;
-  border-color: var(--gold) !important;
+  background: var(--action-bg) !important;
+  color: var(--action-ink) !important;
+  border-color: var(--action-bg) !important;
   font-weight: 700;
-}
-
-:global(html[data-theme="light"]) .popoverMemberBtnActive {
-  background: #b45309 !important;
-  color: #ffffff !important;
-  border-color: #b45309 !important;
 }
 
 .popoverRoleBtn {
   padding: 2px 7px;
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 500;
   border-radius: 4px;
   border: 1px solid var(--border);
@@ -1489,21 +1408,21 @@
 .popoverRoleBtnActive {
   color: var(--gold);
   border-color: var(--gold);
-  background: rgba(212, 175, 55, 0.1);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   font-weight: 700;
 }
 
 :global(html[data-theme="light"]) .popoverRoleBtnActive {
-  color: #b45309;
-  border-color: #b45309;
-  background: #fffbeb;
+  color: var(--orange);
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+  background: var(--orange-bg);
 }
 
 .popoverJumpBtn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--gold);
   background: transparent;
@@ -1517,7 +1436,7 @@
 }
 
 :global(html[data-theme="light"]) .popoverJumpBtn {
-  color: #b45309;
+  color: var(--orange);
 }
 
 /* Location Badge on Seat Card */
@@ -1525,7 +1444,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
   background: var(--surface-solid);
@@ -1536,14 +1455,14 @@
 
 .locationBadgeHighlight {
   color: var(--gold) !important;
-  border-color: rgba(212, 175, 55, 0.4) !important;
-  background: rgba(212, 175, 55, 0.08) !important;
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
+  background: color-mix(in srgb, var(--accent) 8%, transparent) !important;
 }
 
 :global(html[data-theme="light"]) .locationBadgeHighlight {
-  color: #b45309 !important;
-  border-color: #fde68a !important;
-  background: #fffbeb !important;
+  color: var(--orange) !important;
+  border-color: color-mix(in srgb, var(--orange) 35%, transparent) !important;
+  background: var(--orange-bg) !important;
 }
 
 
@@ -1575,7 +1494,7 @@
   color-scheme: light;
 }
 :global(html[data-theme]) .headerBar .dateInputWrapper:hover {
-  border-color: rgba(212, 175, 55, 0.4) !important;
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
 }
 :global(html[data-theme]) .headerBar .dateInputWrapper:focus-within {
   border-color: var(--gold) !important;
@@ -1605,7 +1524,7 @@
 :global(html[data-theme="light"]) .headerBar .dateInput::-webkit-datetime-edit-month-field,
 :global(html[data-theme="light"]) .headerBar .dateInput::-webkit-datetime-edit-day-field,
 :global(html[data-theme="light"]) .headerBar .dateInput::-webkit-datetime-edit-year-field {
-  color: #1c1917 !important;
+  color: var(--cream) !important;
   color-scheme: light;
 }
 
@@ -1634,6 +1553,16 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+}
+@media (max-width: 380px) {
+  .toolbarTopRow { grid-template-columns: minmax(0, 1fr); }
+  :global(html[data-theme]) .headerBar .tabSwitcher { min-height: 50px; height: auto; }
+  :global(html[data-theme]) .headerBar .tabBtn {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px !important;
+    height: auto !important;
+  }
 }
 :global(html[data-theme]) .headerBar .tabBtnActive {
   background: var(--surface-solid) !important;

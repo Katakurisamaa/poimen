@@ -1,8 +1,8 @@
 .page {
-  min-height: 100vh;
-  background: var(--bg, #0b0d14);
-  color: var(--cream, #f7f3ea);
-  font-family: var(--font-body, system-ui, -apple-system, sans-serif);
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--cream);
+  font-family: var(--font-body), sans-serif;
   position: relative;
   overflow-x: hidden;
 }
@@ -11,7 +11,7 @@
   position: relative;
   width: min(100%, 960px);
   margin: 0 auto;
-  padding: 32px 24px 60px;
+  padding: 28px clamp(16px, 3vw, 28px) 64px;
 }
 
 .topBar {
@@ -20,8 +20,8 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border-light, rgba(255, 255, 255, 0.08));
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
 }
 
 .brandWrap {
@@ -32,17 +32,19 @@
 
 .brandSub {
   display: inline-block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold, #d4af37);
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
 }
 
 .topActions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -50,54 +52,57 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: 10px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-  background: var(--surface-solid, rgba(255, 255, 255, 0.03));
-  color: var(--cream, #f7f3ea);
-  font-size: 13px;
-  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.churchBadge svg {
-  color: var(--gold, #d4af37);
-}
+.churchBadge svg { color: var(--gold); flex-shrink: 0; }
 
-.churchSelect {
-  background: transparent;
-  border: none;
-  color: inherit;
+:global(html[data-theme]) :global(body) .churchSelect {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--cream) !important;
   font: inherit;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
   cursor: pointer;
   outline: none;
+  padding: 0 4px;
 }
 
 .churchSelect option {
-  background: #11141c;
-  color: #fff;
+  background: var(--surface-solid);
+  color: var(--cream);
 }
 
 .hero {
   text-align: center;
   margin: 40px auto 28px;
-  max-width: 680px;
+  max-width: 660px;
 }
 
 .hero h1 {
   margin: 0 0 10px;
-  font-size: clamp(26px, 3.8vw, 40px);
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(28px, 4vw, 42px);
   font-weight: 650;
-  letter-spacing: -0.03em;
-  color: var(--cream, #fff);
-  line-height: 1.2;
+  letter-spacing: -0.035em;
+  color: var(--cream);
+  line-height: 1.12;
 }
 
 .hero p {
   margin: 0;
-  color: var(--gold-light, #f1db8b);
-  font-size: 15px;
-  font-weight: 500;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 550;
 }
 
 .ctaWrap {
@@ -115,22 +120,19 @@
   justify-content: center;
   gap: 9px;
   min-height: 46px;
-  padding: 10px 24px;
-  border-radius: 12px;
+  padding: 10px 22px;
+  border-radius: 10px;
   border: 1px solid transparent;
-  background: linear-gradient(135deg, var(--gold, #d4af37), var(--gold-light, #f1db8b));
-  color: #17130a;
-  font-size: 14px;
-  font-weight: 700;
+  background: var(--action-bg);
+  color: var(--action-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(168, 124, 31, 0.24);
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  transition: background-color 150ms ease;
 }
 
-.playBtn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(168, 124, 31, 0.32);
-}
+.playBtn:hover { background: var(--action-hover); }
 
 .copyBtn, .linkBtn {
   display: inline-flex;
@@ -139,29 +141,30 @@
   gap: 8px;
   min-height: 46px;
   padding: 10px 18px;
-  border-radius: 12px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-  background: var(--surface-solid, rgba(255, 255, 255, 0.04));
-  color: var(--cream, #f7f3ea);
-  font-size: 13.5px;
-  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
   cursor: pointer;
   text-decoration: none;
-  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .copyBtn:hover, .linkBtn:hover {
-  border-color: var(--gold, #d4af37);
-  background: rgba(212, 175, 55, 0.08);
-  color: var(--gold-light, #f1db8b);
+  border-color: var(--muted);
+  background: var(--card-hover);
 }
 
 .periodPanel {
-  margin: 32px 0 24px;
-  padding: 20px 24px;
+  margin: 30px 0 24px;
+  padding: 22px 24px;
   border-radius: 16px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  background: var(--surface-solid, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-soft);
 }
 
 .periodHeader {
@@ -180,37 +183,37 @@
 }
 
 .periodTitle span {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold, #d4af37);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .periodTitle strong {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--cream, #fff);
-  text-transform: capitalize;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--cream);
 }
 
 .yearSelect {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--muted, #9aa3b2);
-  font-size: 13px;
+  gap: 10px;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.yearSelect select {
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
-  background: #0f121a;
-  color: var(--cream, #fff);
+:global(html[data-theme]) :global(body) .yearSelect select {
+  min-height: 44px;
+  padding: 8px 32px 8px 14px;
+  border-radius: 10px !important;
+  border: 1px solid var(--control-border) !important;
+  background: var(--bg) !important;
+  color: var(--cream) !important;
+  box-shadow: none !important;
   font: inherit;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 650;
   cursor: pointer;
 }
 
@@ -221,29 +224,30 @@
 }
 
 .monthBtn {
-  min-height: 38px;
-  padding: 6px 4px;
-  border-radius: 8px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-  background: transparent;
-  color: var(--cream-dim, #c7c3b9);
+  min-height: 44px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--cream-dim);
   font: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
   cursor: pointer;
-  transition: all 160ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   text-align: center;
 }
 
 .monthBtn:hover {
-  border-color: var(--gold, #d4af37);
-  color: #fff;
+  border-color: var(--gold);
+  color: var(--cream);
+  background: var(--surface-soft);
 }
 
 .monthBtnActive {
-  border-color: var(--gold, #d4af37);
-  background: rgba(212, 175, 55, 0.18);
-  color: var(--gold-light, #f1db8b);
+  border-color: var(--gold);
+  background: var(--tint);
+  color: var(--gold);
   font-weight: 700;
 }
 
@@ -254,13 +258,13 @@
   justify-content: center;
   min-height: 60vh;
   gap: 14px;
-  color: var(--muted, #9aa3b2);
-  font-size: 14px;
+  color: var(--muted);
+  font-size: 15px;
 }
 
 .loadingBox svg {
   animation: spin 1s linear infinite;
-  color: var(--gold, #d4af37);
+  color: var(--gold);
 }
 
 @keyframes spin {
@@ -273,39 +277,31 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-top: 48px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border-light, rgba(255, 255, 255, 0.08));
-  font-size: 12px;
-  color: var(--muted, #9aa3b2);
+  margin-top: 44px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--muted);
   flex-wrap: wrap;
 }
 
 .footer a {
-  color: var(--cream-dim, #c7c3b9);
+  color: var(--gold);
+  font-weight: 600;
   text-decoration: none;
-  transition: color 150ms ease;
 }
 
 .footer a:hover {
-  color: var(--gold-light, #f1db8b);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 @media (max-width: 900px) {
-  .monthsGrid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+  .monthsGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 @media (max-width: 600px) {
-  .monthsGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .ctaWrap {
-    flex-direction: column;
-    width: 100%;
-  }
-  .playBtn, .copyBtn {
-    width: 100%;
-  }
+  .monthsGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ctaWrap { flex-direction: column; width: 100%; }
+  .playBtn, .copyBtn { width: 100%; }
 }

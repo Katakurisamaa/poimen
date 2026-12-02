@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { Activity, BarChart3, Check, Copy, ExternalLink, FileChartColumnIncreasing, HeartHandshake, LoaderCircle, Phone, PhoneForwarded, PhoneOff, Play, RotateCw, Save, Target, Users } from "lucide-react";
+import {
+  Activity, BarChart3, Check, Copy, FileChartColumnIncreasing,
+  HeartHandshake, LoaderCircle, Phone, PhoneForwarded, PhoneOff,
+  Play, RotateCw, Save, Share2, Target, Users,
+} from "lucide-react";
 import { getIntegrationMonthlyReportPlan, getIntegrationMonthlySummary, saveIntegrationMonthlyReportPlan } from "@/app/actions/auth";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
@@ -14,24 +17,49 @@ const IntegrationPresentation = dynamic(() => import("./IntegrationPresentation"
 
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 const MONTH_SHORT = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"];
-const MONTH_LETTER = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+
 type ReportResult = Extract<Awaited<ReturnType<typeof getIntegrationMonthlySummary>>, { success: true }>;
 type PlanForm = { monthlyGuestTarget: string; observation: string; challenge: string; action: string; owner: string; dueDate: string };
 const EMPTY_PLAN: PlanForm = { monthlyGuestTarget: "", observation: "", challenge: "", action: "", owner: "", dueDate: "" };
 
-function MetricCard({ label, value, detail, icon: Icon, emphasis = false }: {
+function MetricCard({ label, value, detail, icon: Icon }: {
   label: string;
   value: string;
   detail: string;
   icon: typeof Users;
-  emphasis?: boolean;
 }) {
-  return <article className={`${styles.metric} ${emphasis ? styles.metricEmphasis : ""}`}>
-    <span className={styles.metricIcon}><Icon size={17} /></span>
-    <span className={styles.metricLabel}>{label}</span>
-    <strong className={styles.metricValue}>{value}</strong>
-    <span className={styles.metricDetail}>{detail}</span>
-  </article>;
+  return (
+    <article className={styles.metric}>
+      <span className={styles.metricIcon}><Icon size={19} /></span>
+      <span className={styles.metricLabel}>{label}</span>
+      <strong className={styles.metricValue}>{value}</strong>
+      <span className={styles.metricDetail}>{detail}</span>
+    </article>
+  );
+}
+
+function LedgerRow({ label, detail, value, icon: Icon, tone = "default" }: {
+  label: string;
+  detail: string;
+  value: string;
+  icon: typeof Users;
+  tone?: "default" | "alert" | "success";
+}) {
+  const rowClass = tone === "alert"
+    ? `${styles.ledgerRow} ${styles.ledgerRowAlert}`
+    : tone === "success"
+      ? `${styles.ledgerRow} ${styles.ledgerRowSuccess}`
+      : styles.ledgerRow;
+  return (
+    <div className={rowClass}>
+      <span className={styles.ledgerIcon}><Icon size={18} /></span>
+      <div className={styles.ledgerCopy}>
+        <strong>{label}</strong>
+        <span>{detail}</span>
+      </div>
+      <strong className={styles.ledgerValue}>{value}</strong>
+    </div>
+  );
 }
 
 function formatCount(value: number) {
@@ -54,6 +82,7 @@ export default function IntegrationMonthlyReportPage() {
   const [planRetryVersion, setPlanRetryVersion] = useState(0);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationInitialMonths, setPresentationInitialMonths] = useState<number[]>([]);
+
   const role = workspace.role.toLowerCase().trim();
   const canView = role === "integration_responsable" || role === "integration_second";
   const context = typeof window === "undefined" ? null : getActiveContext();
@@ -179,7 +208,10 @@ export default function IntegrationMonthlyReportPage() {
     new Date().getFullYear(),
     ...(report?.months || []).map(month => Number(month.month.slice(0, 4))),
   ])).sort((a, b) => b - a);
-  const periodLabel = `${selectedMonths.slice().sort((a, b) => a - b).map(month => MONTHS[month - 1]).join(", ")} ${selectedYear}`;
+  const periodLabel = allMonthsSelected
+    ? `Toute l’année ${selectedYear}`
+    : `${selectedMonths.slice().sort((a, b) => a - b).map(month => MONTHS[month - 1]).join(", ")} ${selectedYear}`;
+
   const monthlyTrend = Array.from({ length: 12 }, (_, index) => {
     const monthNumber = index + 1;
     const summary = report?.months.find(item => item.month === `${selectedYear}-${String(monthNumber).padStart(2, "0")}`);
@@ -294,306 +326,470 @@ export default function IntegrationMonthlyReportPage() {
   const closePresentation = useCallback(() => {
     setPresentationOpen(false);
     try {
-      const doc = document as any;
-      const isFs = !!(
-        doc.fullscreenElement ||
-        doc.webkitFullscreenElement ||
-        doc.mozFullScreenElement ||
-        doc.msFullscreenElement
-      );
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element;
+        mozFullScreenElement?: Element;
+        msFullscreenElement?: Element;
+        webkitExitFullscreen?: () => void;
+        mozCancelFullScreen?: () => void;
+        msExitFullscreen?: () => void;
+      };
+      const isFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement);
       if (isFs) {
         if (doc.exitFullscreen) void doc.exitFullscreen().catch(() => undefined);
         else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
         else if (doc.mozCancelFullScreen) doc.mozCancelFullScreen();
         else if (doc.msExitFullscreen) doc.msExitFullscreen();
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
   }, []);
 
   const openPresentation = () => {
     setPresentationInitialMonths(selectedMonths.slice());
     setPresentationOpen(true);
     try {
-      const doc = document as any;
-      const isFs = !!(
-        doc.fullscreenElement ||
-        doc.webkitFullscreenElement ||
-        doc.mozFullScreenElement ||
-        doc.msFullscreenElement
-      );
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element;
+        mozFullScreenElement?: Element;
+        msFullscreenElement?: Element;
+      };
+      const isFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement);
       if (!isFs) {
-        const docEl = document.documentElement as any;
-        if (docEl.requestFullscreen) {
-          void docEl.requestFullscreen().catch(() => undefined);
-        } else if (docEl.webkitRequestFullscreen) {
-          docEl.webkitRequestFullscreen();
-        } else if (docEl.mozRequestFullScreen) {
-          docEl.mozRequestFullScreen();
-        } else if (docEl.msRequestFullscreen) {
-          docEl.msRequestFullscreen();
-        }
+        const docEl = document.documentElement as HTMLElement & {
+          webkitRequestFullscreen?: () => void;
+          mozRequestFullScreen?: () => void;
+          msRequestFullscreen?: () => void;
+        };
+        if (docEl.requestFullscreen) void docEl.requestFullscreen().catch(() => undefined);
+        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        else if (docEl.mozRequestFullScreen) docEl.mozRequestFullScreen();
+        else if (docEl.msRequestFullscreen) docEl.msRequestFullscreen();
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
   };
 
   if (!workspace.ready) return <div className={styles.loading}><LoaderCircle size={24} /> Chargement du bilan…</div>;
 
-  if (!canView) return <main className={styles.page}><IntegrationSubNav /><section className={styles.accessCard}>
-    <FileChartColumnIncreasing size={25} /><h1>Bilan mensuel</h1>
-    <p>Cette vue est réservée aux responsables et seconds de l’Intégration.</p>
-  </section></main>;
+  if (!canView) {
+    return (
+      <main className={styles.page}>
+        <IntegrationSubNav />
+        <section className={styles.accessCard}>
+          <FileChartColumnIncreasing size={26} />
+          <h1>Bilan mensuel</h1>
+          <p>Cette page est réservée aux responsables et seconds de l’Intégration.</p>
+        </section>
+      </main>
+    );
+  }
 
-  return <>
-  <main className={styles.page}>
-    <IntegrationSubNav />
-    <header className={styles.header}>
-      <div className={styles.heading}>
-        <span className={styles.eyebrow}><BarChart3 size={14} /> DÉPARTEMENT INTÉGRATION · CONSEIL PASTORAL</span>
-        <h1>Bilan mensuel</h1>
-        <p>Les indicateurs de la période sélectionnée, prêts à reprendre dans ta présentation.</p>
-      </div>
-      <div className={styles.headerActions}>
-        <div className={styles.periodBadge}><span>PÉRIODE</span><strong>{periodLabel}</strong></div>
-        <button type="button" className={styles.copyButton} onClick={() => void copySummary()} disabled={loading || !report}>
-          {copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "Bilan copié" : "Copier les chiffres"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void copyPresentationLink()}
-          className={styles.publicLinkButton}
-          title="Copier le lien sans connexion (prêt à être partagé ou ouvert sur un projecteur)"
-          aria-label="Copier le lien sans connexion"
-        >
-          {copiedPublicLink ? <Check size={15} /> : <Copy size={15} />}
-          <span>{copiedPublicLink ? "Lien copié !" : "Copier le lien sans connexion"}</span>
-        </button>
-        <button type="button" className={styles.presentationButton} onClick={openPresentation} disabled={loading || !report}>
-          <Play size={15} fill="currentColor" /> Présenter
-        </button>
-      </div>
-    </header>
+  return (
+    <>
+      <main className={styles.page}>
+        <IntegrationSubNav />
 
-    <section className={styles.filterPanel} aria-label="Sélection de la période">
-      <div className={styles.filterTop}>
-        <div><span className={styles.sectionKicker}>PÉRIODE DU BILAN</span><p>Choisis un ou plusieurs mois.</p></div>
-        <label className={styles.yearSelect}>Année
-          <select value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>
-            {yearOptions.map(year => <option key={year} value={year}>{year}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className={styles.monthControls}>
-        <div className={styles.months} role="group" aria-label="Mois inclus dans le bilan">
-          {MONTHS.map((month, index) => <button key={month} type="button" aria-pressed={selectedMonths.includes(index + 1)} className={styles.monthButton} onClick={() => toggleMonth(index + 1)}>{MONTH_SHORT[index]}</button>)}
-        </div>
-        <button
-          type="button"
-          className={`${styles.allMonths} ${allMonthsSelected ? styles.allMonthsActive : ""}`}
-          aria-pressed={allMonthsSelected}
-          onClick={() => setSelectedMonths(allMonthsSelected ? [new Date().getMonth() + 1] : MONTHS.map((_, index) => index + 1))}
-        >
-          Toute l’année
-        </button>
-      </div>
-    </section>
-
-    {error && <div className={styles.errorCard} role="alert"><span>{error}</span><button type="button" onClick={() => setRetryVersion(version => version + 1)}>Réessayer</button></div>}
-
-    {loading ? <div className={styles.loading}><LoaderCircle size={22} /> Chargement des indicateurs…</div> : report && <>
-      {totals.guestsReceived === 0 && <div className={styles.emptyPeriod}>Aucun invité n’a été reçu sur cette période.</div>}
-
-      <section className={styles.heroMetrics} aria-label="Synthèse de la période">
-        <MetricCard label="Invités reçus" value={formatCount(totals.guestsReceived)} detail={totals.guestsReceived <= 1 ? "Selon sa date d’arrivée" : "Selon leur date d’arrivée"} icon={Users} emphasis />
-        <MetricCard label="Contact laissé" value={formatCount(totals.guestsWithPhone)} detail={`${contactRate} des invités reçus ont un numéro`} icon={Phone} />
-        <MetricCard label="Appels aboutis" value={formatCount(totals.callsReached)} detail={`${callRate} parmi les invités avec numéro enregistré`} icon={RotateCw} />
-        <MetricCard label="Fidélisation" value={loyaltyRate} detail={`${formatCount(totals.fidelizedWithoutLocalChurch)} fidélisé${totals.fidelizedWithoutLocalChurch > 1 ? "s" : ""} sur ${formatCount(totals.withoutLocalChurch)} sans église`} icon={HeartHandshake} emphasis />
-      </section>
-
-      <section className={styles.contentSection} aria-labelledby="trend-title">
-        <div className={styles.sectionHeader}>
-          <div><span className={styles.sectionKicker}>ÉVOLUTION MENSUELLE · {selectedYear}</span><h2 id="trend-title">Invités reçus & taux de fidélisation</h2><p>Chaque barre indique le volume d’invités reçus. Le pourcentage indique le taux de fidélisation parmi les personnes sans église locale.</p></div>
-          <div className={styles.chartLegend}>
-            <span><i /> Invités reçus (volume)</span>
-            <span className={styles.chartLegendTeal}><i /> Taux fidélisation (%)</span>
+        <header className={styles.header}>
+          <div className={styles.heading}>
+            <h1>Bilan mensuel</h1>
+            <p>Synthèse de <strong>{periodLabel}</strong>, prête à partager ou à projeter au conseil pastoral.</p>
           </div>
-        </div>
-        <div className={styles.trendChartWrapper}>
-          <div className={styles.trendChart} role="list" aria-label={`Invités reçus et fidélisation par mois en ${selectedYear}`}>
-            {monthlyTrend.map(month => <div className={`${styles.trendMonth} ${month.selected ? styles.trendMonthSelected : ""}`} key={month.monthNumber} role="listitem" aria-label={`${MONTHS[month.monthNumber - 1]} : ${formatCount(month.received)} invités reçus, fidélisation : ${month.fidelityRate !== null ? `${month.fidelityRate}%` : "aucun invité sans église"}`}>
-              <span className={styles.trendCount}>{formatCount(month.received)}</span>
-              <div className={styles.trendBarTrack}><span style={{ height: `${month.received ? Math.max(5, month.received / trendMax * 100) : 0}%` }} /></div>
-              <span className={styles.trendMonthLabel}>
-                <span className={styles.monthLabelFull}>{month.month}</span>
-                <span className={styles.monthLabelShort}>{MONTH_LETTER[month.monthNumber - 1]}</span>
-              </span>
-              <span className={`${styles.trendFidelized} ${month.fidelityRate !== null ? styles.trendFidelizedRate : ""}`}>
-                {month.fidelityRate !== null ? `${month.fidelityRate} %` : "—"}
-              </span>
-            </div>)}
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.secondaryButton} onClick={() => void copySummary()} disabled={loading || !report}>
+              {copied ? <Check size={16} /> : <Copy size={16} />}
+              <span>{copied ? "Résumé copié" : "Copier le résumé"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyPresentationLink()}
+              className={styles.secondaryButton}
+              title="Copier le lien direct ouvrable sans connexion sur un projecteur"
+            >
+              {copiedPublicLink ? <Check size={16} /> : <Share2 size={16} />}
+              <span>{copiedPublicLink ? "Lien copié" : "Lien projecteur"}</span>
+            </button>
+            <button type="button" className={styles.presentationButton} onClick={openPresentation} disabled={loading || !report}>
+              <Play size={15} fill="currentColor" />
+              <span>Présenter le bilan</span>
+            </button>
           </div>
-        </div>
-      </section>
+        </header>
 
-      <section className={styles.contentSection} aria-labelledby="families-title">
-        <div className={styles.sectionHeader}>
-          <div><span className={styles.sectionKicker}>RÉPARTITION PAR FAMILLE</span><h2 id="families-title">Nombre d’invités par famille de disciples</h2><p>Parmi les invités reçus sur la période, selon la famille indiquée sur leur fiche.</p></div>
-          <div className={styles.familyTotal}><strong>{formatCount(guestsWithFamily)}</strong><span>invité{guestsWithFamily > 1 ? "s" : ""}</span></div>
-        </div>
-        <div className={styles.familyList}>
-          {familyCounts.length ? familyCounts.map(family => <div className={styles.familyRow} key={family.name}>
-            <div className={styles.familyName}>{family.name}</div>
-            <div className={styles.familyTrack} aria-hidden="true"><span style={{ width: `${guestsWithFamily ? family.count / guestsWithFamily * 100 : 0}%` }} /></div>
-            <strong className={styles.familyCount}>{formatCount(family.count)}</strong>
-          </div>) : <p className={styles.noFamilies}>Aucune famille n’est enregistrée pour cette église.</p>}
-        </div>
-        {!!totals.guestsWithoutFamily && <p className={styles.historyNote}>{formatCount(totals.guestsWithoutFamily)} invité{totals.guestsWithoutFamily > 1 ? "s" : ""} de la période ne {totals.guestsWithoutFamily > 1 ? "sont" : "est"} pas rattaché{totals.guestsWithoutFamily > 1 ? "s" : ""} à une famille.</p>}
-      </section>
-
-      <div className={styles.lowerGrid}>
-        <section className={styles.contentSection} aria-labelledby="welcome-title">
-          <div className={styles.sectionHeader}>
+        <section className={styles.filterPanel} aria-label="Sélection de la période">
+          <div className={styles.filterTop}>
             <div>
-              <span className={styles.sectionKicker}>ACCUEIL & PROFIL</span>
-              <h2 id="welcome-title">Informations des invités</h2>
-              <p>Profil et réceptivité des personnes accueillies sur la période.</p>
+              <h2>Période analysée</h2>
+              <p>Clique sur un ou plusieurs mois pour cumuler les indicateurs.</p>
             </div>
+            <label className={styles.yearSelect}>
+              Année
+              <select value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))}>
+                {yearOptions.map(year => <option key={year} value={year}>{year}</option>)}
+              </select>
+            </label>
           </div>
-          <div className={styles.detailMetrics}>
-            <MetricCard label="Numéros erronés" value={formatCount(totals.wrongNumbers)} detail="Signalés comme faux dans le suivi" icon={PhoneOff} />
-            <MetricCard label="Sans réponse aux relances" value={formatCount(totals.noAnswer)} detail="Ne décroche pas suite à plusieurs relances" icon={PhoneForwarded} />
-            <MetricCard label="Avec une église locale" value={formatCount(totals.withLocalChurch)} detail="Déclarée sur la fiche d’arrivée" icon={Users} />
-            <MetricCard label="Sans église locale" value={formatCount(totals.withoutLocalChurch)} detail="Base de calcul de la fidélisation" icon={Users} />
-            <MetricCard label="Prière du salut" value={formatCount(totals.salvationPrayer)} detail="Fiches avec une réponse positive" icon={HeartHandshake} />
-            <div className={styles.spanFull}>
-              <MetricCard
-                label="Appels non entamés (vigilance)"
-                value={formatCount(totals.uninitiatedCalls)}
-                detail={totals.uninitiatedCalls === 0
-                  ? "Tous les invités de la période ont été pris en charge et contactés."
-                  : `${formatCount(totals.awaitingAssignment)} invité${totals.awaitingAssignment > 1 ? "s" : ""} en attente de conseiller · ${formatCount(totals.awaitingContact)} en attente d’un premier échange`}
-                icon={Activity}
-                emphasis={totals.uninitiatedCalls > 0}
-              />
+          <div className={styles.monthControls}>
+            <div className={styles.months} role="group" aria-label="Mois inclus dans le bilan">
+              {MONTHS.map((month, idx) => (
+                <button
+                  key={month}
+                  type="button"
+                  aria-pressed={selectedMonths.includes(idx + 1)}
+                  className={styles.monthButton}
+                  onClick={() => toggleMonth(idx + 1)}
+                >
+                  {MONTH_SHORT[idx]}
+                </button>
+              ))}
             </div>
+            <button
+              type="button"
+              className={`${styles.allMonths} ${allMonthsSelected ? styles.allMonthsActive : ""}`}
+              aria-pressed={allMonthsSelected}
+              onClick={() => setSelectedMonths(allMonthsSelected ? [new Date().getMonth() + 1] : MONTHS.map((_, idx) => idx + 1))}
+            >
+              Toute l’année
+            </button>
           </div>
         </section>
 
-        <section className={styles.contentSection} aria-labelledby="journey-title">
-          <div className={styles.sectionHeader}>
-            <div>
-              <span className={styles.sectionKicker}>PARCOURS & ENGAGEMENT</span>
-              <h2 id="journey-title">Prochaines étapes & fidélisation</h2>
-              <p>Progression des personnes accueillies vers l’ancrage dans l’église.</p>
-            </div>
+        {error && (
+          <div className={styles.errorCard} role="alert">
+            <span>{error}</span>
+            <button type="button" onClick={() => setRetryVersion(version => version + 1)}>Réessayer</button>
           </div>
-          <div className={styles.detailMetrics}>
-            <MetricCard label="Intégrés en C.D.M." value={formatCount(totals.integratedCdm)} detail="Participation à une cellule de maison" icon={Users} />
-            <MetricCard label="P.C.N.C." value={formatCount(totals.pcnc)} detail="Inscrits ou intéressés par la formation" icon={FileChartColumnIncreasing} />
-            <MetricCard label="Rattachés en famille" value={formatCount(guestsWithFamily)} detail={`${formatRate(guestsWithFamily, totals.guestsReceived)} des invités rattachés à une famille`} icon={Users} />
-            <MetricCard label="Fidélisés sans église" value={formatCount(totals.fidelizedWithoutLocalChurch)} detail={`${loyaltyRate} des personnes sans église locale`} icon={HeartHandshake} emphasis />
-            <div className={styles.spanFull}>
+        )}
+
+        {loading ? (
+          <div className={styles.loading}><LoaderCircle size={22} /> Chargement des indicateurs…</div>
+        ) : report && (
+          <>
+            {totals.guestsReceived === 0 && (
+              <div className={styles.emptyPeriod}>Aucun invité n’a été enregistré sur cette période.</div>
+            )}
+
+            <section className={styles.heroMetrics} aria-label="Indicateurs principaux">
               <MetricCard
-                label="Revenus au culte (retour confirmé)"
-                value={formatCount(totals.returnedToChurch)}
-                detail={totals.returnedToChurch === 0
-                  ? "Aucun retour au culte enregistré sur cette sélection."
-                  : `${formatCount(totals.returnedToChurch)} invité${totals.returnedToChurch > 1 ? "s" : ""} de la période ${totals.returnedToChurch > 1 ? "ont" : "a"} déjà assisté à un nouveau culte.`}
+                label="Invités reçus"
+                value={formatCount(totals.guestsReceived)}
+                detail={totals.guestsReceived <= 1 ? "Selon sa date d’arrivée" : "Selon leur date d’arrivée"}
+                icon={Users}
+              />
+              <MetricCard
+                label="Numéro laissé"
+                value={formatCount(totals.guestsWithPhone)}
+                detail={`${contactRate} des invités reçus`}
+                icon={Phone}
+              />
+              <MetricCard
+                label="Appels aboutis"
+                value={formatCount(totals.callsReached)}
+                detail={`${callRate} des numéros enregistrés`}
                 icon={RotateCw}
-                emphasis
               />
-            </div>
-          </div>
-        </section>
-      </div>
+              <MetricCard
+                label="Fidélisation"
+                value={loyaltyRate}
+                detail={`${formatCount(totals.fidelizedWithoutLocalChurch)} sur ${formatCount(totals.withoutLocalChurch)} sans église`}
+                icon={HeartHandshake}
+              />
+            </section>
 
-      <section className={styles.contentSection} aria-labelledby="plan-title">
-        <div className={styles.sectionHeader}>
-          <div><span className={styles.sectionKicker}>PRÉPARATION DU CONSEIL PASTORAL</span><h2 id="plan-title">Objectif et plan d’action</h2><p>Les notes sont partagées avec les responsables de l’Intégration de cette église pour la période choisie.</p></div>
-          <span className={styles.planPeriod}>{periodLabel}</span>
-        </div>
-        {planLoading && <div className={styles.planStatus}>Chargement du plan…</div>}
-        {planError && <div className={styles.planError} role="alert">
-          <strong>{planError}</strong>
-          {planSetupRequired ? <span>Pour activer l’enregistrement partagé, exécute le script <code>supabase/patch_v7.6_bilan_integration.sql</code> dans le SQL Editor Supabase, puis recharge la page.</span> : <button type="button" className={styles.retryPlan} onClick={() => setPlanRetryVersion(version => version + 1)}>Réessayer</button>}
-        </div>}
-        <div className={styles.planGrid}>
-          <div className={styles.objectiveCard}>
-            <span className={styles.metricIcon}><Target size={17} /></span>
-            <label htmlFor="monthly-target">Objectif d’invités reçus par mois</label>
-            <div className={styles.targetInputWrap}><input id="monthly-target" inputMode="numeric" type="number" min="0" max="1000000" step="1" value={planForm.monthlyGuestTarget} onChange={event => { setPlanForm(current => ({ ...current, monthlyGuestTarget: event.target.value })); setPlanSavedKey(""); }} disabled={planLoading || Boolean(planError) || planSetupRequired} placeholder="À définir" /><span>invités / mois</span></div>
-            <p>{targetTotal === null ? "Aucun objectif n’est défini." : `Objectif de la période : ${formatCount(safeTargetTotal)} (${formatCount(targetValue ?? 0)} × ${selectedMonths.length} mois)`}</p>
-            {targetProgress !== null && <div className={styles.progressBlock}><div className={styles.progressTrack}><span style={{ width: `${targetProgress}%` }} /></div><span>{targetProgress}% de l’objectif · {formatCount(totals.guestsReceived)} reçus sur {formatCount(safeTargetTotal)}</span></div>}
-          </div>
-          <div className={styles.actionPlan}>
-            <div className={styles.planFields}>
-              <label className={styles.fullField}>Constat<textarea maxLength={2000} rows={2} value={planForm.observation} onChange={event => { setPlanForm(current => ({ ...current, observation: event.target.value })); setPlanSavedKey(""); }} disabled={planLoading || Boolean(planError) || planSetupRequired} placeholder="Que montrent les chiffres de la période ?" /></label>
-              <label>Défi identifié<textarea maxLength={2000} rows={2} value={planForm.challenge} onChange={event => { setPlanForm(current => ({ ...current, challenge: event.target.value })); setPlanSavedKey(""); }} disabled={planLoading || Boolean(planError) || planSetupRequired} placeholder="Quel point demande une attention ?" /></label>
-              <label>Action décidée<textarea maxLength={2000} rows={2} value={planForm.action} onChange={event => { setPlanForm(current => ({ ...current, action: event.target.value })); setPlanSavedKey(""); }} disabled={planLoading || Boolean(planError) || planSetupRequired} placeholder="Quelle action concrète sera menée ?" /></label>
-              <label>Responsable<input maxLength={200} value={planForm.owner} onChange={event => { setPlanForm(current => ({ ...current, owner: event.target.value })); setPlanSavedKey(""); }} disabled={planLoading || Boolean(planError) || planSetupRequired} placeholder="Nom du responsable" /></label>
-              <label>Échéance<input type="date" value={planForm.dueDate} onChange={event => { setPlanForm(current => ({ ...current, dueDate: event.target.value })); setPlanSavedKey(""); }} disabled={planLoading || Boolean(planError) || planSetupRequired} /></label>
-            </div>
-            <div className={styles.planFooter}>
-              <span className={styles.saveMessage} aria-live="polite">{planSavedKey === planKey ? <><Check size={14} /> Plan enregistré et partagé</> : ""}</span>
-              <button type="button" className={styles.copyButton} onClick={() => void savePlan()} disabled={planSaving || planLoading || Boolean(planError) || planSetupRequired}>
-                {planSaving ? <LoaderCircle size={15} /> : <Save size={15} />}{planSaving ? "Enregistrement…" : "Enregistrer le plan"}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+            <section className={styles.contentSection} aria-labelledby="trend-title">
+              <div className={styles.sectionHeader}>
+                <div>
+                  <h2 id="trend-title">Évolution mensuelle en {selectedYear}</h2>
+                  <p>Volume d’invités reçus par mois et taux de fidélisation parmi les personnes sans église locale.</p>
+                </div>
+                <div className={styles.chartLegend}>
+                  <span><i /> Invités reçus</span>
+                  <span className={styles.chartLegendTeal}><i /> Fidélisation (%)</span>
+                </div>
+              </div>
+              <div className={styles.trendChartWrapper}>
+                <div className={styles.trendChart} role="list" aria-label={`Invités reçus et fidélisation par mois en ${selectedYear}`}>
+                  {monthlyTrend.map(month => (
+                    <div
+                      className={`${styles.trendMonth} ${month.selected ? styles.trendMonthSelected : ""}`}
+                      key={month.monthNumber}
+                      role="listitem"
+                      aria-label={`${MONTHS[month.monthNumber - 1]} : ${formatCount(month.received)} invités reçus, fidélisation : ${month.fidelityRate !== null ? `${month.fidelityRate}%` : "non applicable"}`}
+                    >
+                      <span className={styles.trendCount}>{formatCount(month.received)}</span>
+                      <div className={styles.trendBarTrack}>
+                        <span style={{ height: `${month.received ? Math.max(6, month.received / trendMax * 100) : 0}%` }} />
+                      </div>
+                      <span className={styles.trendMonthLabel}>{month.month}</span>
+                      <span className={`${styles.trendFidelized} ${month.fidelityRate !== null ? styles.trendFidelizedRate : ""}`}>
+                        {month.fidelityRate !== null ? `${month.fidelityRate} %` : "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
 
-      <footer className={styles.methodNote}>
-        <div className={styles.methodNoteHeader}>
-          <BarChart3 size={15} />
-          <strong>Comment lire et interpréter les indicateurs</strong>
-        </div>
-        <ul className={styles.methodList}>
-          <li>
-            <strong>Invités reçus & accueil :</strong>
-            <span>Comptabilise l’ensemble des nouveaux arrivants dont la date d’arrivée se situe dans les mois sélectionnés.</span>
-          </li>
-          <li>
-            <strong>Taux de contact :</strong>
-            <span>Pourcentage d’invités ayant renseigné un numéro de téléphone exploitable sur leur fiche.</span>
-          </li>
-          <li>
-            <strong>Appels aboutis :</strong>
-            <span>Proportion calculée parmi les invités avec un numéro enregistré (les tentatives infructueuses ne sont pas enregistrées).</span>
-          </li>
-          <li>
-            <strong>Fidélisation & retour au culte :</strong>
-            <span>Calculée exclusivement sur les personnes sans église locale d’origine. Est comptabilisé comme fidélisé tout invité revenu au culte ou marqué comme fidélisé dans son parcours.</span>
-          </li>
-          <li>
-            <strong>Appels non entamés (vigilance) :</strong>
-            <span>Totalise les personnes n’ayant pas encore été confiées à un conseiller ainsi que celles confiées dont le premier échange téléphonique reste à réaliser.</span>
-          </li>
-          <li>
-            <strong>Répartition par famille :</strong>
-            <span>Rattachement actuel aux Familles de Disciples mentionné sur la fiche de chaque invité accueilli durant la période.</span>
-          </li>
-          <li>
-            <strong>Objectif pastoral :</strong>
-            <span>Cible mensuelle fixée par l’équipe et cumulée sur le nombre de mois sélectionnés.</span>
-          </li>
-        </ul>
-      </footer>
-    </>}
-  </main>
-  {presentationOpen && <IntegrationPresentation
-    periodLabel={periodLabel}
-    year={selectedYear}
-    totals={totals}
-    families={familyCounts}
-    monthlyTrend={monthlyTrend}
-    targetTotal={targetTotal}
-    plan={planForm}
-    planLoading={planLoading}
-    planError={planError || (planSetupRequired ? "Le plan d’action nécessite une mise à jour." : undefined)}
-    selectedMonths={selectedMonths}
-    onSelectMonths={setSelectedMonths}
-    initialMonths={presentationInitialMonths}
-    onClose={closePresentation}
-  />}
-  </>;
+            <section className={styles.contentSection} aria-labelledby="families-title">
+              <div className={styles.sectionHeader}>
+                <div>
+                  <h2 id="families-title">Répartition par Famille de Disciples</h2>
+                  <p>Invités de la période selon la famille renseignée sur leur fiche.</p>
+                </div>
+                <div className={styles.familyTotal}>
+                  <strong>{formatCount(guestsWithFamily)}</strong>
+                  <span>rattaché{guestsWithFamily > 1 ? "s" : ""}</span>
+                </div>
+              </div>
+              <div className={styles.familyList}>
+                {familyCounts.length ? familyCounts.map(family => (
+                  <div className={styles.familyRow} key={family.name}>
+                    <div className={styles.familyName}>{family.name}</div>
+                    <div className={styles.familyTrack} aria-hidden="true">
+                      <span style={{ width: `${guestsWithFamily ? family.count / guestsWithFamily * 100 : 0}%` }} />
+                    </div>
+                    <strong className={styles.familyCount}>{formatCount(family.count)}</strong>
+                  </div>
+                )) : <p className={styles.noFamilies}>Aucune famille n’est enregistrée pour cette église.</p>}
+              </div>
+              {totals.guestsWithoutFamily > 0 && (
+                <p className={styles.historyNote}>
+                  {formatCount(totals.guestsWithoutFamily)} invité{totals.guestsWithoutFamily > 1 ? "s" : ""} de la période {totals.guestsWithoutFamily > 1 ? "sont" : "est"} encore sans famille affectée.
+                </p>
+              )}
+            </section>
+
+            <div className={styles.lowerGrid}>
+              <section className={styles.contentSection} aria-labelledby="welcome-title">
+                <div className={styles.sectionHeader}>
+                  <div>
+                    <h2 id="welcome-title">Accueil et profil des invités</h2>
+                    <p>Situation déclarée à l’arrivée et points d’attention téléphoniques.</p>
+                  </div>
+                </div>
+                <div className={styles.ledgerList}>
+                  <LedgerRow label="Sans église locale" detail="Base de calcul de la fidélisation" value={formatCount(totals.withoutLocalChurch)} icon={Users} />
+                  <LedgerRow label="Avec une église locale" detail="Déclarée sur la fiche d’accueil" value={formatCount(totals.withLocalChurch)} icon={Users} />
+                  <LedgerRow label="Prière du salut" detail="Réponse positive lors du culte" value={formatCount(totals.salvationPrayer)} icon={HeartHandshake} />
+                  <LedgerRow label="Numéros erronés" detail="Signalés comme invalides dans le suivi" value={formatCount(totals.wrongNumbers)} icon={PhoneOff} />
+                  <LedgerRow label="Sans réponse aux relances" detail="Ne décroche pas après plusieurs essais" value={formatCount(totals.noAnswer)} icon={PhoneForwarded} />
+                  <LedgerRow
+                    label="Appels non entamés"
+                    detail={totals.uninitiatedCalls === 0
+                      ? "Tous les invités actifs ont été pris en charge."
+                      : `${formatCount(totals.awaitingAssignment)} sans conseiller · ${formatCount(totals.awaitingContact)} sans premier échange`}
+                    value={formatCount(totals.uninitiatedCalls)}
+                    icon={Activity}
+                    tone={totals.uninitiatedCalls > 0 ? "alert" : "success"}
+                  />
+                </div>
+              </section>
+
+              <section className={styles.contentSection} aria-labelledby="journey-title">
+                <div className={styles.sectionHeader}>
+                  <div>
+                    <h2 id="journey-title">Étapes d’ancrage dans l’église</h2>
+                    <p>Avancée concrète des personnes accueillies sur la période.</p>
+                  </div>
+                </div>
+                <div className={styles.ledgerList}>
+                  <LedgerRow
+                    label="Revenus au culte"
+                    detail="Nouvelle présence enregistrée après l’accueil"
+                    value={formatCount(totals.returnedToChurch)}
+                    icon={RotateCw}
+                    tone={totals.returnedToChurch > 0 ? "success" : "default"}
+                  />
+                  <LedgerRow label="Intégrés en cellule (CDM)" detail="Participation active à une cellule de maison" value={formatCount(totals.integratedCdm)} icon={Users} />
+                  <LedgerRow label="Parcours PCNC" detail="Inscrits ou intéressés par la formation" value={formatCount(totals.pcnc)} icon={FileChartColumnIncreasing} />
+                  <LedgerRow label="Rattachés à une famille" detail={`${formatRate(guestsWithFamily, totals.guestsReceived)} des invités reçus`} value={formatCount(guestsWithFamily)} icon={Users} />
+                  <LedgerRow label="Fidélisés sans église" detail={`${loyaltyRate} des invités sans église locale`} value={formatCount(totals.fidelizedWithoutLocalChurch)} icon={HeartHandshake} />
+                </div>
+              </section>
+            </div>
+
+            <section className={styles.contentSection} aria-labelledby="plan-title">
+              <div className={styles.sectionHeader}>
+                <div>
+                  <h2 id="plan-title">Objectif et plan d’action</h2>
+                  <p>Notes partagées entre responsables de l’Intégration et reprises dans la présentation.</p>
+                </div>
+                <span className={styles.planPeriod}>{periodLabel}</span>
+              </div>
+              {planLoading && <div className={styles.planStatus}>Chargement du plan…</div>}
+              {planError && (
+                <div className={styles.planError} role="alert">
+                  <strong>{planError}</strong>
+                  {planSetupRequired ? (
+                    <span>Exécute le script <code>supabase/patch_v7.6_bilan_integration.sql</code> dans Supabase puis recharge la page.</span>
+                  ) : (
+                    <button type="button" className={styles.retryPlan} onClick={() => setPlanRetryVersion(version => version + 1)}>Réessayer</button>
+                  )}
+                </div>
+              )}
+              <div className={styles.planGrid}>
+                <div className={styles.objectiveCard}>
+                  <span className={styles.metricIcon}><Target size={19} /></span>
+                  <label htmlFor="monthly-target">Objectif d’invités par mois</label>
+                  <div className={styles.targetInputWrap}>
+                    <input
+                      id="monthly-target"
+                      inputMode="numeric"
+                      type="number"
+                      min="0"
+                      max="1000000"
+                      step="1"
+                      value={planForm.monthlyGuestTarget}
+                      onChange={event => { setPlanForm(current => ({ ...current, monthlyGuestTarget: event.target.value })); setPlanSavedKey(""); }}
+                      disabled={planLoading || Boolean(planError) || planSetupRequired}
+                      placeholder="Ex. 25"
+                    />
+                    <span>invités / mois</span>
+                  </div>
+                  <p>
+                    {targetTotal === null
+                      ? "Aucun objectif défini pour l’instant."
+                      : `Objectif cumulé : ${formatCount(safeTargetTotal)} (${formatCount(targetValue ?? 0)} × ${selectedMonths.length} mois)`}
+                  </p>
+                  {targetProgress !== null && (
+                    <div className={styles.progressBlock}>
+                      <div className={styles.progressTrack}><span style={{ width: `${targetProgress}%` }} /></div>
+                      <span>{targetProgress} % atteint · {formatCount(totals.guestsReceived)} sur {formatCount(safeTargetTotal)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className={styles.actionPlan}>
+                  <div className={styles.planFields}>
+                    <label className={styles.fullField}>
+                      Constat principal
+                      <textarea
+                        maxLength={2000}
+                        rows={2}
+                        value={planForm.observation}
+                        onChange={event => { setPlanForm(current => ({ ...current, observation: event.target.value })); setPlanSavedKey(""); }}
+                        disabled={planLoading || Boolean(planError) || planSetupRequired}
+                        placeholder="Que montrent les chiffres de cette période ?"
+                      />
+                    </label>
+                    <label>
+                      Défi prioritaire
+                      <textarea
+                        maxLength={2000}
+                        rows={2}
+                        value={planForm.challenge}
+                        onChange={event => { setPlanForm(current => ({ ...current, challenge: event.target.value })); setPlanSavedKey(""); }}
+                        disabled={planLoading || Boolean(planError) || planSetupRequired}
+                        placeholder="Quel point demande une attention ?"
+                      />
+                    </label>
+                    <label>
+                      Action décidée
+                      <textarea
+                        maxLength={2000}
+                        rows={2}
+                        value={planForm.action}
+                        onChange={event => { setPlanForm(current => ({ ...current, action: event.target.value })); setPlanSavedKey(""); }}
+                        disabled={planLoading || Boolean(planError) || planSetupRequired}
+                        placeholder="Quelle action concrète sera menée ?"
+                      />
+                    </label>
+                    <label>
+                      Responsable
+                      <input
+                        maxLength={200}
+                        value={planForm.owner}
+                        onChange={event => { setPlanForm(current => ({ ...current, owner: event.target.value })); setPlanSavedKey(""); }}
+                        disabled={planLoading || Boolean(planError) || planSetupRequired}
+                        placeholder="Nom du responsable"
+                      />
+                    </label>
+                    <label>
+                      Échéance
+                      <input
+                        type="date"
+                        value={planForm.dueDate}
+                        onChange={event => { setPlanForm(current => ({ ...current, dueDate: event.target.value })); setPlanSavedKey(""); }}
+                        disabled={planLoading || Boolean(planError) || planSetupRequired}
+                      />
+                    </label>
+                  </div>
+                  <div className={styles.planFooter}>
+                    <span className={styles.saveMessage} aria-live="polite">
+                      {planSavedKey === planKey ? <><Check size={16} /> Plan enregistré et partagé</> : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.presentationButton}
+                      onClick={() => void savePlan()}
+                      disabled={planSaving || planLoading || Boolean(planError) || planSetupRequired}
+                    >
+                      {planSaving ? <LoaderCircle size={16} /> : <Save size={16} />}
+                      <span>{planSaving ? "Enregistrement…" : "Enregistrer le plan"}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <details className={styles.methodDetails}>
+              <summary>
+                <span className={styles.methodSummaryTitle}>
+                  <BarChart3 size={17} />
+                  <span>Comment lire et interpréter ces indicateurs</span>
+                </span>
+                <span className={styles.methodSummaryHint}>Afficher le détail</span>
+              </summary>
+              <ul className={styles.methodList}>
+                <li>
+                  <strong>Invités reçus :</strong>
+                  <span>Nouveaux arrivants dont la date d’arrivée se situe dans les mois sélectionnés.</span>
+                </li>
+                <li>
+                  <strong>Numéro laissé :</strong>
+                  <span>Part des invités ayant indiqué un numéro de téléphone exploitable sur leur fiche.</span>
+                </li>
+                <li>
+                  <strong>Appels aboutis :</strong>
+                  <span>Proportion calculée parmi les invités ayant laissé un numéro.</span>
+                </li>
+                <li>
+                  <strong>Fidélisation :</strong>
+                  <span>Calculée sur les personnes sans église locale d’origine (retour confirmé au culte ou parcours validé).</span>
+                </li>
+                <li>
+                  <strong>Appels non entamés :</strong>
+                  <span>Invités actifs en attente de conseiller ou d’un premier échange téléphonique confirmé.</span>
+                </li>
+                <li>
+                  <strong>Familles de Disciples :</strong>
+                  <span>Famille actuellement renseignée sur la fiche de chaque invité reçu sur la période.</span>
+                </li>
+              </ul>
+            </details>
+          </>
+        )}
+      </main>
+
+      {presentationOpen && (
+        <IntegrationPresentation
+          periodLabel={periodLabel}
+          year={selectedYear}
+          totals={totals}
+          families={familyCounts}
+          monthlyTrend={monthlyTrend}
+          targetTotal={targetTotal}
+          plan={planForm}
+          planLoading={planLoading}
+          planError={planError || (planSetupRequired ? "Le plan d’action nécessite une mise à jour." : undefined)}
+          selectedMonths={selectedMonths}
+          onSelectMonths={setSelectedMonths}
+          initialMonths={presentationInitialMonths}
+          onClose={closePresentation}
+        />
+      )}
+    </>
+  );
 }

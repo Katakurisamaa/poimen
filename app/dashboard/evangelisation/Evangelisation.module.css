@@ -1,0 +1,595 @@
+.page {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  color: var(--cream);
+  font-family: var(--font-body);
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+
+.description {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.newReport {
+  white-space: nowrap;
+}
+
+.metrics {
+  min-width: 0;
+  overflow-x: auto;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-border) var(--surface-solid);
+}
+
+.metrics dl {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(150px, 1fr);
+  margin: 0;
+}
+
+.metric {
+  padding: 14px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.metric:last-child {
+  border-inline-end: 0;
+}
+
+.metric dt {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  min-height: 2lh;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.metric dt svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.metric dd {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+
+.metric strong {
+  font: 650 30px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric dd span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.scope,
+.modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.scope {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.scope button,
+.modes button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--cream-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color var(--ui-quick) ease, color var(--ui-quick) ease, border-color var(--ui-quick) ease;
+}
+
+.scope button:hover,
+.modes button:hover {
+  background: var(--surface-solid);
+  color: var(--cream);
+}
+
+.scope button[aria-pressed="true"],
+.modes button[aria-pressed="true"] {
+  background: var(--action-bg);
+  border-color: var(--action-bg);
+  color: var(--action-ink);
+  font-weight: 680 !important;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.search {
+  position: relative;
+  flex: 2 1 270px;
+  min-width: 0;
+}
+
+.search svg {
+  position: absolute;
+  inset-inline-start: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search .field {
+  padding-inline-start: 38px;
+}
+
+/* The older global input rules use !important, including on portalled forms. */
+:global(html[data-theme]) :is(.page, .dialog) .field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding-block: 9px;
+  padding-inline-end: 12px;
+  border: 1px solid var(--control-border) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--surface-solid) !important;
+  color: var(--cream) !important;
+  box-shadow: none !important;
+  font: inherit;
+  font-size: 14px;
+}
+
+.field:not([type="search"]) {
+  padding-inline-start: 12px;
+}
+
+textarea.field {
+  resize: vertical;
+}
+
+:global(html[data-theme]) :is(.page, .dialog) .field:focus {
+  border-color: var(--accent) !important;
+}
+
+.dateRange {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.date {
+  width: 100%;
+  min-width: 0;
+}
+
+:global(html[data-theme]) .date > button[aria-haspopup="dialog"] {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-color: var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 14px;
+}
+
+:global(html[data-theme]) .date > button[aria-haspopup="dialog"]:hover {
+  border-color: var(--accent);
+}
+
+.date > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reports {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.report,
+.empty {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.reportToggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: 10px 12px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 14px;
+  background: transparent;
+  color: var(--cream);
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  transition: background-color var(--ui-quick) ease;
+}
+
+.reportToggle:hover,
+.reportToggle[aria-expanded="true"] {
+  background: var(--card-hover);
+}
+
+.reportToggle[aria-expanded="true"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reportIdentity {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.reportName {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reportTags,
+.reportActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: var(--radius-xs);
+  padding: 2px 8px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.tag[data-tone="success"] {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.tag[data-tone="pending"] {
+  background: var(--orange-bg);
+  color: var(--orange);
+}
+
+.disclosure {
+  color: var(--muted);
+  transition: transform var(--ui-quick) var(--ease-ui);
+}
+
+.reportToggle[aria-expanded="true"] .disclosure {
+  color: var(--accent);
+  transform: rotate(180deg);
+}
+
+.details {
+  padding: clamp(14px, 2vw, 22px);
+  border-top: 1px solid var(--border);
+  border-end-start-radius: var(--radius);
+  border-end-end-radius: var(--radius);
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+
+.detailsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+}
+
+.details h3 {
+  margin: 0;
+  color: var(--cream);
+  font-size: 15px;
+}
+
+.note {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-solid);
+  color: var(--cream-dim);
+  font-size: 13px;
+}
+
+.reportActions {
+  justify-content: flex-end;
+}
+
+.secondaryButton,
+.closeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  background: var(--surface-solid);
+  color: var(--cream);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.secondaryButton:hover,
+.closeButton:hover {
+  background: var(--surface-soft);
+}
+
+.secondaryButton[data-tone="danger"] {
+  color: var(--red);
+}
+
+.secondaryButton[data-tone="danger"]:hover {
+  background: var(--red-bg);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: clamp(12px, 4vw, 24px);
+  background: var(--overlay);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 620px);
+  max-height: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  color: var(--cream);
+  box-shadow: var(--shadow-dialog);
+  font-family: var(--font-body);
+  animation: enter var(--ui-overlay) var(--ease-ui) both;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.dialogHeader,
+.dialogFooter {
+  display: flex;
+  align-items: center;
+  padding: 14px clamp(16px, 3vw, 24px);
+}
+
+.dialogHeader {
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dialogHeader h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(19px, 4vw, 25px);
+}
+
+.closeButton {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.modes {
+  flex: none;
+  margin: 0 clamp(14px, 3vw, 22px) 2px;
+}
+
+.modes button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.formBody {
+  display: grid;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px clamp(14px, 3vw, 22px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.fieldGrid,
+.checkGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.prayers {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.checkGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 123px), 1fr));
+}
+
+.checkCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--cream);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.checkCard:has(:checked) {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+:global(html[data-theme]) :is(.dialog, .details) input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0;
+  border: revert !important;
+  background: revert !important;
+  box-shadow: none !important;
+  accent-color: var(--accent);
+}
+
+.formPanel {
+  display: grid;
+  gap: 10px;
+}
+
+.dialogFooter {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 650px) {
+  .page {
+    gap: 14px;
+  }
+
+  .reportToggle {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .reportTags {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .reportTags:empty {
+    display: none;
+  }
+
+  .disclosure {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .fieldGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+
+  .disclosure,
+  .scope button,
+  .modes button,
+  .reportToggle {
+    transition: none;
+  }
+}

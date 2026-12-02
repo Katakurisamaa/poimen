@@ -40,15 +40,15 @@ export default function PersonPanel({ person, kind, onClose, onContinue, continu
     }}>{[{ id: "overview", label: "Vue d’ensemble" }, { id: "journey", label: "Parcours" }, { id: "attendance", label: "Présences" }].map(item => <button key={item.id} type="button" role="tab" id={`person-tab-${item.id}`} aria-controls="person-content" aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
     <section className={styles.panelContent} id="person-content" role="tabpanel" aria-labelledby={`person-tab-${tab}`}>
       {tab === "overview" && <>
-        <div className={styles.nextAction}><span className={styles.kicker}>PROCHAINE ÉTAPE SUGGÉRÉE</span><p>{summary.nextAction}</p></div>
-        <h3>Coordonnées & Échanges</h3>
+        <div className={styles.nextAction}><span className={styles.kicker}>Prochaine étape suggérée</span><p>{summary.nextAction}</p></div>
+        <h3>Coordonnées et échanges</h3>
         <div className={styles.contactList}>
           {summary.contactAllowed && (
             <a 
               href={`/dashboard/visio?type=guest&guestName=${encodeURIComponent(summary.name)}&guestId=${encodeURIComponent(summary.id || "")}`} 
               onClick={onClose}
             >
-              <Video size={17} color="#d4af37" />
+              <Video size={17} color="var(--accent)" />
               <span>Entretien Visioconférence<small>Lancer un appel vidéo ou inviter</small></span>
               <ArrowRight size={16} />
             </a>

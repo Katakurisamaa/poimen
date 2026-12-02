@@ -155,6 +155,11 @@ export function transition(state: PollState, command: PollCommand, actor: { vote
     case "close": check(poll.status === "open", "Les votes sont déjà clôturés."); poll.status = "closed"; break;
     case "results": check(poll.status !== "draft", "Lancez la question avant de publier ses résultats."); poll.revealResults = !poll.revealResults; break;
     case "answer": check(poll.type === "quiz" && poll.status === "closed", "Clôturez le quiz avant de révéler la bonne réponse."); poll.revealAnswer = !poll.revealAnswer; break;
+    case "publish-correction":
+      check(poll.type === "quiz" && poll.status === "closed", "Clôturez le quiz avant de révéler la bonne réponse.");
+      poll.revealResults = true;
+      poll.revealAnswer = true;
+      break;
     case "duplicate":
       check(next.polls.length < MAX_ROOM_QUESTIONS, "Limite de 100 questions atteinte.");
       if (poll.trainingId) check(next.polls.filter(item => item.trainingId === poll.trainingId).length < MAX_TRAINING_QUESTIONS, "Ce parcours contient déjà 20 questions.");
@@ -166,12 +171,12 @@ export function transition(state: PollState, command: PollCommand, actor: { vote
   return next;
 }
 
-export function snapshot(state: PollState, canManage: boolean, voterId: string, now: number, trainingId?: string): PollSnapshot {
+export function snapshot(state: PollState, canManage: boolean, voterId: string, now: number, trainingId?: string, projectedId?: string): PollSnapshot {
   const training = trainingId ? state.trainings?.find(item => item.id === trainingId) : undefined;
   if (trainingId && !training) throw new PollError("Ce parcours de formation est introuvable.", 404);
   const scope = trainingId ? state.polls.filter(poll => poll.trainingId === trainingId) : state.polls;
   const published = scope.filter(poll => poll.status !== "draft");
-  const current = published.find(poll => effectiveStatus(poll, now) === "open") ?? [...published].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0];
+  const current = projectedId ? published.find(poll => poll.id === projectedId) : published.find(poll => effectiveStatus(poll, now) === "open") ?? [...published].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0];
   const revealed = published.filter(poll => poll.type === "quiz" && poll.revealAnswer && effectiveStatus(poll, now) === "closed");
   const answered = revealed.filter(poll => poll.ballots.some(vote => vote.voterId === voterId));
   return {

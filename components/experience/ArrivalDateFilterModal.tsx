@@ -551,12 +551,13 @@ export default function ArrivalDateFilterModal({
                               flexDirection: "column",
                               alignItems: "center",
                               justifyContent: "center",
-                              borderRadius: 8,
-                              border: item.isSelected ? "1px solid var(--gold)" : item.isToday ? "1px dashed var(--gold)" : "1px solid transparent",
-                              background: item.isSelected ? "var(--gold)" : item.guestCount > 0 ? "rgba(212, 175, 55, 0.12)" : "rgba(255, 255, 255, 0.03)",
-                              color: item.isSelected ? "#000" : item.isSunday ? "var(--gold-light)" : "var(--cream)",
-                              fontWeight: item.isSelected ? 750 : 600,
-                              fontSize: 12,
+                              borderRadius: 10,
+                              border: item.isSelected ? "1px solid var(--action-bg)" : item.isToday ? "1px dashed var(--accent)" : "1px solid transparent",
+                              background: item.isSelected ? "var(--action-bg)" : item.guestCount > 0 ? "var(--tint)" : "var(--surface-soft)",
+                              color: item.isSelected ? "var(--action-ink)" : item.isSunday ? "var(--accent)" : "var(--cream)",
+                              fontWeight: item.isSelected ? 700 : 600,
+                              fontSize: 13,
+                              fontVariantNumeric: "tabular-nums",
                               cursor: "pointer",
                               position: "relative",
                               transition: "all 0.12s ease"
@@ -567,12 +568,12 @@ export default function ArrivalDateFilterModal({
                             {item.guestCount > 0 && (
                               <span
                                 style={{
-                                  width: 4,
-                                  height: 4,
+                                  width: 5,
+                                  height: 5,
                                   borderRadius: "50%",
-                                  background: item.isSelected ? "#000" : "var(--gold)",
+                                  background: item.isSelected ? "var(--action-ink)" : "var(--accent)",
                                   position: "absolute",
-                                  bottom: 2
+                                  bottom: 3
                                 }}
                               />
                             )}

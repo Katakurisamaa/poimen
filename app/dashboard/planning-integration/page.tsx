@@ -3,9 +3,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { 
   Calendar, Download, Save, Eye, Edit3, Plus, Trash2, 
-  ArrowLeft, Clock, Check, RotateCcw, X, Users
+  Clock, Check, RotateCcw, X
 } from "lucide-react";
-import Link from "next/link";
 import { toPng } from "html-to-image";
 import jsPDF from "jspdf";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
@@ -19,6 +18,7 @@ import { getIntegrationDropdownList } from "@/app/actions/auth";
 import { getMonthWeeks, getNextWeekPeriod, parseWeekEndDate } from "@/lib/planning-dates";
 import styles from "@/components/integration/PlanningIntegration.module.css";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
+import IntegrationLoadState, { IntegrationSaveWarning } from "@/components/integration/IntegrationLoadState";
 import CustomMonthPicker from "@/components/ui/CustomMonthPicker";
 
 // Empty default – weeks are always auto-generated (never pre-filled)
@@ -94,6 +94,7 @@ export default function PlanningIntegrationPage() {
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveWarning, setSaveWarning] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [activeTab, setActiveTab] = useState<"edit" | "preview">("edit");
   const [isCompactViewport, setIsCompactViewport] = useState(false);
@@ -219,10 +220,10 @@ export default function PlanningIntegrationPage() {
     }
 
     if (!loadedData && churchId && churchId !== "default") {
-      try {
-        const res = await getPlanningIntegration(churchId, monthKey);
-        if (res.success && res.data) {
-          loadedData = {
+      const res = await getPlanningIntegration(churchId, monthKey);
+      if (!res.success && !res.notConfigured) throw new Error(res.error);
+      if (res.success && res.data) {
+        loadedData = {
             id: res.data.id,
             church_id: churchId,
             month_key: monthKey,
@@ -231,10 +232,7 @@ export default function PlanningIntegrationPage() {
             weeks: res.data.weeks || [],
             key_dates: res.data.key_dates || { formationDate: "", formationDetails: "", reunionMensuelleDate: "", reunionMensuelleDetails: "APRÈS LA PRIÈRE DE CLÔTURE (AVEC PRÉSENCE OBLIGATOIRE)" },
             guidelines: res.data.guidelines || { backupNotice: "", cleaningNotice: "" },
-          };
-        }
-      } catch (e) {
-        console.warn("Could not load from Supabase:", e);
+        };
       }
     }
 
@@ -270,19 +268,25 @@ export default function PlanningIntegrationPage() {
 
   // Switch month event
   const handleMonthChange = async (newMonth: string) => {
+    if (saving || loading) return;
     setSelectedMonth(newMonth);
+    setPlanningData(null);
+    setSaveWarning(false);
     setLoading(true);
-    await loadPlanningForMonth(church?.id || "default", newMonth, church?.name);
-    setLoading(false);
+    try {
+      await loadPlanningForMonth(church?.id || "default", newMonth, church?.name);
+    } catch (error) {
+      console.warn("Could not load the planning:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Reset current month to empty weeks (clears localStorage)
+  // Reset the editor for the current month.
   const handleReset = async () => {
-    const ok = await confirm("Réinitialiser le planning de ce mois ? Toutes les affectations seront effacées.");
+    const ok = await confirm("Effacer les affectations dans l’éditeur pour ce mois ? Le planning partagé sera modifié à l’enregistrement.", { title: "Réinitialiser le mois", confirmLabel: "Vider le planning", tone: "danger" });
     if (!ok) return;
     const churchId = church?.id || "default";
-    const localKey = `poimen_planning_integration_${churchId}_${selectedMonth}`;
-    localStorage.removeItem(localKey);
     const freshData = buildDefaultData(
       churchId,
       selectedMonth,
@@ -290,13 +294,16 @@ export default function PlanningIntegrationPage() {
       generateFreshWeeksForMonth(selectedMonth)
     );
     setPlanningData(freshData);
-    notify("Planning réinitialisé — affectations effacées.");
+    setSaveWarning(false);
+    notify("Affectations effacées dans l’éditeur.");
   };
 
   // Save changes
   const handleSave = async () => {
     if (!planningData) return;
     setSaving(true);
+    setSaveWarning(false);
+    let draftSaved = false;
     try {
       const churchId = church?.id || "default";
       const dataToSave = {
@@ -308,17 +315,24 @@ export default function PlanningIntegrationPage() {
 
       const localKey = `poimen_planning_integration_${churchId}_${selectedMonth}`;
       localStorage.setItem(localKey, JSON.stringify(dataToSave));
+      draftSaved = true;
 
       if (churchId && churchId !== "default") {
         const res = await savePlanningIntegration(dataToSave);
         if (!res.success && !res.notConfigured) {
-          console.warn("Supabase save notice:", res.error);
+          setSaveWarning(true);
+          return;
+        }
+        if (res.success) {
+          notify("Planning partagé enregistré.");
+          return;
         }
       }
 
-      notify("Planning du mois enregistré !");
-    } catch (err: any) {
-      notify("Erreur lors de l'enregistrement : " + err.message);
+      notify("Planning enregistré sur cet appareil.");
+    } catch {
+      if (draftSaved) setSaveWarning(true);
+      else notify("Impossible d’enregistrer le brouillon sur cet appareil.");
     } finally {
       setSaving(false);
     }
@@ -551,10 +565,8 @@ export default function PlanningIntegrationPage() {
   if (loading || !planningData) {
     return (
       <div className={styles.container}>
-        <div className={styles.loadingState}>
-          <div className={styles.loadingSpinner} />
-          <span>Chargement du planning…</span>
-        </div>
+        <IntegrationSubNav />
+        <IntegrationLoadState title="Services du mois" loading={loading} onRetry={() => void handleMonthChange(selectedMonth)} />
       </div>
     );
   }
@@ -565,20 +577,7 @@ export default function PlanningIntegrationPage() {
       
       {/* ── TOP ACTION BAR ── */}
       <header className={styles.headerBar}>
-        <div className={styles.headerLeft}>
-          <Link
-            href="/dashboard"
-            className={styles.backLink}
-          >
-            <ArrowLeft size={15} /> Retour
-          </Link>
-          <div>
-            <div className={styles.kicker}>
-              <Users size={12} /> Département Intégration
-            </div>
-            <h1 className={styles.pageTitle}>Planning Mensuel des Services</h1>
-          </div>
-        </div>
+        <h1 className="page-title">Services du mois</h1>
 
         {/* Toolbar */}
         <div className={styles.actionsToolbar}>
@@ -586,17 +585,22 @@ export default function PlanningIntegrationPage() {
           <CustomMonthPicker
             value={selectedMonth}
             onChange={handleMonthChange}
+            disabled={saving}
           />
 
           {/* Segmented Switcher */}
-          <div className={styles.tabSwitcher}>
+          <div className={styles.tabSwitcher} role="group" aria-label="Vue du planning">
             <button
+              type="button"
+              aria-pressed={activeTab === "edit"}
               onClick={() => setActiveTab("edit")}
               className={`${styles.tabBtn} ${activeTab === "edit" ? styles.tabBtnActive : ""}`}
             >
               <Edit3 size={13} /> Édition
             </button>
             <button
+              type="button"
+              aria-pressed={activeTab === "preview"}
               onClick={() => setActiveTab("preview")}
               className={`${styles.tabBtn} ${activeTab === "preview" ? styles.tabBtnActive : ""}`}
             >
@@ -606,11 +610,13 @@ export default function PlanningIntegrationPage() {
 
           {/* Action Buttons */}
           <button
+            type="button"
             onClick={handleReset}
+            disabled={saving}
             className={`${styles.btnAction} ${styles.btnReset}`}
             title="Effacer toutes les affectations de ce mois"
           >
-            <RotateCcw size={13} /> Vider
+            <RotateCcw size={13} /> Réinitialiser
           </button>
 
           <button
@@ -618,7 +624,7 @@ export default function PlanningIntegrationPage() {
             disabled={saving}
             className={`${styles.btnAction} ${styles.btnSave}`}
           >
-            <Save size={14} /> {saving ? "Sauvegarde…" : "Sauvegarder"}
+            <Save size={14} /> {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
 
           <button
@@ -630,6 +636,7 @@ export default function PlanningIntegrationPage() {
           </button>
         </div>
       </header>
+      {saveWarning && <IntegrationSaveWarning />}
 
       {/* ── CONTENT AREA ── */}
       {activeTab === "edit" ? (
@@ -1408,7 +1415,7 @@ export default function PlanningIntegrationPage() {
               disabled={saving}
               className={`${styles.btnAction} ${styles.btnSave}`}
             >
-              <Save size={14} /> {saving ? "Enregistrement…" : "Sauvegarder les modifications"}
+              <Save size={14} /> {saving ? "Enregistrement…" : "Enregistrer les modifications"}
             </button>
           </div>
         </div>

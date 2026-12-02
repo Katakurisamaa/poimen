@@ -78,12 +78,14 @@ import {
   computeMemberRecentAttendance,
   computeMembersToContact,
   computeRollingAttendanceRate,
+  currentCellThursday,
   dateLabel,
   daysSince,
   DEFAULT_CELL_CAPACITY,
   generateSecureCellPassword,
   hoursSince,
   initials,
+  isMemberOnCellSheet,
   localDateString,
   nextThursdayDateString,
   OVERDUE_REQUEST_HOURS,
@@ -97,10 +99,12 @@ import { generatePrintableQrPoster } from "@/lib/cellules-poster";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CellulesMap from "@/components/cellules/CellulesMap";
 import CellulesMonthlyReport from "@/components/cellules/CellulesMonthlyReport";
+import CellulesAttendanceReport from "@/components/cellules/CellulesAttendanceReport";
 import styles from "@/app/dashboard/cellules/Cellules.module.css";
 
 type MainTab = "overview" | "cells" | "requests" | "attendance";
 type Row = CellRow;
+type CellAttendanceStatus = "present" | "absent" | "excused" | "not_reported";
 type CellForm = {
   name: string;
   description: string;
@@ -142,7 +146,8 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const [churchId, setChurchId] = useState(previewPayload ? "preview-church" : "");
   const [payload, setPayload] = useState<Row | null>(previewPayload ?? null);
   const [loading, setLoading] = useState(!previewPayload);
-  const [tab, setTab] = useState<MainTab>(() => (initialUrlTab && VALID_TABS.includes(initialUrlTab as MainTab) ? (initialUrlTab as MainTab) : "overview"));
+  const [chosenTab, setTab] = useState<MainTab | null>(() => (initialUrlTab && VALID_TABS.includes(initialUrlTab as MainTab) ? (initialUrlTab as MainTab) : null));
+  const tab = chosenTab ?? (payload?.role === "pilote" || payload?.role === "copilote" ? "attendance" : "overview");
   const [reportOpen, setReportOpen] = useState(initialUrlTab === "report");
   const [cellId, setCellId] = useState<string>(() => initialUrlCell || String(previewPayload?.cells?.[0]?.id || ""));
   const [overviewDisplay, setOverviewDisplay] = useState<"cards" | "map">("cards");
@@ -219,10 +224,13 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const [selectedMeetingId, setSelectedMeetingId] = useState(initialUrlMeeting);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [deleteMeetingTarget, setDeleteMeetingTarget] = useState<Row | null>(null);
-  const [meetingDate, setMeetingDate] = useState(nextThursdayDateString());
+  const [meetingDate, setMeetingDate] = useState(currentCellThursday);
   const [meetingDrafts, setMeetingDrafts] = useState<Record<string, { title?: string; notes?: string }>>({});
   const [pendingMemberSaves, setPendingMemberSaves] = useState<Record<string, boolean>>({});
+  const memberSaves = useRef(new Set<string>());
+  const meetingPreparations = useRef(new Map<string, Promise<Row | null>>());
 
   // Monthly report state
   const [reportMonth, setReportMonth] = useState(() => localDateString().slice(0, 7));
@@ -274,6 +282,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const openReport = () => {
     setReportOpen(true);
     syncUrl("report", cellId);
+    if (!memberSaves.current.size && !saving) void refresh(true);
   };
 
   const applyWorkspaceResult = useCallback((result: Row) => {
@@ -392,16 +401,19 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   }, [cells, members, meetings, attendance, staff]);
 
   const attendanceCell = cells.find(cell => cell.id === attendanceFilterCell) || cells[0];
-  const attendanceCellMembers = useMemo(
-    () => members.filter(member => member.cell_id === attendanceCell?.id && member.status === "active"),
-    [members, attendanceCell?.id],
-  );
+  const canEditAttendance = Boolean(attendanceCell && staff.some(person => person.user_id === payload?.userId && person.cell_id === attendanceCell.id && (person.role === "pilote" || person.role === "copilote")));
   const attendanceMeetings = useMemo(
     () => meetings.filter(meeting => meeting.cell_id === attendanceCell?.id),
     [meetings, attendanceCell?.id],
   );
   const selectedMeeting = attendanceMeetings.find(meeting => meeting.id === selectedMeetingId)
-    || (selectedMeetingId === "new" ? undefined : attendanceMeetings[0]);
+    || attendanceMeetings.find(meeting => meeting.meeting_date === meetingDate);
+  const attendanceDay = String(selectedMeeting?.meeting_date ?? meetingDate);
+  const attendanceDraftKey = (memberId: string) => attendanceKey(`${attendanceCell?.id}:${attendanceDay}`, memberId);
+  const attendanceCellMembers = useMemo(() => members
+    .filter(member => member.cell_id === attendanceCell?.id && isMemberOnCellSheet(member, attendanceDay, attendanceFor.get(attendanceKey(selectedMeeting?.id || "", member.id))))
+    .sort((a, b) => String(a.last_name).localeCompare(String(b.last_name), "fr", { sensitivity: "base" }) || String(a.first_name).localeCompare(String(b.first_name), "fr", { sensitivity: "base" })),
+  [members, attendanceCell?.id, attendanceDay, attendanceFor, selectedMeeting?.id]);
 
   const activeMeetingDraft = selectedMeeting ? meetingDrafts[selectedMeeting.id] : undefined;
   const meetingTitleDraft = activeMeetingDraft?.title ?? selectedMeeting?.title ?? "Rencontre de cellule";
@@ -796,21 +808,49 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   };
 
   // Meetings & optimistic attendance
-  const createMeeting = async () => {
-    if (!attendanceCell || !canOperateCell(attendanceCell.id) || previewPayload) return;
-    const existing = attendanceMeetings.find(meeting => meeting.meeting_date === meetingDate);
-    if (existing) { setSelectedMeetingId(existing.id); return; }
+  const openAttendanceSheet = (id: string, date = currentCellThursday()) => {
+    setMeetingDate(date);
+    setSelectedMeetingId("");
+    setAttendanceNoteMemberId(null);
+    setAttendanceStatusFilter("all");
+    changeTab("attendance", id);
+  };
+
+  const ensureAttendanceMeeting = (id: string, date: string, held = true): Promise<Row | null> => {
+    const existing = meetings.find(meeting => meeting.cell_id === id && meeting.meeting_date === date);
+    if (existing) return Promise.resolve(existing);
+    const key = `${id}:${date}`;
+    const pending = meetingPreparations.current.get(key);
+    if (pending) return pending;
+    const create = async () => {
+      try {
+        const result = previewPayload
+          ? { success: true as const, meeting: { id: `preview-${key}`, cell_id: id, meeting_date: date, title: "Rencontre de cellule", held } }
+          : await createHouseCellMeeting(churchId, id, { date, held });
+        if (!result.success) { notify(result.error || "La feuille n’a pas pu être ouverte."); return null; }
+        setPayload(cur => cur ? { ...cur, meetings: [result.meeting, ...(cur.meetings || []).filter((row: Row) => row.id !== result.meeting.id)].sort((a, b) => String(b.meeting_date).localeCompare(String(a.meeting_date))) } : cur);
+        return result.meeting;
+      } catch {
+        notify("Connexion interrompue. Réessayez pour ouvrir la feuille.");
+        return null;
+      }
+    };
+    const request = create().finally(() => meetingPreparations.current.delete(key));
+    meetingPreparations.current.set(key, request);
+    return request;
+  };
+
+  const recordNoMeeting = async () => {
+    if (!attendanceCell || !canEditAttendance || saving || memberSaves.current.size) return;
     setSaving(true);
-    const result = await createHouseCellMeeting(churchId, attendanceCell.id, { date: meetingDate });
-    setSaving(false);
-    if (!result.success) { notify(result.error || "Rencontre non créée."); return; }
-    setSelectedMeetingId(result.meeting.id);
-    notify("La feuille d’appel est prête.");
-    await refresh(true);
+    try {
+      const meeting = await ensureAttendanceMeeting(attendanceCell.id, attendanceDay, false);
+      if (meeting) notify(meeting.held === false ? "Ce jeudi est marqué sans rencontre." : "La feuille existe déjà. Vous pouvez l’annuler depuis ses détails.");
+    } finally { setSaving(false); }
   };
 
   const patchMeetingMeta = async (patch: { title?: string; notes?: string; held?: boolean; visitorCount?: number }, feedbackMsg?: string) => {
-    if (!attendanceCell || !selectedMeeting || !canOperateCell(attendanceCell.id)) return;
+    if (!attendanceCell || !selectedMeeting || !canEditAttendance) return;
     const prevMeetings = meetings;
     setPayload(cur => cur ? {
       ...cur,
@@ -848,52 +888,51 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     await refresh(true);
   };
 
-  const recordAttendance = async (member: Row, status: "present" | "absent" | "excused" | "not_reported", comment?: string) => {
-    if (!attendanceCell || !selectedMeeting || !canOperateCell(attendanceCell.id)) return false;
-    const commentKey = attendanceKey(selectedMeeting.id, member.id);
-    const savedRow = attendanceFor.get(commentKey);
-    const nextComment = comment !== undefined ? comment : attendanceComments[commentKey] ?? savedRow?.comment ?? "";
-    const prevAttendance = payload?.attendance || [];
-
-    setPayload(cur => {
-      if (!cur) return cur;
-      const list: Row[] = [...(cur.attendance || [])];
-      const idx = list.findIndex(r => r.meeting_id === selectedMeeting.id && r.member_id === member.id);
-      const nextRow = { ...(idx >= 0 ? list[idx] : {}), meeting_id: selectedMeeting.id, member_id: member.id, status, comment: nextComment || null };
-      if (idx >= 0) list[idx] = nextRow;
-      else list.push(nextRow);
-      return { ...cur, attendance: list };
-    });
-    if (previewPayload) return true;
-
-    setPendingMemberSaves(cur => ({ ...cur, [member.id]: true }));
-    const result = await updateHouseCellAttendance(churchId, attendanceCell.id, selectedMeeting.id, member.id, status, nextComment);
-    setPendingMemberSaves(cur => {
-      const next = { ...cur };
-      delete next[member.id];
-      return next;
-    });
-    if (!result.success) {
-      setPayload(cur => cur ? { ...cur, attendance: prevAttendance } : cur);
-      notify(result.error || "Présence non enregistrée.");
+  const recordAttendance = async (member: Row, status: CellAttendanceStatus | null, comment?: string) => {
+    if (!attendanceCell || !canEditAttendance || saving) return false;
+    const key = attendanceDraftKey(member.id);
+    if (memberSaves.current.has(key)) return false;
+    memberSaves.current.add(key);
+    setPendingMemberSaves(cur => ({ ...cur, [key]: true }));
+    try {
+      const meeting = selectedMeeting ?? await ensureAttendanceMeeting(attendanceCell.id, attendanceDay);
+      if (!meeting) return false;
+      if (meeting.held === false) { notify("Cette rencontre est annulée."); return false; }
+      const savedRow = attendanceFor.get(attendanceKey(meeting.id, member.id));
+      const note = comment?.trim().slice(0, 500);
+      const replaceRow = (row?: Row) => setPayload(cur => {
+        if (!cur) return cur;
+        const others = (cur.attendance || []).filter((entry: Row) => entry.meeting_id !== meeting.id || entry.member_id !== member.id);
+        return { ...cur, attendance: row ? [...others, row] : others };
+      });
+      replaceRow({ ...savedRow, meeting_id: meeting.id, member_id: member.id, status: status ?? savedRow?.status ?? "not_reported", comment: note === undefined ? savedRow?.comment ?? null : note || null });
+      if (previewPayload) return true;
+      try {
+        const result = await updateHouseCellAttendance(churchId, attendanceCell.id, meeting.id, member.id, status, note);
+        if (result.success) return true;
+        notify(result.error || "Présence non enregistrée.");
+      } catch { notify("Connexion interrompue. Réessayez pour enregistrer."); }
+      replaceRow(savedRow);
       return false;
+    } finally {
+      memberSaves.current.delete(key);
+      setPendingMemberSaves(cur => { const next = { ...cur }; delete next[key]; return next; });
     }
-    return true;
   };
 
   const saveAttendanceComment = async (member: Row) => {
-    if (!selectedMeeting) return;
-    const key = attendanceKey(selectedMeeting.id, member.id);
-    const row = attendanceFor.get(key);
-    const saved = await recordAttendance(member, (row?.status || "not_reported") as any, attendanceComments[key] ?? row?.comment ?? "");
+    const key = attendanceDraftKey(member.id);
+    const row = attendanceFor.get(attendanceKey(selectedMeeting?.id || "", member.id));
+    const saved = await recordAttendance(member, null, attendanceComments[key] ?? row?.comment ?? "");
     if (saved) {
+      setAttendanceComments(cur => { const next = { ...cur }; delete next[key]; return next; });
       setAttendanceNoteMemberId(null);
       notify("Note enregistrée.");
     }
   };
 
   const updateAllAttendance = async (status: "present" | "not_reported") => {
-    if (!attendanceCell || !selectedMeeting || !canOperateCell(attendanceCell.id)) return;
+    if (!attendanceCell || !selectedMeeting || !canEditAttendance || memberSaves.current.size || saving) return;
     const entries = attendanceCellMembers.map(member => {
       const row = attendanceFor.get(attendanceKey(selectedMeeting.id, member.id));
       return { memberId: member.id, status, comment: row?.comment || "" };
@@ -925,6 +964,35 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     notify(status === "present" ? "Tout le monde est marqué présent." : "La feuille est remise à zéro.");
   };
 
+  const finalizeAttendance = async () => {
+    if (!attendanceCell || !canEditAttendance || memberSaves.current.size || saving) return;
+    const entries = attendanceCellMembers.filter(member => (attendanceFor.get(attendanceKey(selectedMeeting?.id || "", member.id))?.status ?? "not_reported") === "not_reported")
+      .map(member => ({ memberId: member.id, status: "absent" as const }));
+    if (!entries.length) return;
+    setSaving(true);
+    try {
+      const meeting = selectedMeeting ?? await ensureAttendanceMeeting(attendanceCell.id, attendanceDay);
+      if (!meeting) return;
+      const result = previewPayload
+        ? { success: true as const, updatedMemberIds: entries.map(entry => entry.memberId) }
+        : await bulkUpdateHouseCellAttendance(churchId, attendanceCell.id, meeting.id, entries, true);
+      if (!result.success) { notify(result.error || "Le pointage n’a pas pu être terminé."); await refresh(true); return; }
+      const updatedIds = new Set("updatedMemberIds" in result ? result.updatedMemberIds ?? [] : []);
+      setPayload(cur => {
+        if (!cur) return cur;
+        const map = new Map<string, Row>((cur.attendance || []).map((row: Row) => [attendanceKey(row.meeting_id, row.member_id), row]));
+        for (const id of updatedIds) {
+          const key = attendanceKey(meeting.id, id);
+          map.set(key, { ...map.get(key), meeting_id: meeting.id, member_id: id, status: "absent" });
+        }
+        return { ...cur, attendance: [...map.values()] };
+      });
+      if (updatedIds.size < entries.length) await refresh(true);
+      notify("Pointage terminé.");
+    } catch { notify("Connexion interrompue. Réessayez pour terminer le pointage."); }
+    finally { setSaving(false); }
+  };
+
   const attendanceStatusCount = (status: string) =>
     attendanceCellMembers.filter(member => (attendanceFor.get(attendanceKey(selectedMeeting?.id || "", member.id))?.status || "not_reported") === status).length;
 
@@ -939,7 +1007,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     { id: "overview", label: "Accueil" },
     { id: "cells", label: isPilotWorkspace ? "Ma cellule" : "Cellules", count: isPilotWorkspace ? undefined : cells.length },
     { id: "requests", label: "Demandes", count: pendingRequests.length },
-    { id: "attendance", label: isPilotWorkspace ? "Pointage" : "Présences" },
+    { id: "attendance", label: isPilotWorkspace || isCopilotWorkspace ? "Pointage" : "Présences" },
   ];
 
   if (loading && !payload) {
@@ -960,7 +1028,6 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const activeHealth = activeCell ? healthByCell.get(activeCell.id) : undefined;
   const otherCellsForTransfer = cells.filter(c => c.id !== editingMember?.cell_id);
 
-  // Clean full view for Monthly Report (keeps main nav strictly at 4 tabs!)
   if (reportOpen) {
     return (
       <main className={`${styles.page} ${isPilotWorkspace ? styles.pilotPage : ""}`}>
@@ -969,11 +1036,15 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
             <button type="button" className={styles.textButton} onClick={() => changeTab(tab)}>
               <ArrowLeft size={16} /> Retour aux cellules
             </button>
-            <h1>Bilan du mois</h1>
-            <p>Suivez facilement la présence des jeudis et téléchargez votre récapitulatif.</p>
+            <h1>Statistiques des cellules</h1>
+            <p>Présences du jeudi, effectifs et arrivées par période.</p>
           </div>
+          <button type="button" className={styles.secondaryButton} onClick={() => void refresh(true)}><RefreshCw size={16} /> Actualiser</button>
         </header>
-        <CellulesMonthlyReport
+        <CellulesAttendanceReport cells={cells} members={members} meetings={meetings} attendance={attendance} onOpenSheets={openAttendanceSheet} />
+        <details className={styles.reportDisclosure}>
+          <summary>Demandes et bilan mensuel détaillé</summary>
+          <CellulesMonthlyReport
           churchName={payload.churchName || "Église"}
           cells={cells}
           members={members}
@@ -983,7 +1054,8 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
           onMonthChange={setReportMonth}
           onOpenCell={id => changeTab("cells", id)}
           onNotify={notify}
-        />
+          />
+        </details>
       </main>
     );
   }
@@ -992,7 +1064,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     <main className={`${styles.page} ${isPilotWorkspace ? styles.pilotPage : ""}`}>
       <header className={styles.pageHeader}>
         <div>
-          <span className={styles.eyebrow}>{payload.churchName} · {isPilotWorkspace ? "MA CELLULE" : "CELLULES DE MAISON"}</span>
+          <span className={styles.eyebrow}>{payload.churchName} · {isPilotWorkspace ? "Ma cellule" : "Cellules de maison"}</span>
           <h1>{isPilotWorkspace ? `${activeCell?.name || "Ma cellule"}` : "Cellules de maison"}</h1>
           <p>
             {isPilotWorkspace
@@ -1004,7 +1076,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
         </div>
         <div className={styles.headerActions}>
           <button type="button" className={styles.secondaryButton} onClick={openReport}>
-            <BarChart3 size={17} /> Bilan du mois
+            <BarChart3 size={17} /> Statistiques
           </button>
           {!isPilotWorkspace && (
             <button type="button" className={styles.secondaryButton} onClick={() => void generalQr()}>
@@ -1023,7 +1095,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
       {tab === "overview" && (isPilotWorkspace || isCopilotWorkspace) && activeCell && (
         <section className={styles.pilotHero}>
           <div className={styles.pilotHeroCopy}>
-            <span className={styles.pilotHeroLabel}><CalendarDays size={16} /> PROCHAINE RENCONTRE</span>
+            <span className={styles.pilotHeroLabel}><CalendarDays size={16} /> Prochaine rencontre</span>
             <h2>Jeudi {dateLabel(upcomingThursday)} à 19 h</h2>
             <p>{activeCell.name}</p>
             <div className={styles.pilotHeroMeta}>
@@ -1042,12 +1114,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
             <button
               type="button"
               className={styles.greenButton}
-              onClick={() => {
-                setAttendanceFilterCell(activeCell.id);
-                setMeetingDate(upcomingThursday);
-                setSelectedMeetingId(upcomingThursdayMeeting?.id || "new");
-                changeTab("attendance", activeCell.id);
-              }}
+              onClick={() => openAttendanceSheet(activeCell.id, upcomingThursday)}
             >
               <Check size={18} /> {upcomingThursdayMeeting ? "Continuer l’appel" : "Faire l’appel de jeudi"}
             </button>
@@ -1123,7 +1190,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
             <>
               <div className={styles.sectionHeader}>
                 <div>
-                  <span className={styles.eyebrow}>VOTRE ÉGLISE</span>
+                  <span className={styles.eyebrow}>Votre église</span>
                   <h2>{isResponsable ? "Vos cellules" : "Mes cellules"}</h2>
                 </div>
                 <div className={styles.sectionHeaderRight}>
@@ -1205,7 +1272,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
             <div className={styles.followupBlock}>
               <div className={styles.followupHeader}>
                 <div>
-                  <span className={styles.eyebrow}>NOUVELLES PERSONNES</span>
+                  <span className={styles.eyebrow}>Nouvelles personnes</span>
                   <h2>Souhaitent rejoindre une cellule</h2>
                 </div>
                 <button type="button" className={styles.textButton} onClick={() => changeTab("requests")}>
@@ -1259,7 +1326,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
           {membersToContact.length > 0 && (
             <div className={`${styles.followupBlock} ${styles.absenceBlock}`}>
-              <span className={styles.eyebrow}>ACCOMPAGNEMENT</span>
+              <span className={styles.eyebrow}>Accompagnement</span>
               <h2>Prendre des nouvelles</h2>
               <p className={styles.followupSubtitle}>Membres absents lors de 2 des 3 dernières rencontres.</p>
               {membersToContact.slice(0, 6).map(item => {
@@ -1333,7 +1400,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
           {!isPilotWorkspace && (
             <div className={styles.sectionHeader}>
               <div>
-                <span className={styles.eyebrow}>CELLULES DE MAISON</span>
+                <span className={styles.eyebrow}>Cellules de maison</span>
                 <h2>{cells.length} cellule{cells.length > 1 ? "s" : ""}</h2>
               </div>
             </div>
@@ -1449,7 +1516,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                 <div className={`${styles.cellDetail} ${isPilotWorkspace || isActiveCellPilot ? styles.personalCellDetail : ""}`}>
                   {(isPilotWorkspace || isActiveCellPilot) && (
                     <div className={styles.personalCellRibbon}>
-                      <span>VOTRE CELLULE</span>
+                      <span>Votre cellule</span>
                       <strong>{activeCellActiveMembers.length} membre{activeCellActiveMembers.length > 1 ? "s" : ""}</strong>
                     </div>
                   )}
@@ -1510,7 +1577,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   {activeCell.meeting_address && (
                     <div className={styles.privateAddressBar}>
                       <div>
-                        <span className={styles.eyebrow}>ADRESSE EXACTE · VISIBLE UNIQUEMENT PAR L’ÉQUIPE</span>
+                        <span className={styles.eyebrow}>Adresse privée · visible uniquement par l’équipe</span>
                         <strong>{activeCell.meeting_address}</strong>
                       </div>
                       <div className={styles.privateAddressActions}>
@@ -1537,7 +1604,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   <div className={styles.detailSection}>
                     <div className={styles.memberSectionHeading}>
                       <div>
-                        <span className={styles.eyebrow}>RESPONSABLES</span>
+                        <span className={styles.eyebrow}>Responsables</span>
                         <h3>Équipe de la cellule</h3>
                       </div>
                     </div>
@@ -1599,7 +1666,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   <div className={styles.detailSection}>
                     <div className={styles.memberSectionHeading}>
                       <div>
-                        <span className={styles.eyebrow}>MEMBRES</span>
+                        <span className={styles.eyebrow}>Membres</span>
                         <h3>{activeCellActiveMembers.length} membre{activeCellActiveMembers.length > 1 ? "s" : ""}</h3>
                       </div>
                       <div className={styles.memberHeaderControls}>
@@ -1707,7 +1774,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   <div className={styles.detailSection}>
                     <div className={styles.memberSectionHeading}>
                       <div>
-                        <span className={styles.eyebrow}>RENCONTRES</span>
+                        <span className={styles.eyebrow}>Rencontres</span>
                         <h3>Derniers jeudis</h3>
                       </div>
                       <button
@@ -1762,7 +1829,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
         <section className={styles.content}>
           <div className={styles.sectionHeader}>
             <div>
-              <span className={styles.eyebrow}>NOUVELLES PERSONNES</span>
+              <span className={styles.eyebrow}>Nouvelles personnes</span>
               <h2>Demandes à traiter</h2>
             </div>
             <span className={styles.counter}>{pendingRequests.length} en attente</span>
@@ -1881,13 +1948,13 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
         <section className={styles.content}>
           <div className={styles.sectionHeader}>
             <div>
-              <span className={styles.eyebrow}>APPEL DU JEUDI</span>
-              <h2>Feuille de présence</h2>
+              <h2>Pointage du jeudi</h2>
+              <p className={styles.muted}>Chaque jeudi à 19 h</p>
             </div>
           </div>
 
           <div className={styles.attendanceControls}>
-            {cells.length > 1 ? (
+            {cells.length > 1 && (
               <div className={styles.pickerField}>
                 Cellule
                 <CustomSelect
@@ -1895,80 +1962,42 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   searchable={cells.length > 6}
                   value={attendanceCell?.id || ""}
                   options={cells.map(cell => ({ value: cell.id, label: cell.name }))}
-                  onChange={id => { setAttendanceFilterCell(id); setSelectedMeetingId(""); }}
+                  onChange={id => openAttendanceSheet(id, attendanceDay)}
                 />
               </div>
-            ) : (
-              <div className={styles.attendanceCellIdentity}>
-                <span className={styles.eyebrow}>CELLULE</span>
-                <strong>{attendanceCell?.name || "Aucune cellule"}</strong>
-              </div>
             )}
 
-            <div className={styles.pickerField}>
-              Feuilles déjà créées
-              <CustomSelect
-                ariaLabel="Feuilles déjà créées"
-                value={selectedMeeting?.id || ""}
-                disabled={!attendanceMeetings.length}
-                placeholder={attendanceMeetings.length ? "Choisir un jeudi" : "Aucune feuille enregistrée"}
-                options={attendanceMeetings.map(m => ({
-                  value: m.id,
-                  label: dateLabel(m.meeting_date),
-                  sublabel: m.held === false ? "Pas de rencontre" : m.title,
-                }))}
-                onChange={id => {
-                  setSelectedMeetingId(id);
-                  const meeting = attendanceMeetings.find(m => m.id === id);
-                  if (meeting) setMeetingDate(meeting.meeting_date);
-                }}
-              />
-            </div>
-
-            {canOperateCell(attendanceCell?.id) && (
-              <>
-                <button type="button" className={styles.dateTrigger} aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}>
-                  <CalendarDays size={22} />
-                  <span><small>Choisir un jeudi</small><strong>Jeudi {dateLabel(meetingDate)}</strong></span>
-                </button>
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  onClick={() => void createMeeting()}
-                  disabled={!attendanceCell || saving}
-                >
-                  <CalendarDays size={17} />
-                  {attendanceMeetings.some(meeting => meeting.meeting_date === meetingDate) ? "Ouvrir la feuille" : "Préparer l’appel"}
-                </button>
-              </>
-            )}
-            {isResponsable && !canOperateCell(attendanceCell?.id) && (
-              <span className={styles.readOnlyNotice}>Consultation seule · le pilote fait l’appel.</span>
+            {attendanceCell && <button type="button" className={styles.dateTrigger} aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}>
+              <CalendarDays size={21} />
+              <span><small>Changer de jeudi</small><strong>{dateLabel(attendanceDay)}</strong></span>
+            </button>}
+            {isResponsable && !canEditAttendance && (
+              <span className={styles.readOnlyNotice}>Consultation seule</span>
             )}
           </div>
 
-          {!selectedMeeting ? (
+          {!selectedMeeting && !canEditAttendance ? (
             <div className={styles.emptyCard}>
-              <strong>Aucune feuille ouverte</strong>
-              <span>{canOperateCell(attendanceCell?.id) ? "Choisissez un jeudi ci-dessus puis cliquez sur « Préparer l’appel »." : "Le pilote n’a pas encore créé de feuille pour cette cellule."}</span>
+              <strong>Aucun pointage pour ce jeudi</strong>
+              <span>Les présences et les commentaires apparaîtront ici dès que l’équipe les enregistrera.</span>
             </div>
           ) : (
             <div className={styles.attendancePanel}>
               <div className={styles.attendancePanelHeader}>
                 <div>
-                  <span className={styles.eyebrow}>{attendanceCell?.name}</span>
-                  <h3>Jeudi {dateLabel(selectedMeeting.meeting_date)}</h3>
+                  <h3>Jeudi {dateLabel(attendanceDay)}</h3>
+                  <p className={styles.muted}>{attendanceCell?.name}</p>
                 </div>
                 <div className={styles.attendanceHeaderRight}>
                   <span>{attendanceCellMembers.length} membre{attendanceCellMembers.length > 1 ? "s" : ""}</span>
                 </div>
               </div>
 
-              {selectedMeeting.held === false ? (
+              {selectedMeeting?.held === false ? (
                 <div className={styles.cancelledBanner} style={{ marginTop: 18 }}>
                   <strong>Pas de rencontre ce jeudi</strong>
                   <span>Ce jeudi n’est pas compté dans les absences.</span>
-                  {canOperateCell(attendanceCell?.id) && (
+                  {canEditAttendance && (
                     <div style={{ marginTop: 10 }}>
                       <button
                         type="button"
@@ -1985,7 +2014,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   <div className={styles.attendanceSummary}>
                     <div className={styles.summaryPresent}>
                       <strong>{attendanceStatusCount("present")}</strong>
-                      <span>Présent{attendanceStatusCount("present") > 1 ? "s" : ""}{Number(selectedMeeting.visitor_count) > 0 ? ` (+${selectedMeeting.visitor_count} vis.)` : ""}</span>
+                      <span>Présents{Number(selectedMeeting?.visitor_count) > 0 ? ` (+${selectedMeeting?.visitor_count} vis.)` : ""}</span>
                     </div>
                     <div className={styles.summaryAbsent}><strong>{attendanceStatusCount("absent")}</strong><span>Absent{attendanceStatusCount("absent") > 1 ? "s" : ""}</span></div>
                     <div className={styles.summaryExcused}><strong>{attendanceStatusCount("excused")}</strong><span>Excusé{attendanceStatusCount("excused") > 1 ? "s" : ""}</span></div>
@@ -1993,7 +2022,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   </div>
 
                   {/* Détails de la rencontre : discret & repliable */}
-                  <details className={styles.meetingDetailsDisclosure}>
+                  {selectedMeeting && <details className={styles.meetingDetailsDisclosure}>
                     <summary>
                       <span>
                         Thème : <strong>{selectedMeeting.title || "Rencontre de cellule"}</strong>
@@ -2007,7 +2036,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                           Thème de la rencontre
                           <input
                             value={meetingTitleDraft}
-                            disabled={!canOperateCell(attendanceCell?.id)}
+                            disabled={!canEditAttendance}
                             onChange={e => setMeetingTitleDraft(e.target.value)}
                             onBlur={() => {
                               if (meetingTitleDraft.trim() && meetingTitleDraft.trim() !== (selectedMeeting.title || "")) {
@@ -2023,7 +2052,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                             <button
                               type="button"
                               aria-label="Retirer un visiteur"
-                              disabled={!canOperateCell(attendanceCell?.id) || (Number(selectedMeeting.visitor_count) || 0) <= 0}
+                              disabled={!canEditAttendance || (Number(selectedMeeting.visitor_count) || 0) <= 0}
                               onClick={() => void patchMeetingMeta({ visitorCount: Math.max(0, (Number(selectedMeeting.visitor_count) || 0) - 1) })}
                             >
                               −
@@ -2032,7 +2061,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                             <button
                               type="button"
                               aria-label="Ajouter un visiteur"
-                              disabled={!canOperateCell(attendanceCell?.id)}
+                              disabled={!canEditAttendance}
                               onClick={() => void patchMeetingMeta({ visitorCount: (Number(selectedMeeting.visitor_count) || 0) + 1 })}
                             >
                               +
@@ -2046,13 +2075,13 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                         <textarea
                           rows={3}
                           value={meetingNotesDraft}
-                          disabled={!canOperateCell(attendanceCell?.id)}
+                          disabled={!canEditAttendance}
                           onChange={e => setMeetingNotesDraft(e.target.value)}
                           placeholder="Notez ici un résumé de la soirée ou un sujet de prière…"
                         />
                       </label>
 
-                      {canOperateCell(attendanceCell?.id) && (
+                      {canEditAttendance && (
                         <div className={styles.meetingDetailsFooter}>
                           <button
                             type="button"
@@ -2062,6 +2091,8 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                             <Check size={16} /> Enregistrer les détails
                           </button>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                            <button type="button" className={styles.actionPill} disabled={saving || Object.keys(pendingMemberSaves).length > 0} onClick={() => void updateAllAttendance("present")}>Tout le monde présent</button>
+                            <button type="button" className={styles.actionPill} disabled={saving || Object.keys(pendingMemberSaves).length > 0} onClick={() => setResetOpen(true)}>Réinitialiser le pointage</button>
                             <button
                               type="button"
                               className={styles.actionPill}
@@ -2080,7 +2111,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                         </div>
                       )}
                     </div>
-                  </details>
+                  </details>}
 
                   {/* Barre d'actions simple au-dessus des membres */}
                   <div className={styles.attendanceToolbar}>
@@ -2110,20 +2141,10 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                       ))}
                     </div>
 
-                    {canOperateCell(attendanceCell?.id) && attendanceCellMembers.length > 0 && (
-                      <div className={styles.attendanceBulkActions}>
-                        <button type="button" className={styles.waPill} onClick={() => void updateAllAttendance("present")} disabled={saving}>
-                          <Check size={15} /> Tout le monde présent
-                        </button>
-                        <button type="button" className={styles.actionPill} onClick={() => setResetOpen(true)} disabled={saving}>
-                          Tout effacer
-                        </button>
-                      </div>
-                    )}
                   </div>
 
-                  {canOperateCell(attendanceCell?.id) && attendanceCellMembers.length > 0 && (
-                    <p className={styles.attendanceHint}>Appuyez sur Présent, Absent ou Excusé. Appuyez une seconde fois sur un choix pour l’annuler.</p>
+                  {canEditAttendance && !selectedMeeting && attendanceCellMembers.length > 0 && (
+                    <p className={styles.attendanceHint}>Cochez les personnes présentes. La feuille s’enregistre dès la première saisie.</p>
                   )}
 
                   {attendanceCellMembers.length === 0 ? (
@@ -2133,8 +2154,8 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                   ) : (
                     <div className={styles.attendanceCardGrid}>
                       {filteredAttendanceMembers.map(member => {
-                        const commentKey = attendanceKey(selectedMeeting.id, member.id);
-                        const row = attendanceFor.get(commentKey);
+                        const commentKey = attendanceDraftKey(member.id);
+                        const row = attendanceFor.get(attendanceKey(selectedMeeting?.id || "", member.id));
                         const status = row?.status || "not_reported";
                         return (
                           <AttendanceMemberCard
@@ -2142,11 +2163,11 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                             member={member}
                             status={status}
                             comment={row?.comment || ""}
-                            canEdit={canOperateCell(attendanceCell?.id)}
-                            saving={Boolean(pendingMemberSaves[member.id])}
+                            canEdit={canEditAttendance}
+                            saving={saving || Boolean(pendingMemberSaves[commentKey])}
                             noteOpen={attendanceNoteMemberId === member.id}
                             noteValue={attendanceComments[commentKey] ?? row?.comment ?? ""}
-                            onStatus={nextStatus => void recordAttendance(member, nextStatus, attendanceComments[commentKey] ?? row?.comment ?? "")}
+                            onStatus={nextStatus => void recordAttendance(member, nextStatus)}
                             onOpenNote={() => setAttendanceNoteMemberId(current => (current === member.id ? null : member.id))}
                             onNoteChange={value => setAttendanceComments(current => ({ ...current, [commentKey]: value }))}
                             onSaveNote={() => void saveAttendanceComment(member)}
@@ -2155,6 +2176,11 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                       })}
                     </div>
                   )}
+                  {canEditAttendance && attendanceCellMembers.length > 0 && <div className={styles.attendanceFinish}>
+                    <span role="status">{attendanceStatusCount("not_reported") === 0 ? "Pointage complet" : `${attendanceStatusCount("not_reported")} à pointer`}</span>
+                    {attendanceStatusCount("not_reported") > 0 && <button type="button" className={styles.greenButton} disabled={saving || Object.keys(pendingMemberSaves).length > 0} onClick={() => setFinalizeOpen(true)}><Check size={17} /> Terminer le pointage</button>}
+                  </div>}
+                  {canEditAttendance && !selectedMeeting && <button type="button" className={styles.textButton} disabled={saving || Object.keys(pendingMemberSaves).length > 0} onClick={() => void recordNoMeeting()}>Pas de rencontre ce jeudi</button>}
                 </>
               )}
             </div>
@@ -2166,15 +2192,24 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
       {/* ══════════════════ MODALES ══════════════════ */}
       {calendarOpen && (
         <ThursdayCalendar
-          value={meetingDate}
+          value={attendanceDay}
           meetings={attendanceMeetings}
           onClose={() => setCalendarOpen(false)}
           onPick={date => {
-            setMeetingDate(date);
-            setSelectedMeetingId(attendanceMeetings.find(m => m.meeting_date === date)?.id || "new");
+            if (attendanceCell) openAttendanceSheet(attendanceCell.id, date);
             setCalendarOpen(false);
           }}
         />
+      )}
+
+      {finalizeOpen && (
+        <Dialog title="Terminer le pointage" onClose={() => setFinalizeOpen(false)}>
+          <p className={styles.dialogIntro}>Il reste {attendanceStatusCount("not_reported")} membre{attendanceStatusCount("not_reported") > 1 ? "s" : ""} à pointer pour ce jeudi. Confirmez pour enregistrer ces personnes comme absentes.</p>
+          <div className={styles.dialogActions}>
+            <button type="button" className={styles.secondaryButton} onClick={() => setFinalizeOpen(false)}>Continuer le pointage</button>
+            <button type="button" className={styles.greenButton} onClick={() => { setFinalizeOpen(false); void finalizeAttendance(); }}>Confirmer les absences</button>
+          </div>
+        </Dialog>
       )}
 
       {resetOpen && (
@@ -2593,64 +2628,35 @@ function AttendanceMemberCard({
   saving: boolean;
   noteOpen: boolean;
   noteValue: string;
-  onStatus: (status: "present" | "absent" | "excused" | "not_reported") => void;
+  onStatus: (status: CellAttendanceStatus) => void;
   onOpenNote: () => void;
   onNoteChange: (value: string) => void;
   onSaveNote: () => void;
 }) {
-  const choices = [
-    { value: "present", label: "Présent" },
-    { value: "absent", label: "Absent" },
-    { value: "excused", label: "Excusé" },
-  ] as const;
+  const name = `${member.first_name} ${member.last_name}`;
+  const present = status === "present";
+  const excused = status === "excused";
 
   return (
-    <article className={`${styles.attendanceCard} ${styles[`attendance_${status}`]}`}>
-      <div className={styles.attendanceCardHeader}>
-        <span className={styles.avatar}>{initials(member.first_name, member.last_name)}</span>
-        <div className={styles.attendanceMemberIdentity}>
-          <strong>{member.first_name} {member.last_name}</strong>
-          {member.phone ? <a href={`tel:${member.phone}`}>{member.phone}</a> : member.email ? <a href={`mailto:${member.email}`}>{member.email}</a> : <span>Pas de contact</span>}
-        </div>
-        <span className={`${styles.attendanceStatusBadge} ${styles[`attendanceBadge_${status}`]}`}>
-          {saving ? "…" : status === "not_reported" ? "À faire" : CELL_ATTENDANCE_LABELS[status]}
-        </span>
+    <article className={styles.pointageRow} aria-busy={saving}>
+      <div className={styles.pointageLine}>
+        {canEdit ? (
+          <label className={styles.pointageCheck}>
+            <input type="checkbox" checked={present} disabled={saving} aria-label={`Présent · ${name}`} onChange={() => onStatus(present ? "not_reported" : "present")} />
+            <strong>{name}</strong>
+          </label>
+        ) : <strong className={styles.pointageName}>{name}</strong>}
+        <span className={`${styles.attendanceStatusBadge} ${styles[`attendanceBadge_${status}`]}`}>{status === "not_reported" ? "À pointer" : CELL_ATTENDANCE_LABELS[status]}</span>
+        {canEdit && <div className={styles.pointageActions}>
+          <button type="button" aria-pressed={excused} disabled={saving} onClick={() => onStatus(excused ? "not_reported" : "excused")} aria-label={`Excuser · ${name}`}>Excuser</button>
+          <button type="button" aria-expanded={noteOpen} onClick={onOpenNote} aria-label={`${comment ? "Modifier le commentaire" : "Ajouter un commentaire"} · ${name}`}><MessageSquare size={16} /><span>Note</span></button>
+        </div>}
       </div>
-
-      {canEdit && (
-        <div className={styles.attendanceStatusChoices} role="group" aria-label={`Présence de ${member.first_name} ${member.last_name}`}>
-          {choices.map(option => {
-            const active = status === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                className={active ? styles[`attendanceChoice_${option.value}`] : ""}
-                aria-pressed={active}
-                onClick={() => onStatus(active ? "not_reported" : option.value)}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {comment && <div className={styles.attendanceSavedNote}><MessageSquare size={15} /><span>{comment}</span></div>}
-
-      {canEdit && (
-        <div>
-          <button type="button" className={styles.attendanceNoteToggle} onClick={onOpenNote} aria-expanded={noteOpen}>
-            <MessageSquare size={15} /> {noteOpen ? "Fermer la note" : comment ? "Modifier la note" : "Ajouter une note"}
-          </button>
-          {noteOpen && (
-            <div className={styles.attendanceNoteEditor}>
-              <textarea rows={2} value={noteValue} onChange={event => onNoteChange(event.target.value)} placeholder="Ex. Malade, en déplacement…" />
-              <button type="button" className={styles.secondaryButton} onClick={onSaveNote} disabled={saving}>Enregistrer la note</button>
-            </div>
-          )}
-        </div>
-      )}
+      {comment && !noteOpen && <p className={styles.pointageComment}><MessageSquare size={14} /><span>{comment}</span></p>}
+      {canEdit && noteOpen && <div className={styles.attendanceNoteEditor}>
+        <textarea rows={2} value={noteValue} maxLength={500} aria-label={`Commentaire de présence · ${name}`} onChange={event => onNoteChange(event.target.value)} placeholder="Commentaire facultatif" />
+        <button type="button" className={styles.secondaryButton} onClick={onSaveNote} disabled={saving}>Enregistrer</button>
+      </div>}
     </article>
   );
 }
@@ -2832,6 +2838,13 @@ function ThursdayCalendar({
   return (
     <Dialog title="Choisir un jeudi" onClose={onClose}>
       <p className={styles.dialogIntro}>Sélectionnez un jeudi. Un point indique qu’une feuille existe déjà.</p>
+      {meetings.length > 0 && <label className={styles.pickerField}>
+        Feuilles enregistrées
+        <select value={meetings.some(meeting => meeting.meeting_date === value) ? value : ""} onChange={event => { if (event.target.value) onPick(event.target.value); }}>
+          <option value="">Choisir dans l’historique</option>
+          {meetings.map(meeting => <option key={meeting.id} value={meeting.meeting_date}>{dateLabel(meeting.meeting_date)}{meeting.held === false ? " · Pas de rencontre" : ""}</option>)}
+        </select>
+      </label>}
       <div className={styles.monthNav}>
         <button type="button" aria-label="Mois précédent" onClick={() => shift(-1)}>‹</button>
         <strong aria-live="polite">{monthName}</strong>
@@ -2880,7 +2893,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     <dialog ref={ref} className={styles.dialog} aria-label={title} onCancel={event => { event.preventDefault(); onClose(); }}>
       <div className={styles.dialogHeader}>
         <div>
-          <span className={styles.eyebrow}>CELLULES DE MAISON</span>
+          <span className={styles.eyebrow}>Cellules de maison</span>
           <h2>{title}</h2>
         </div>
         <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Fermer"><X size={20} /></button>

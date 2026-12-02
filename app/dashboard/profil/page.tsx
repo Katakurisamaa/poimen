@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { 
   User, Mail, Phone, Lock, Save, Loader2, 
-  CheckCircle2, AlertCircle, Camera, ShieldCheck,
+  CheckCircle2, AlertCircle, ShieldCheck,
   Eye, EyeOff, LogOut
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -407,57 +407,40 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="animate-spin text-[var(--gold)]" size={40} />
+      <div className="flex items-center justify-center gap-3 min-h-[35vh] text-[var(--muted)]" role="status">
+        <Loader2 className="animate-spin text-[var(--gold)]" size={20} aria-hidden="true" />
+        Chargement du profil…
       </div>
     );
   }
 
   if (!memberData) {
     return (
-      <div className="p-8 text-center glass rounded-2xl border border-[rgba(212,175,55,0.15)] max-w-lg mx-auto mt-12">
+      <div className="p-8 text-center glass rounded-2xl border border-[var(--border)] max-w-lg mx-auto mt-12">
         <AlertCircle className="mx-auto mb-4 text-[var(--red)]" size={48} />
-        <h2 className="text-2xl font-bold text-white mb-2">Profil introuvable</h2>
+        <h1 className="page-title mb-2">Profil introuvable</h1>
         <p className="text-[var(--muted)]">Nous n'avons pas pu charger vos informations personnelles.</p>
       </div>
     );
   }
 
   return (
-    <div className="profile-page fade-in">
+    <div className="profile-page">
       {/* ── Page Header ── */}
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="profile-header"
-      >
-        <div className="profile-header-glow" />
-        <h1 className="profile-title">
-          <User className="profile-title-icon" size={28} />
-          Mon Profil
-        </h1>
+      <header className="profile-header">
+        <h1 className="page-title">Mon profil</h1>
         <p className="profile-subtitle">Gérez vos informations personnelles et vos paramètres de sécurité.</p>
-      </motion.div>
+      </header>
 
       <div className="profile-grid">
         {/* ══ Left Col: Avatar Card ══ */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="profile-sidebar"
-        >
+        <div className="profile-sidebar">
           <div className="profile-avatar-card">
-            {/* Decorative top bar */}
-            <div className="profile-avatar-card-accent" />
 
             <div className="profile-avatar-wrapper">
               <div className="profile-avatar-ring">
                 <User size={44} className="profile-avatar-icon" />
               </div>
-              <button className="profile-avatar-camera" type="button">
-                <Camera size={12} strokeWidth={2.5} />
-              </button>
             </div>
 
             <div className="profile-avatar-info">
@@ -484,19 +467,20 @@ export default function ProfilePage() {
                 className="btn btn-outline btn-sm"
                 style={{
                   width: "100%",
-                  borderColor: "rgba(239, 68, 68, 0.4)",
+                  borderColor: "color-mix(in srgb, var(--red) 35%, transparent)",
+                  background: "var(--red-bg)",
                   color: "var(--red)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 6,
-                  height: 34,
-                  fontSize: 12,
+                  gap: 8,
+                  minHeight: 44,
+                  fontSize: 13.5,
                   fontWeight: 600,
                   marginTop: 6
                 }}
               >
-                <LogOut size={13} /> Se déconnecter
+                <LogOut size={15} /> Se déconnecter
               </button>
             </div>
             
@@ -517,15 +501,10 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
 
         {/* ══ Right Col: Forms ══ */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="profile-main"
-        >
+        <div className="profile-main">
           {/* ── Personal Info Card ── */}
           <div className="profile-card">
             <div className="profile-card-header">
@@ -663,7 +642,7 @@ export default function ProfilePage() {
           {userInfo?.role === "super_admin" ? (
             <div className="profile-card">
               <div className="profile-card-header">
-                <div className="profile-card-icon-wrap profile-card-icon-wrap--lock" style={{ background: "rgba(212, 175, 55, 0.1)", color: "var(--gold)" }}>
+                <div className="profile-card-icon-wrap profile-card-icon-wrap--lock" style={{ background: "var(--tint)", color: "var(--accent)" }}>
                   <Lock size={18} />
                 </div>
                 <div>
@@ -760,7 +739,7 @@ export default function ProfilePage() {
               </form>
             </div>
           )}
-        </motion.div>
+        </div>
       </div>
     </div>
   );

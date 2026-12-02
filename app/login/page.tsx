@@ -3,12 +3,13 @@
 import PoimenLogo from "@/components/brand/PoimenLogo";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, LogIn, MapPin, AlertCircle, ShieldCheck, Users, UserRoundCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, MapPin, ShieldCheck, Users, UserRoundCheck } from "lucide-react";
 import { supabase, getSafeUser } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { adminSignUp, authenticateFamilyLeader } from "@/app/actions/auth";
 import { contextLabel, contextToUserInfo, inferContextType, type UserContextRecord } from "@/lib/auth-contexts";
 import Link from "next/link";
+import styles from "../Access.module.css";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -367,36 +368,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "var(--bg)", position: "relative", overflow: "hidden" }}>
-      {/* Ambient glows */}
-      <div style={{ position: "absolute", top: "10%", left: "20%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, rgba(91,168,224,0.06) 0%, transparent 70%)", pointerEvents: "none" }} />
-      <div style={{ position: "absolute", bottom: "10%", right: "20%", width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle, rgba(212,160,60,0.05) 0%, transparent 70%)", pointerEvents: "none" }} />
-
-      <div style={{ width: "100%", maxWidth: 400, position: "relative", zIndex: 1 }} className="fade-in">
-        <div style={{ textAlign: "center", marginBottom: 44 }}>
-          <h1 style={{ margin: "0 0 18px", lineHeight: 1 }}><PoimenLogo size="hero" /></h1>
-          <p style={{ fontSize: 10, color: "var(--muted)", letterSpacing: 3, textTransform: "uppercase", marginTop: 6 }}>Famille de Disciple</p>
-        </div>
-
-        <div className="glass" style={{ padding: "36px 32px", borderRadius: 24, border: "1px solid var(--border)", background: "var(--surface-solid)", boxShadow: "var(--shadow-soft)" }}>
-          <h2 style={{ fontSize: 22, fontWeight: 550, letterSpacing: "-.03em", textAlign: "center", marginBottom: 4, color: "var(--cream)" }}>Connexion</h2>
+    <main className={styles.authPage}>
+      <div className={styles.authShell}>
+        <div className={styles.authBrand}><PoimenLogo size="lg" /></div>
+        <section className={styles.authPanel} aria-labelledby="login-title">
+          <h1 id="login-title" className={styles.authHeading}>Connexion</h1>
+          <p className={styles.hint}>Accédez à votre espace Poimén.</p>
           
           {error && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 20, padding: "10px 12px", background: "rgba(239,68,68,0.1)", borderRadius: 8, border: "1px solid rgba(239,68,68,0.2)", color: "#f87171", fontSize: 12 }}>
-              <AlertCircle size={14} />
-              {error}
-            </div>
+            <p className={styles.authError} role="alert">{error}</p>
           )}
           
           {church && (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 20, padding: "8px 12px", background: "var(--gold-glow)", borderRadius: 8, border: "1px solid rgba(212,160,60,0.1)" }}>
-              <MapPin size={14} style={{ color: "var(--gold)" }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--gold-light)" }}>{church.name}</span>
-              <Link href="/" style={{ fontSize: 11, color: "var(--muted)", marginLeft: 8, textDecoration: "underline" }}>Changer</Link>
+            <div className={styles.authContext}>
+              <MapPin size={16} aria-hidden="true" />
+              <span>{church.name}</span>
+              <Link href="/">Changer d’église</Link>
             </div>
           )}
-          
-          <p style={{ fontSize: 12, color: "var(--muted)", textAlign: "center", marginBottom: 28 }}>Accédez à votre espace Poimén</p>
 
           {availableContexts.length > 1 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 22 }}>
@@ -437,43 +426,34 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <form onSubmit={submit} className={styles.form} aria-busy={loading}>
             <div>
-              <label className="form-label" htmlFor="login-email">Adresse e-mail</label>
-              <input id="login-email" autoComplete="username" className="input" type="email" placeholder="votre@email.com" value={email} onChange={e => setEmail(e.target.value)} required />
+              <label htmlFor="login-email">Adresse e-mail</label>
+              <input id="login-email" autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
             </div>
             <div>
-              <label className="form-label" htmlFor="login-password">Mot de passe</label>
-              <div style={{ position: "relative" }}>
-                <input id="login-password" autoComplete="current-password" className="input" type={show ? "text" : "password"} placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required style={{ paddingRight: 40 }} />
-                <button type="button" aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={show} onClick={() => setShow(!show)} style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "var(--muted)", cursor: "pointer" }}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+              <label htmlFor="login-password">Mot de passe</label>
+              <div className={styles.password}>
+                <input id="login-password" autoComplete="current-password" type={show ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} required />
+                <button type="button" className={styles.close} aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12, color: "var(--muted)" }}>
-                <input 
-                  type="checkbox" 
-                  checked={rememberMe}
-                  onChange={e => setRememberMe(e.target.checked)}
-                  style={{ accentColor: "var(--gold)" }} 
-                /> Se souvenir de moi
-              </label>
-              <span style={{ fontSize: 12, color: "var(--muted)" }}>Mot de passe oublié ? Contactez le support de votre église.</span>
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: "100%", padding: "12px 0", fontSize: 13, justifyContent: "center", marginTop: 4, opacity: loading ? 0.7 : 1 }}>
-              {loading ? <span className="spinner" /> : <><LogIn size={16} /> Se connecter</>}
+            <label className={styles.remember}>
+              <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} />
+              Se souvenir de moi
+            </label>
+            <button type="submit" className={styles.submit} disabled={loading}>
+              {loading ? "Connexion en cours…" : "Se connecter"}
+              {loading ? <Loader2 className={styles.spinner} size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
             </button>
+            <p className={styles.formHelp}>Mot de passe oublié ? Contactez le support de votre église.</p>
           </form>
-
-          <div style={{ marginTop: 14, textAlign: "center" }}>
-            <Link href="/cellules/connexion" style={{ color: "var(--gold-light)", fontSize: 12, fontWeight: 700, textDecoration: "none" }}>
-              Connexion dédiée aux Cellules de maison
-            </Link>
-          </div>
+        </section>
+        <div className={styles.authLinks}>
+          <Link className={styles.authBack} href="/"><ArrowLeft size={16} aria-hidden="true" /> Accueil</Link>
+          <Link className={styles.authBack} href="/cellules/connexion">Connexion Cellules de maison</Link>
         </div>
-
-        <p style={{ textAlign: "center", fontSize: 10, color: "var(--muted)", marginTop: 28, letterSpacing: 1 }}>© 2025 ICC · Poimén v1.0</p>
       </div>
-    </div>
+    </main>
   );
 }

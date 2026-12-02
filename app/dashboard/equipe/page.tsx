@@ -8,6 +8,7 @@ import { createIntegrationTeamMember, deactivateIntegrationTeamMember, listInteg
 import { getActiveUserInfo } from "@/lib/client-session";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
+import styles from "./Equipe.module.css";
 
 const NEW_ROLE_OPTIONS = [
   { value: "integration_conseiller", label: "Conseiller Intégration" },
@@ -27,6 +28,7 @@ export default function IntegrationTeamPage() {
   const [userInfo, setUserInfo] = useState<any>(null);
   const [church, setChurch] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [team, setTeam] = useState<any[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -147,6 +149,8 @@ export default function IntegrationTeamPage() {
   };
 
   const init = async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const savedChurch = localStorage.getItem("selected_church");
       if (!savedChurch) {
@@ -175,18 +179,21 @@ export default function IntegrationTeamPage() {
       }
     } catch (e) {
       console.error("Initialization error:", e);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   };
 
   const fetchTeam = async (churchId: string) => {
+    setLoadError(false);
     try {
       const res = await listIntegrationTeam(churchId);
       if (!res.success) throw new Error(res.error);
       setTeam(res.team || []);
     } catch (e) {
       console.error("Error fetching team:", e);
+      setLoadError(true);
     }
   };
 
@@ -279,15 +286,33 @@ export default function IntegrationTeamPage() {
 
   if (loading) {
     return (
-      <div style={{ height: "60vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
-        <Loader2 className="animate-spin" style={{ color: "var(--gold)" }} size={36} />
-        <div style={{ color: "var(--gold-light)", fontSize: 14 }}>Chargement de l'équipe d'intégration...</div>
+      <div className={styles.state} role="status">
+        <Loader2 className="animate-spin" size={18} aria-hidden="true" />
+        Chargement de l’équipe…
       </div>
     );
   }
 
+  if (loadError) {
+    return (
+      <section className={styles.page} aria-labelledby="team-error-title">
+        <h1 id="team-error-title" className="page-title">Équipe d’intégration</h1>
+        <div className={styles.state}>
+          <p role="alert">Impossible de charger l’équipe.</p>
+          <button type="button" className="btn btn-outline" onClick={() => void init()}>Réessayer</button>
+        </div>
+      </section>
+    );
+  }
+
+  const activeCounselors = team.filter(member => member.status === "active" && !member.isObservation);
+  const observationCount = team.filter(member => member.isObservation).length;
+  const pendingCount = team.filter(member => member.status === "pending").length;
+  const totalWorkload = team.reduce((sum, member) => sum + (member.workload || 0), 0);
+  const meanWorkload = new Intl.NumberFormat("fr", { maximumFractionDigits: 1 }).format(activeCounselors.length ? totalWorkload / activeCounselors.length : 0);
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "clamp(16px, 3vw, 28px)" }} className="fade-in">
+    <div className={styles.page}>
       <style jsx global>{`
         @media (max-width: 700px) {
           .integration-team-table-wrap { overflow: visible !important; }
@@ -305,73 +330,51 @@ export default function IntegrationTeamPage() {
           .integration-team-table tbody td {
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
             min-width: 0; padding: 9px 0 !important; border-bottom: 1px solid var(--border);
-            font-size: 12px !important; text-align: right !important;
+            font-size: 13px !important; text-align: right !important;
           }
           .integration-team-table tbody td::before {
             content: attr(data-label); flex: 0 0 34%; color: var(--muted);
-            font-size: 9px; font-weight: 700; letter-spacing: .6px;
-            text-align: left; text-transform: uppercase;
+            font-size: 12px; font-weight: 600;
+            text-align: left;
           }
           .integration-team-table tbody td:first-child { justify-content: flex-start; }
           .integration-team-table tbody td:first-child > div:last-child { min-width: 0; overflow-wrap: anywhere; }
           .integration-team-table tbody td:last-child { justify-content: flex-end; border-bottom: 0; }
         }
       `}</style>
-      <header style={{ borderBottom: "1px solid var(--border)", paddingBottom: "clamp(12px, 2vw, 20px)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--gold-light)", marginBottom: 4 }}>
-            <Users size={16} />
-            <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 2, fontWeight: 700 }}>Intégration & Suivi</span>
-          </div>
-          <h1 className="page-title" style={{ margin: 0 }}>Gestion de l'Équipe</h1>
-        </div>
-        <button className="btn btn-primary btn-sm" onClick={() => setIsAdding(true)}>
-          <Plus size={16} /> <span>Ajouter un Conseiller</span>
+      <header className={styles.header}>
+        <h1 className="page-title">Équipe d’intégration</h1>
+        <button type="button" className="btn btn-primary" onClick={() => setIsAdding(true)}>
+          <Plus size={16} aria-hidden="true" /> Ajouter un conseiller
         </button>
       </header>
 
-      {/* Team Load metrics */}
-      {(() => {
-        const regularActive = team.filter(t => t.status === "active" && !t.isObservation);
-        const observationCount = team.filter(t => t.isObservation).length;
-        const pendingCount = team.filter(t => t.status === "pending").length;
-        const totalActiveWorkload = team.reduce((acc, t) => acc + (t.workload || 0), 0);
-        return (
-          <div style={{ background: "var(--surface-solid)", border: "1px solid var(--border)", borderRadius: 20, padding: 24, boxShadow: "var(--shadow-soft)" }}>
-            <h4 style={{ margin: "0 0 16px 0", fontSize: 14, fontWeight: 700, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1 }}>Charge de Suivi de l'Équipe</h4>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(180px, 100%), 1fr))", gap: "clamp(10px, 2vw, 18px)" }}>
-              <div style={{ padding: 18, background: "var(--surface-soft)", borderRadius: 14, border: "1px solid var(--border-light)" }}>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Total Conseillers</div>
-                <div style={{ fontSize: "clamp(20px, 3vw, 28px)", fontWeight: 800, color: "var(--cream)", marginTop: 6 }}>{team.length}</div>
-                <div style={{ fontSize: 10, color: "var(--gold-light)", marginTop: 4 }}>
-                  {regularActive.length} actif{regularActive.length > 1 ? "s" : ""}
-                  {observationCount > 0 ? ` · ${observationCount} en observation` : ""}
-                  {pendingCount > 0 ? ` · ${pendingCount} en attente` : ""}
-                </div>
-              </div>
-              <div style={{ padding: 18, background: "var(--surface-soft)", borderRadius: 14, border: "1px solid var(--border-light)" }}>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Total affectations actives</div>
-                <div style={{ fontSize: "clamp(20px, 3vw, 28px)", fontWeight: 800, color: "var(--sky)", marginTop: 6 }}>
-                  {totalActiveWorkload}
-                </div>
-                <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>Invités pris en charge</div>
-              </div>
-              <div style={{ padding: 18, background: "var(--surface-soft)", borderRadius: 14, border: "1px solid var(--border-light)" }}>
-                <div style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>Charge Moyenne</div>
-                <div style={{ fontSize: "clamp(20px, 3vw, 28px)", fontWeight: 800, color: "var(--purple-light)", marginTop: 6 }}>
-                  {regularActive.length > 0 ? (totalActiveWorkload / regularActive.length).toFixed(1) : "0.0"}
-                </div>
-                <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>Suivis par conseiller actif</div>
-              </div>
-            </div>
+      <section className={styles.workload} aria-labelledby="team-load-title">
+        <h2 id="team-load-title">Charge de suivi</h2>
+        <dl className={styles.metrics}>
+          <div>
+            <dt>Conseillers</dt>
+            <dd>{team.length}</dd>
+            <dd className={styles.metricDetail}>{activeCounselors.length} en activité{observationCount > 0 ? ` · ${observationCount} en observation` : ""}{pendingCount > 0 ? ` · ${pendingCount} en attente` : ""}</dd>
           </div>
-        );
-      })()}
+          <div>
+            <dt>Affectations actives</dt>
+            <dd>{totalWorkload}</dd>
+            <dd className={styles.metricDetail}>Invités pris en charge</dd>
+          </div>
+          <div>
+            <dt>Suivis par conseiller actif</dt>
+            <dd>{meanWorkload}</dd>
+          </div>
+        </dl>
+      </section>
+
+
 
       {/* Grid listing */}
       <div style={{ background: "var(--surface-solid)", border: "1px solid var(--border)", borderRadius: 20, overflow: "hidden", boxShadow: "var(--shadow-soft)" }}>
         <div style={{ padding: "clamp(12px, 2vw, 18px) clamp(14px, 2.5vw, 24px)", borderBottom: "1px solid var(--border)", background: "var(--surface-soft)" }}>
-          <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "var(--gold)" }}>Membres de l'Équipe</span>
+          <h2 className={styles.listTitle}>Conseillers</h2>
         </div>
         <div>
           {team.length === 0 ? (
@@ -381,40 +384,42 @@ export default function IntegrationTeamPage() {
               <button className="btn btn-primary" onClick={() => setIsAdding(true)}><Plus size={16} /> Ajouter le premier conseiller</button>
             </div>
           ) : (
-            <div className="integration-team-table-wrap" role="region" aria-label="Membres de l’équipe — faites défiler horizontalement pour voir toutes les colonnes" tabIndex={0} style={{ overflowX: "auto" }}>
+            <div className="integration-team-table-wrap" role="region" aria-label="Liste des conseillers" tabIndex={0} style={{ overflowX: "auto" }}>
               <table className="integration-team-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: 500 }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)", textAlign: "left", background: "var(--surface-soft)" }}>
-                    <th style={{ padding: "14px 24px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--gold)", letterSpacing: 0.6 }}>Nom & Prénom</th>
-                    <th style={{ padding: "14px 24px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--gold)", letterSpacing: 0.6 }}>Rôle</th>
-                    <th style={{ padding: "14px 20px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--gold)", letterSpacing: 0.6, textAlign: "center" }}>Délégation d'affectation</th>
-                    <th style={{ padding: "14px 24px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--gold)", letterSpacing: 0.6 }}>Statut</th>
-                    <th style={{ padding: "14px 24px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--gold)", letterSpacing: 0.6, textAlign: "center" }}>Charge active</th>
-                    <th style={{ padding: "14px 24px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "var(--gold)", letterSpacing: 0.6 }}>Enregistré le</th>
+                    <th style={{ padding: "14px 24px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>Nom & Prénom</th>
+                    <th style={{ padding: "14px 24px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>Rôle</th>
+                    <th style={{ padding: "14px 20px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)", textAlign: "center" }}>Délégation d'affectation</th>
+                    <th style={{ padding: "14px 24px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>Statut</th>
+                    <th style={{ padding: "14px 24px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)", textAlign: "center" }}>Charge active</th>
+                    <th style={{ padding: "14px 24px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>Enregistré le</th>
                     <th style={{ padding: "14px 24px", textAlign: "right" }}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {team.map((member, i) => (
-                    <tr key={member.id} style={{ borderBottom: i < team.length - 1 ? "1px solid var(--border-light)" : "none", background: member.isObservation ? "rgba(245,158,11,0.02)" : member.status === "pending" ? "rgba(245,158,11,0.02)" : "transparent" }}>
+                    <tr key={member.id} style={{ borderBottom: i < team.length - 1 ? "1px solid var(--border-light)" : "none", background: member.isObservation || member.status === "pending" ? "color-mix(in srgb, var(--orange-bg) 45%, transparent)" : "transparent" }}>
                       <td data-label="Membre" style={{ padding: "16px 24px" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                           <div 
-                            className={`avatar avatar-gradient ${member.status === "pending" ? "avatar-effect-pulse" : ""}`} 
+                            className={`avatar ${member.status === "pending" ? "avatar-effect-pulse" : ""}`} 
                             style={{ 
-                              width: 34, 
-                              height: 34, 
-                              fontSize: 11, 
-                              borderColor: member.isObservation ? "rgba(245, 158, 11, 0.6)" : member.status === "pending" ? "var(--orange)" : "",
-                              background: member.isObservation ? "rgba(245, 158, 11, 0.12)" : undefined
+                              width: 38, 
+                              height: 38, 
+                              fontSize: 13, 
+                              fontWeight: 700,
+                              border: `1px solid ${member.isObservation || member.status === "pending" ? "color-mix(in srgb, var(--orange) 40%, transparent)" : "color-mix(in srgb, var(--accent) 25%, transparent)"}`,
+                              background: member.isObservation || member.status === "pending" ? "var(--orange-bg)" : "var(--tint)",
+                              color: member.isObservation || member.status === "pending" ? "var(--orange)" : "var(--accent)"
                             }}
                           >
                             {member.name[0] || ""}{member.name.split(" ")[1]?.[0] || ""}
                           </div>
                           <div>
-                            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)" }}>{member.name}</div>
-                            <div style={{ fontSize: 11, color: "var(--muted)", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
-                              <Mail size={11} /> 
+                            <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--cream)" }}>{member.name}</div>
+                            <div style={{ fontSize: 12.5, color: "var(--muted)", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
+                              <Mail size={12} /> 
                               {member.email ? (
                                 <span>{member.email}</span>
                               ) : (
@@ -430,13 +435,13 @@ export default function IntegrationTeamPage() {
                             display: "inline-flex", 
                             alignItems: "center", 
                             gap: 5, 
-                            fontSize: 11, 
-                            fontWeight: 700, 
-                            color: "#f59e0b", 
-                            background: "rgba(245, 158, 11, 0.12)", 
-                            border: "1px solid rgba(245, 158, 11, 0.28)", 
+                            fontSize: 12, 
+                            fontWeight: 600, 
+                            color: "var(--orange)", 
+                            background: "var(--orange-bg)", 
+                            border: "1px solid color-mix(in srgb, var(--orange) 30%, transparent)", 
                             padding: "3px 10px", 
-                            borderRadius: 12 
+                            borderRadius: 999 
                           }}>
                             En observation
                           </span>
@@ -448,7 +453,7 @@ export default function IntegrationTeamPage() {
                         {member.isObservation ? (
                           <span style={{ fontSize: 13, color: "var(--muted)" }}>—</span>
                         ) : member.role === "Responsable" || member.role === "Second" ? (
-                          <span style={{ fontSize: 11, color: "var(--gold)", fontWeight: 600, background: "rgba(212,175,55,0.08)", padding: "4px 10px", borderRadius: 12 }}>
+                          <span style={{ fontSize: 12, color: "var(--accent)", fontWeight: 600, background: "var(--tint)", padding: "4px 10px", borderRadius: 999 }}>
                             Leader
                           </span>
                         ) : (
@@ -460,20 +465,21 @@ export default function IntegrationTeamPage() {
                               display: "inline-flex",
                               alignItems: "center",
                               gap: 6,
-                              padding: "4px 12px",
-                              borderRadius: 20,
-                              fontSize: 11,
+                              minHeight: 36,
+                              padding: "4px 14px",
+                              borderRadius: 999,
+                              fontSize: 12.5,
                               fontWeight: 600,
                               cursor: "pointer",
-                              transition: "all 0.2s ease",
-                              background: member.canDispatchAll ? "rgba(212, 175, 55, 0.15)" : "rgba(255, 255, 255, 0.04)",
-                              border: member.canDispatchAll ? "1px solid rgba(212, 175, 55, 0.4)" : "1px solid var(--border)",
-                              color: member.canDispatchAll ? "var(--gold-light)" : "var(--muted)"
+                              transition: "all 0.18s ease",
+                              background: member.canDispatchAll ? "var(--tint)" : "var(--surface-soft)",
+                              border: member.canDispatchAll ? "1px solid color-mix(in srgb, var(--accent) 40%, transparent)" : "1px solid var(--border)",
+                              color: member.canDispatchAll ? "var(--accent)" : "var(--cream-dim)"
                             }}
                           >
                             <span style={{ 
-                              width: 7, 
-                              height: 7, 
+                              width: 8, 
+                              height: 8, 
                               borderRadius: "50%", 
                               background: member.canDispatchAll ? "var(--green)" : "var(--muted)" 
                             }} />
@@ -483,15 +489,15 @@ export default function IntegrationTeamPage() {
                       </td>
                       <td data-label="Statut" style={{ padding: "16px 24px" }}>
                         {member.isObservation ? (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "#f59e0b", background: "rgba(245, 158, 11, 0.1)", padding: "4px 10px", borderRadius: 12, fontWeight: 600 }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--orange)", background: "var(--orange-bg)", padding: "4px 10px", borderRadius: 999, fontWeight: 600 }}>
                             En observation
                           </span>
                         ) : member.status === "active" ? (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--green)", background: "rgba(16,185,129,0.1)", padding: "4px 10px", borderRadius: 12, fontWeight: 600 }}>
-                            <CheckCircle2 size={12} /> Actif
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--green)", background: "var(--green-bg)", padding: "4px 10px", borderRadius: 999, fontWeight: 600 }}>
+                            <CheckCircle2 size={13} /> Actif
                           </span>
                         ) : (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--orange)", background: "rgba(245,158,11,0.1)", padding: "4px 10px", borderRadius: 12, fontWeight: 600 }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--orange)", background: "var(--orange-bg)", padding: "4px 10px", borderRadius: 999, fontWeight: 600 }}>
                             <Clock3 size={12} /> En attente
                           </span>
                         )}
@@ -515,7 +521,7 @@ export default function IntegrationTeamPage() {
                           className="btn-icon" 
                           onClick={() => handleStartEdit(member)}
                           style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", transition: "color 0.2s ease", marginRight: 12 }}
-                          onMouseEnter={e => e.currentTarget.style.color = "var(--gold)"}
+                          onMouseEnter={e => e.currentTarget.style.color = "var(--accent)"}
                           onMouseLeave={e => e.currentTarget.style.color = "var(--muted)"}
                           title="Modifier les informations"
                         >
@@ -552,10 +558,10 @@ export default function IntegrationTeamPage() {
             <button onClick={() => setIsAdding(false)} style={{ position: "absolute", top: 20, right: 20, background: "none", border: "none", color: "var(--muted)", cursor: "pointer", transition: "color 0.2s" }} onMouseEnter={e => e.currentTarget.style.color = "var(--cream)"} onMouseLeave={e => e.currentTarget.style.color = "var(--muted)"}><X size={20} /></button>
             
             <div style={{ textAlign: "center", marginBottom: 24 }}>
-              <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--gold-glow)", border: "1px solid rgba(212,175,55,0.25)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", margin: "0 auto 12px" }}>
+              <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 25%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", margin: "0 auto 12px" }}>
                 <UserPlus size={20} />
               </div>
-              <h3 style={{ fontSize: "clamp(16px, 2.5vw, 22px)", fontWeight: 700, margin: 0, fontFamily: "var(--font-display)", color: "var(--gold-light)" }}>Nouveau Conseiller</h3>
+              <h3 style={{ fontSize: "clamp(16px, 2.5vw, 22px)", fontWeight: 700, margin: 0, fontFamily: "var(--font-display)", color: "var(--cream)" }}>Nouveau Conseiller</h3>
               <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>Pré-enregistrer un membre de votre équipe d'intégration</p>
             </div>
 
@@ -563,11 +569,11 @@ export default function IntegrationTeamPage() {
               <div className="form-grid-2">
                 <div>
                   <label className="form-label">Prénom</label>
-                  <input className="input" placeholder="Ex: Jean" value={newCounselor.firstName} onChange={e => setNewCounselor({...newCounselor, firstName: e.target.value})} required style={{ height: 40 }} />
+                  <input className="input" placeholder="Ex: Jean" value={newCounselor.firstName} onChange={e => setNewCounselor({...newCounselor, firstName: e.target.value})} required style={{ minHeight: 44 }} />
                 </div>
                 <div>
                   <label className="form-label">Nom</label>
-                  <input className="input" placeholder="Ex: Dupont" value={newCounselor.lastName} onChange={e => setNewCounselor({...newCounselor, lastName: e.target.value})} required style={{ height: 40 }} />
+                  <input className="input" placeholder="Ex: Dupont" value={newCounselor.lastName} onChange={e => setNewCounselor({...newCounselor, lastName: e.target.value})} required style={{ minHeight: 44 }} />
                 </div>
               </div>
 
@@ -594,22 +600,22 @@ export default function IntegrationTeamPage() {
                   value={newCounselor.email} 
                   onChange={e => setNewCounselor({...newCounselor, email: e.target.value})} 
                   required={newCounselor.role !== "integration_observation"} 
-                  style={{ height: 40 }} 
+                  style={{ minHeight: 44 }} 
                 />
               </div>
 
               {newCounselor.role === "integration_observation" ? (
-                <div style={{ background: "rgba(212, 175, 55, 0.08)", border: "1px solid rgba(212, 175, 55, 0.25)", borderRadius: 10, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center" }}>
-                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--gold)", flexShrink: 0 }} />
-                  <div style={{ fontSize: 12, color: "var(--cream)", lineHeight: 1.45 }}>
-                    <strong style={{ color: "var(--gold-light)" }}>Phase d'observation :</strong> Ce membre est répertorié dans la base pour le comptage de l'équipe et les plannings sans accès direct à l'application.
+                <div style={{ background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 22%, transparent)", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center" }}>
+                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", flexShrink: 0 }} />
+                  <div style={{ fontSize: 13, color: "var(--cream)", lineHeight: 1.5 }}>
+                    <strong style={{ color: "var(--accent)" }}>Phase d&apos;observation :</strong> Ce membre est répertorié dans la base pour le comptage de l'équipe et les plannings sans accès direct à l'application.
                   </div>
                 </div>
               ) : (
                 <div>
                   <label className="form-label">Code d'accès secret</label>
                   <input className="input" type="password" autoComplete="new-password" minLength={12} maxLength={128} placeholder="12 caractères minimum" value={newCounselor.accessCode} onChange={e => setNewCounselor({...newCounselor, accessCode: e.target.value})} required style={{ height: 40, letterSpacing: 1.5 }} />
-                  <p style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>Ce code servira de mot de passe lors de sa toute première connexion.</p>
+                  <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Ce code servira de mot de passe lors de sa toute première connexion.</p>
                 </div>
               )}
 
@@ -636,10 +642,10 @@ export default function IntegrationTeamPage() {
             <button onClick={() => setIsEditing(false)} style={{ position: "absolute", top: 20, right: 20, background: "none", border: "none", color: "var(--muted)", cursor: "pointer", transition: "color 0.2s" }} onMouseEnter={e => e.currentTarget.style.color = "var(--cream)"} onMouseLeave={e => e.currentTarget.style.color = "var(--muted)"}><X size={20} /></button>
             
             <div style={{ textAlign: "center", marginBottom: 24 }}>
-              <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--gold-glow)", border: "1px solid rgba(212,175,55,0.25)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", margin: "0 auto 12px" }}>
+              <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 25%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", margin: "0 auto 12px" }}>
                 <Pencil size={20} />
               </div>
-              <h3 style={{ fontSize: "clamp(16px, 2.5vw, 22px)", fontWeight: 700, margin: 0, fontFamily: "var(--font-display)", color: "var(--gold-light)" }}>Modifier les informations</h3>
+              <h3 style={{ fontSize: "clamp(16px, 2.5vw, 22px)", fontWeight: 700, margin: 0, fontFamily: "var(--font-display)", color: "var(--cream)" }}>Modifier les informations</h3>
               <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>Modifier un membre de l'équipe d'intégration</p>
             </div>
 
@@ -647,11 +653,11 @@ export default function IntegrationTeamPage() {
               <div className="form-grid-2">
                 <div>
                   <label className="form-label">Prénom</label>
-                  <input className="input" placeholder="Ex: Jean" value={editForm.firstName} onChange={e => setEditForm({...editForm, firstName: e.target.value})} required style={{ height: 40 }} />
+                  <input className="input" placeholder="Ex: Jean" value={editForm.firstName} onChange={e => setEditForm({...editForm, firstName: e.target.value})} required style={{ minHeight: 44 }} />
                 </div>
                 <div>
                   <label className="form-label">Nom</label>
-                  <input className="input" placeholder="Ex: Dupont" value={editForm.lastName} onChange={e => setEditForm({...editForm, lastName: e.target.value})} required style={{ height: 40 }} />
+                  <input className="input" placeholder="Ex: Dupont" value={editForm.lastName} onChange={e => setEditForm({...editForm, lastName: e.target.value})} required style={{ minHeight: 44 }} />
                 </div>
               </div>
 
@@ -678,32 +684,32 @@ export default function IntegrationTeamPage() {
                     placeholder="counselor@email.com" 
                     value={editForm.email} 
                     onChange={e => setEditForm({...editForm, email: e.target.value})} 
-                    style={{ height: 40 }} 
+                    style={{ minHeight: 44 }} 
                   />
                 ) : (
-                  <input className="input" type="email" value={editForm.email} readOnly style={{ height: 40 }} />
+                  <input className="input" type="email" value={editForm.email} readOnly style={{ minHeight: 44 }} />
                 )}
               </div>
 
               {editForm.role === "integration_observation" ? (
-                <div style={{ background: "rgba(212, 175, 55, 0.08)", border: "1px solid rgba(212, 175, 55, 0.25)", borderRadius: 10, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center" }}>
-                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--gold)", flexShrink: 0 }} />
-                  <div style={{ fontSize: 12, color: "var(--cream)", lineHeight: 1.45 }}>
-                    <strong style={{ color: "var(--gold-light)" }}>Conseiller en observation :</strong> Ce membre ne possède pas d'accès direct à l'application et est comptabilisé dans les effectifs de l'équipe.
+                <div style={{ background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 22%, transparent)", borderRadius: 12, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center" }}>
+                  <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", flexShrink: 0 }} />
+                  <div style={{ fontSize: 13, color: "var(--cream)", lineHeight: 1.5 }}>
+                    <strong style={{ color: "var(--accent)" }}>Conseiller en observation :</strong> Ce membre ne possède pas d&apos;accès direct à l&apos;application et est comptabilisé dans les effectifs de l&apos;équipe.
                   </div>
                 </div>
               ) : editForm.role === "integration_conseiller" ? (
-                <div style={{ background: "rgba(212, 175, 55, 0.05)", border: "1px solid rgba(212, 175, 55, 0.2)", borderRadius: 8, padding: 12 }}>
+                <div style={{ background: "var(--surface-soft)", border: "1px solid var(--border)", borderRadius: 12, padding: 14 }}>
                   <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
                     <input 
                       type="checkbox" 
                       checked={editForm.canDispatchAll} 
                       onChange={e => setEditForm({...editForm, canDispatchAll: e.target.checked})}
-                      style={{ marginTop: 2, accentColor: "var(--gold)" }}
+                      style={{ marginTop: 2, width: 18, height: 18, accentColor: "var(--accent)" }}
                     />
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--cream)" }}>Délégation d'affectation globale</div>
-                      <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--cream)" }}>Délégation d&apos;affectation globale</div>
+                      <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 3, lineHeight: 1.5 }}>
                         Permet à ce conseiller de voir tous les invités de l'église et de les affecter aux autres. Il ne pourra cependant faire aucune modification sur ceux-ci, sauf ceux qu'il a lui-même encodé.
                       </div>
                     </div>

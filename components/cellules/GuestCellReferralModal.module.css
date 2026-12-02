@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  background: var(--overlay, rgba(10, 13, 20, 0.72));
+  background: var(--overlay);
   backdrop-filter: blur(6px);
 }
 
@@ -18,7 +18,7 @@
   border-radius: 24px;
   background: var(--surface-solid);
   color: var(--cream);
-  box-shadow: var(--shadow-dialog, 0 24px 80px rgba(0, 0, 0, 0.45));
+  box-shadow: var(--shadow-dialog);
   overflow: hidden;
 }
 
@@ -113,7 +113,7 @@
   padding: 16px;
   border-radius: 16px;
   border: 1px solid var(--border);
-  background: var(--surface-soft, var(--bg-deep));
+  background: var(--surface-soft);
 }
 
 .stepHeader {
@@ -331,7 +331,7 @@
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  accent-color: var(--action-bg, var(--gold));
+  accent-color: var(--action-bg);
   cursor: pointer;
 }
 

@@ -24,13 +24,13 @@
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(28, 28, 38, 0.98) 0%, rgba(18, 18, 26, 0.99) 100%);
-  border: 1px solid rgba(212, 175, 55, 0.28);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 28px rgba(37, 211, 102, 0.12);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
   border-radius: 20px;
   overflow: hidden;
   animation: scaleUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  color: var(--text, #f0f0f5);
+  color: var(--cream);
 }
 
 @keyframes scaleUp {
@@ -46,12 +46,12 @@
 
 .header {
   padding: 20px 24px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-soft);
 }
 
 .headerTitleWrap {
@@ -61,11 +61,9 @@
 }
 
 .kicker {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: #25D366;
+  color: var(--green);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -75,16 +73,16 @@
   margin: 0;
   font-size: 19px;
   font-weight: 700;
-  color: #f7f7fa;
+  color: var(--cream);
   letter-spacing: -0.2px;
 }
 
 .closeBtn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.7);
-  width: 34px;
-  height: 34px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -95,9 +93,8 @@
 }
 
 .closeBtn:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #ffffff;
-  transform: rotate(90deg);
+  background: var(--card-hover);
+  color: var(--cream);
 }
 
 .content {
@@ -113,9 +110,9 @@
   flex-direction: column;
   gap: 9px;
   padding: 13px 15px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--surface-soft);
 }
 
 .sectionHeading {
@@ -123,18 +120,18 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 12px;
+  color: var(--cream);
+  font-size: 13px;
   font-weight: 700;
 }
 
 .sectionHeading > span { display: inline-flex; align-items: center; gap: 7px; }
-.sectionHeading svg { color: #25D366; }
-.sectionHeading small { color: rgba(255, 255, 255, 0.52); font-size: 11px; font-weight: 500; }
+.sectionHeading svg { color: var(--green); }
+.sectionHeading small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
 
 .guestSelectionList {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   max-height: 190px;
   overflow: auto;
   padding-right: 3px;
@@ -144,22 +141,23 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
-  padding: 7px 9px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.035);
-  color: #e7e7ed;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-light);
+  background: var(--surface-solid);
+  color: var(--cream);
   cursor: pointer;
 }
 
-.guestSelection input { width: 16px; height: 16px; accent-color: #25D366; flex: 0 0 auto; }
-.guestSelection > svg { margin-left: auto; color: #25D366; flex: 0 0 auto; }
+.guestSelection input { width: 17px; height: 17px; accent-color: var(--green); flex: 0 0 auto; }
+.guestSelection > svg { margin-left: auto; color: var(--green); flex: 0 0 auto; }
 .guestSelectionText { display: grid; gap: 2px; min-width: 0; }
-.guestSelectionText strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.guestSelectionText small { color: rgba(255, 255, 255, 0.53); font-size: 10.5px; }
+.guestSelectionText strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--cream); }
+.guestSelectionText small { color: var(--muted); font-size: 12.5px; }
 .guestSelectionDisabled { opacity: 0.58; cursor: not-allowed; }
 .guestSelectionDisabled input { cursor: not-allowed; }
-.cooldownNote, .emptyMessage { margin: 0; color: rgba(255, 255, 255, 0.52); font-size: 11px; line-height: 1.45; }
+.cooldownNote, .emptyMessage { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 
 .warningNote, .successNote, .errorNote {
   display: flex;
@@ -167,24 +165,24 @@
   gap: 8px;
   margin: 0;
   padding: 10px 12px;
-  border-radius: 9px;
-  font-size: 11.5px;
+  border-radius: 10px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
-.warningNote { color: #f3d790; border: 1px solid rgba(212, 175, 55, 0.27); background: rgba(212, 175, 55, 0.08); }
+.warningNote { color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 27%, transparent); background: var(--tint); }
 .warningNote svg { flex: 0 0 auto; }
-.successNote { color: #9fe8b7; border: 1px solid rgba(37, 211, 102, 0.25); background: rgba(37, 211, 102, 0.08); }
-.errorNote { color: #ffaaaa; border: 1px solid rgba(248, 113, 113, 0.27); background: rgba(248, 113, 113, 0.08); }
+.successNote { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 28%, transparent); background: var(--green-bg); }
+.errorNote { color: var(--red); border: 1px solid color-mix(in srgb, var(--red) 28%, transparent); background: var(--red-bg); }
 
 /* Tabs switcher */
 .tabsContainer {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
   padding: 4px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 
@@ -193,27 +191,28 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 42px;
   padding: 10px 14px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   border-radius: 9px;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--cream-dim);
   cursor: pointer;
   transition: all 0.18s ease;
 }
 
 .tabBtn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--cream);
+  background: var(--card-hover);
 }
 
 .tabBtnActive {
-  background: linear-gradient(135deg, rgba(37, 211, 102, 0.22) 0%, rgba(37, 211, 102, 0.12) 100%);
-  border: 1px solid rgba(37, 211, 102, 0.45);
-  color: #25D366;
-  box-shadow: 0 4px 12px rgba(37, 211, 102, 0.15);
+  background: var(--surface-solid);
+  border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+  color: var(--green);
+  box-shadow: var(--shadow-soft);
 }
 
 /* Counselor target bar */
@@ -224,8 +223,8 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 
@@ -236,11 +235,11 @@
 }
 
 .counselorAvatar {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #d4af37 0%, #aa820a 100%);
-  color: #121218;
+  background: var(--action-bg);
+  color: var(--action-ink);
   font-weight: 700;
   font-size: 14px;
   display: flex;
@@ -250,37 +249,37 @@
 
 .counselorNameText {
   font-weight: 700;
-  font-size: 14px;
-  color: #ffffff;
+  font-size: 14.5px;
+  color: var(--cream);
 }
 
 .counselorSubtext {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.55);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .phoneField {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(0, 0, 0, 0.4);
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface-solid);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--control-border);
 }
 
 .phoneInput {
   background: transparent;
   border: none;
   outline: none;
-  color: #ffffff;
-  font-size: 13px;
+  color: var(--cream);
+  font-size: 14px;
   font-family: inherit;
-  width: 140px;
+  width: 150px;
 }
 
 .phoneInput::placeholder {
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--muted);
 }
 
 /* Message preview textarea */
@@ -294,22 +293,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  color: var(--muted);
   font-weight: 600;
 }
 
-.previewHeader label { color: rgba(255, 255, 255, 0.72); font-size: 12px; font-weight: 700; }
+.previewHeader label { color: var(--cream-dim); font-size: 13px; font-weight: 600; }
 
 .messageBubble {
   align-self: flex-start;
   max-width: 94%;
   padding: 12px 14px;
-  border: 1px solid rgba(37, 211, 102, 0.18);
-  border-radius: 4px 14px 14px 14px;
-  background: rgba(37, 211, 102, 0.075);
-  color: #e7e9e8;
-  font-size: 12.5px;
+  border: 1px solid color-mix(in srgb, var(--green) 28%, transparent);
+  border-radius: 6px 14px 14px 14px;
+  background: var(--green-bg);
+  color: var(--cream);
+  font-size: 13.5px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -318,20 +317,21 @@
 .resetBtn {
   background: transparent;
   border: none;
-  color: #d4af37;
-  font-size: 12px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
   transition: all 0.15s ease;
 }
 
 .resetBtn:hover {
-  background: rgba(212, 175, 55, 0.12);
-  color: #f7e28b;
+  background: var(--tint);
+  color: var(--accent);
 }
 
 .messageTextarea {
@@ -339,59 +339,61 @@
   min-height: 160px;
   padding: 14px;
   border-radius: 12px;
-  background: rgba(12, 12, 18, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e4e4ed;
-  font-size: 13.5px;
+  background: var(--surface-solid);
+  border: 1px solid var(--control-border);
+  color: var(--cream);
+  font-size: 14px;
   line-height: 1.55;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: inherit;
   resize: vertical;
   outline: none;
   transition: border-color 0.15s ease;
 }
 
 .messageTextarea:focus {
-  border-color: #25D366;
-  box-shadow: 0 0 0 3px rgba(37, 211, 102, 0.15);
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
 }
 
 .hintNote {
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: 12.5px;
+  color: var(--muted);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.hintNote svg { flex: 0 0 auto; color: #25D366; }
+.hintNote svg { flex: 0 0 auto; color: var(--green); }
 
 .footer {
   padding: 16px 24px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-soft);
 }
 
 .btnCopy {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 11px 18px;
-  border-radius: 11px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
   font-size: 13.5px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #ffffff;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  color: var(--cream);
   cursor: pointer;
   transition: all 0.16s ease;
 }
 
 .btnCopy:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--card-hover);
+  border-color: var(--control-border);
 }
 
 .btnCopy:disabled, .btnWhatsAppSend:disabled, .btnConfirmSent:disabled {
@@ -405,23 +407,23 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 22px;
-  border-radius: 11px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 12px;
   font-size: 14px;
   font-weight: 700;
-  background: linear-gradient(135deg, #25D366 0%, #1ea952 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #1f7a4c;
+  border: 1px solid #1f7a4c;
   color: #ffffff;
   cursor: pointer;
   transition: all 0.18s ease;
-  box-shadow: 0 6px 20px rgba(37, 211, 102, 0.35);
   text-decoration: none;
 }
 
 .btnWhatsAppSend:hover {
-  background: linear-gradient(135deg, #2ae26e 0%, #22b859 100%);
+  background: #19643e;
+  border-color: #19643e;
   transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(37, 211, 102, 0.45);
 }
 
 .btnConfirmSent {

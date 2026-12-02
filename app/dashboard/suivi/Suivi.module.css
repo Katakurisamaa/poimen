@@ -21,11 +21,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--gold);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
   margin-bottom: 6px;
 }
 
@@ -72,15 +70,13 @@
 }
 
 .profileLabel {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: .6px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
 }
 
 .profileValue {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--cream);
 }
@@ -120,17 +116,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
-  background: var(--surface-soft);
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 600;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .sectionTitle {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--cream);
   letter-spacing: -.01em;
@@ -156,7 +153,7 @@
 }
 
 .questionLabel {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--cream);
   line-height: 1.5;
 }
@@ -165,10 +162,10 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px;
+  padding: 4px;
   background: var(--surface-soft);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   flex-shrink: 0;
 }
 
@@ -176,25 +173,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-width: 60px;
-  min-height: 32px;
-  padding: 4px 10px;
+  gap: 6px;
+  min-width: 72px;
+  min-height: 40px;
+  padding: 6px 14px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 9px;
   background: transparent;
-  color: var(--muted);
+  color: var(--cream-dim);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 550;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.toggleBtn:hover {
+  background: var(--card-hover);
 }
 
 .toggleBtnActive {
-  background: var(--tint) !important;
-  color: var(--gold) !important;
-  border-color: var(--gold) !important;
+  background: var(--action-bg) !important;
+  color: var(--action-ink) !important;
+  border-color: var(--action-bg) !important;
   font-weight: 600 !important;
 }
 
@@ -206,29 +207,28 @@
 }
 
 .fieldLabel {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--gold);
-  letter-spacing: .4px;
-  text-transform: uppercase;
+  color: var(--cream-dim);
 }
 
 .fieldInput, .fieldTextarea {
   width: 100%;
+  min-height: 44px;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
+  border: 1px solid var(--control-border);
+  background: var(--surface-solid);
   color: var(--cream);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
   outline: none;
   transition: border-color .18s ease;
 }
 
 .fieldInput:focus, .fieldTextarea:focus {
-  border-color: var(--gold);
-  outline: 2px solid var(--gold);
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
   outline-offset: 1px;
 }
 

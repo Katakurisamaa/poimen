@@ -885,27 +885,28 @@ export default function ReportingPage() {
         }}
       >
         <div>
-          <div className="reporting-title-row" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="reporting-title-row" style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: "10px",
-                background: "linear-gradient(135deg, rgba(212,175,55,0.2) 0%, rgba(139,92,246,0.1) 100%)",
-                border: "1px solid rgba(212, 175, 55, 0.4)",
+                width: 42,
+                height: 42,
+                borderRadius: "12px",
+                background: "var(--tint)",
+                border: "1px solid color-mix(in srgb, var(--accent) 28%, var(--border))",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: "var(--cream)",
+                color: "var(--accent)",
+                flexShrink: 0,
               }}
             >
               <FileText size={20} />
             </div>
             <div>
-              <h1 className="reporting-page-title" style={{ fontSize: 22, fontWeight: 650, margin: 0, color: "var(--cream)", textShadow: "none", letterSpacing: "-0.015em" }}>
+              <h1 className="reporting-page-title" style={{ fontSize: 24, fontWeight: 680, margin: 0, color: "var(--cream)", textShadow: "none", letterSpacing: "-0.025em" }}>
                 Reporting Culte & Engagement
               </h1>
-              <p style={{ fontSize: 13, color: "var(--muted)", margin: "2px 0 0" }}>
+              <p style={{ fontSize: 13.5, color: "var(--muted)", margin: "2px 0 0" }}>
                 {formData.nom_famille} • {formData.date_libelle}
               </p>
             </div>
@@ -999,10 +1000,10 @@ export default function ReportingPage() {
             onClick={handleDownloadImage}
             disabled={downloadingImage}
             className="btn btn-outline"
-            style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6, borderColor: "rgba(212, 175, 55, 0.4)" }}
+            style={{ fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }}
             title="Télécharger une image HD (PNG) prête pour WhatsApp"
           >
-            <ImageIcon size={15} color="var(--gold)" />
+            <ImageIcon size={15} style={{ color: "var(--accent)" }} />
             {downloadingImage ? "Génération image..." : "Image HD (WhatsApp)"}
           </button>
 
@@ -1177,15 +1178,13 @@ export default function ReportingPage() {
               className="glass-card reporting-form-card"
               style={{
                 padding: 20,
-                border: "2px solid rgba(139, 92, 246, 0.4)",
-                backgroundColor: "rgba(139, 92, 246, 0.05)",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 10, flexWrap: "wrap" }}>
                 <h3
                   style={{
                     fontSize: 16,
-                    fontWeight: 800,
+                    fontWeight: 700,
                     color: "var(--cream)",
                     margin: 0,
                     display: "flex",
@@ -1193,44 +1192,46 @@ export default function ReportingPage() {
                     gap: 8,
                   }}
                 >
-                  <Home size={20} style={{ color: "#a78bfa" }} />
+                  <Home size={18} style={{ color: "var(--violet)" }} />
                   1/4 H des Familles (Agapé post-culte)
                 </h3>
                 <span
                   style={{
-                    fontSize: 11,
-                    backgroundColor: "rgba(139, 92, 246, 0.2)",
-                    color: "#c4b5fd",
-                    padding: "3px 9px",
-                    borderRadius: 6,
-                    fontWeight: 800,
-                    textTransform: "uppercase",
+                    fontSize: 12,
+                    backgroundColor: "var(--violet-bg)",
+                    color: "var(--violet)",
+                    border: "1px solid color-mix(in srgb, var(--violet) 28%, var(--border))",
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    fontWeight: 680,
                   }}
                 >
-                  Saisie Manuelle
+                  Saisie manuelle
                 </span>
               </div>
-              <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 14 }}>
+              <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14, lineHeight: 1.55 }}>
                 Temps d&apos;Agapé fraternel et de communion partagé par les membres de la famille de disciples à la sortie du culte :
               </p>
 
               <div className="reporting-fields-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, alignItems: "center" }}>
                 {/* Tenue Switch */}
                 <div>
-                  <label className="form-label" style={{ fontWeight: 700, color: "var(--cream)" }}>
+                  <label className="form-label" style={{ fontWeight: 650, color: "var(--cream)" }}>
                     Tenue de l&apos;Agapé
                   </label>
-                  <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                  <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
                     <button
                       type="button"
-                      className="btn"
+                      aria-pressed={!!formData.quart_heure_tenue}
                       style={{
                         flex: 1,
-                        height: 38,
-                        backgroundColor: formData.quart_heure_tenue ? "#16a34a" : "rgba(255,255,255,0.06)",
-                        border: formData.quart_heure_tenue ? "1px solid #22c55e" : "1px solid rgba(255,255,255,0.15)",
-                        color: formData.quart_heure_tenue ? "#ffffff" : "var(--muted)",
-                        fontWeight: 800,
+                        minHeight: 44,
+                        borderRadius: 10,
+                        backgroundColor: formData.quart_heure_tenue ? "var(--green-bg)" : "var(--surface-soft)",
+                        border: formData.quart_heure_tenue ? "1.5px solid var(--green)" : "1px solid var(--border)",
+                        color: formData.quart_heure_tenue ? "var(--green)" : "var(--cream-dim)",
+                        fontSize: 14,
+                        fontWeight: 700,
                         cursor: "pointer",
                         transition: "all 0.15s ease",
                       }}
@@ -1240,14 +1241,16 @@ export default function ReportingPage() {
                     </button>
                     <button
                       type="button"
-                      className="btn"
+                      aria-pressed={!formData.quart_heure_tenue}
                       style={{
                         flex: 1,
-                        height: 38,
-                        backgroundColor: !formData.quart_heure_tenue ? "#dc2626" : "rgba(255,255,255,0.06)",
-                        border: !formData.quart_heure_tenue ? "1px solid #ef4444" : "1px solid rgba(255,255,255,0.15)",
-                        color: !formData.quart_heure_tenue ? "#ffffff" : "var(--muted)",
-                        fontWeight: 800,
+                        minHeight: 44,
+                        borderRadius: 10,
+                        backgroundColor: !formData.quart_heure_tenue ? "var(--red-bg)" : "var(--surface-soft)",
+                        border: !formData.quart_heure_tenue ? "1.5px solid var(--red)" : "1px solid var(--border)",
+                        color: !formData.quart_heure_tenue ? "var(--red)" : "var(--cream-dim)",
+                        fontSize: 14,
+                        fontWeight: 700,
                         cursor: "pointer",
                         transition: "all 0.15s ease",
                       }}
@@ -1292,17 +1295,17 @@ export default function ReportingPage() {
               <div
                 style={{
                   marginBottom: 16,
-                  padding: "12px 14px",
-                  backgroundColor: "rgba(34, 197, 94, 0.06)",
-                  border: "1px solid rgba(34, 197, 94, 0.22)",
-                  borderRadius: 10,
+                  padding: "14px 16px",
+                  backgroundColor: "color-mix(in srgb, var(--green-bg) 55%, var(--surface-solid))",
+                  border: "1px solid color-mix(in srgb, var(--green) 32%, var(--border))",
+                  borderRadius: 12,
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: "#4ade80", textTransform: "uppercase" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--green)" }}>
                     Présences Membres
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#86efac" }}>
+                  <span style={{ fontSize: 13, fontWeight: 650, color: "var(--cream)", fontVariantNumeric: "tabular-nums" }}>
                     Total présentiel : <strong>{metrics.totalParticipation}</strong> ({metrics.tauxParticipationGlobale}%)
                   </span>
                 </div>
@@ -1331,7 +1334,7 @@ export default function ReportingPage() {
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ color: "#34d399", fontWeight: 700 }}>Culte 1 &amp; 2 (Cumul)</label>
+                    <label className="form-label" style={{ color: "var(--green)", fontWeight: 700 }}>Culte 1 &amp; 2 (Cumul)</label>
                     <input
                       type="number"
                       min="0"
@@ -1355,7 +1358,7 @@ export default function ReportingPage() {
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ color: "var(--gold-light)", fontWeight: 700 }}>Taux Participation (%)</label>
+                    <label className="form-label" style={{ color: "var(--accent)", fontWeight: 700 }}>Taux Participation (%)</label>
                     <input
                       type="number"
                       min="0"
@@ -1373,17 +1376,17 @@ export default function ReportingPage() {
               {/* Sous-section DISCIPLES */}
               <div
                 style={{
-                  padding: "12px 14px",
-                  backgroundColor: "rgba(2, 132, 199, 0.06)",
-                  border: "1px solid rgba(2, 132, 199, 0.22)",
-                  borderRadius: 10,
+                  padding: "14px 16px",
+                  backgroundColor: "color-mix(in srgb, var(--sky-bg) 55%, var(--surface-solid))",
+                  border: "1px solid color-mix(in srgb, var(--sky) 32%, var(--border))",
+                  borderRadius: 12,
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: "#38bdf8", textTransform: "uppercase" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--sky)" }}>
                     Présences Disciples
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#7dd3fc" }}>
+                  <span style={{ fontSize: 13, fontWeight: 650, color: "var(--cream)", fontVariantNumeric: "tabular-nums" }}>
                     Total présentiel : <strong>{metrics.disciplesPresents}</strong> ({metrics.tauxParticipationDisciples}%)
                   </span>
                 </div>
@@ -1432,7 +1435,7 @@ export default function ReportingPage() {
                   </div>
 
                   <div>
-                    <label className="form-label" style={{ color: "#38bdf8", fontWeight: 700 }}>Disciples C1 &amp; 2</label>
+                    <label className="form-label" style={{ color: "var(--sky)", fontWeight: 700 }}>Disciples C1 &amp; 2</label>
                     <input
                       type="number"
                       min="0"
@@ -1556,25 +1559,25 @@ export default function ReportingPage() {
                 <div
                   style={{
                     gridColumn: "span 2",
-                    padding: "12px 14px",
-                    backgroundColor: "rgba(139, 92, 246, 0.12)",
-                    border: "1.5px solid rgba(139, 92, 246, 0.35)",
-                    borderRadius: 10,
+                    padding: "14px 16px",
+                    backgroundColor: "color-mix(in srgb, var(--violet-bg) 55%, var(--surface-solid))",
+                    border: "1px solid color-mix(in srgb, var(--violet) 32%, var(--border))",
+                    borderRadius: 12,
                   }}
                 >
-                  <label className="form-label" style={{ color: "#c4b5fd", fontWeight: 800, fontSize: 13 }}>
+                  <label className="form-label" style={{ color: "var(--violet)", fontWeight: 700, fontSize: 13.5 }}>
                     Faiseurs de Disciples (Bandeau de l&apos;Affiche)
                   </label>
                   <input
                     type="number"
                     min="0"
                     className="input"
-                    style={{ fontSize: 20, fontWeight: 900 }}
+                    style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}
                     value={formData.faiseurs_de_disciples ?? ""}
                     placeholder="Ex: 9"
                     onChange={(e) => setFormData({ ...formData, faiseurs_de_disciples: parseInt(e.target.value) || 0 })}
                   />
-                  <span style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "block" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6, display: "block" }}>
                     Effectif de statut Berger, Second, Responsable ou Faiseur de Disciples dans la famille.
                   </span>
                 </div>
@@ -1583,25 +1586,25 @@ export default function ReportingPage() {
                 <div
                   style={{
                     gridColumn: "span 2",
-                    padding: "12px 14px",
-                    backgroundColor: "rgba(2, 132, 199, 0.08)",
-                    border: "1.5px solid rgba(2, 132, 199, 0.28)",
-                    borderRadius: 10,
+                    padding: "14px 16px",
+                    backgroundColor: "color-mix(in srgb, var(--sky-bg) 55%, var(--surface-solid))",
+                    border: "1px solid color-mix(in srgb, var(--sky) 32%, var(--border))",
+                    borderRadius: 12,
                   }}
                 >
-                  <label className="form-label" style={{ color: "var(--sky)", fontWeight: 800, fontSize: 13 }}>
+                  <label className="form-label" style={{ color: "var(--sky)", fontWeight: 700, fontSize: 13.5 }}>
                     Effectif Total Disciples (Colonne DISCIPLES)
                   </label>
                   <input
                     type="number"
                     min="0"
                     className="input"
-                    style={{ fontSize: 18, fontWeight: 900 }}
+                    style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}
                     value={formData.nombre_disciples ?? ""}
                     placeholder="Ex: 41"
                     onChange={(e) => setFormData({ ...formData, nombre_disciples: parseInt(e.target.value) || 0 })}
                   />
-                  <span style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "block" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6, display: "block" }}>
                     Total des âmes engagées dans la marche de disciple (baptisées, formations ou disciples).
                   </span>
                 </div>
@@ -1641,7 +1644,7 @@ export default function ReportingPage() {
                 </div>
 
                 <div>
-                  <label className="form-label" style={{ color: "var(--pink)", fontWeight: 700 }}>Femmes</label>
+                  <label className="form-label" style={{ color: "var(--accent)", fontWeight: 700 }}>Femmes</label>
                   <input
                     type="number"
                     min="0"
@@ -1755,14 +1758,17 @@ export default function ReportingPage() {
                       }
                     }}
                     style={{
-                      fontSize: 11,
-                      padding: "4px 9px",
-                      borderRadius: "14px",
-                      backgroundColor: "rgba(255, 255, 255, 0.06)",
-                      border: "1px solid rgba(255, 255, 255, 0.15)",
+                      fontSize: 12.5,
+                      minHeight: 36,
+                      padding: "6px 12px",
+                      borderRadius: "10px",
+                      backgroundColor: "var(--surface-soft)",
+                      border: "1px solid var(--border)",
                       color: "var(--cream)",
+                      fontWeight: 550,
                       cursor: "pointer",
-                      transition: "all 0.15s ease",
+                      textAlign: "left",
+                      transition: "border-color 0.15s ease, background-color 0.15s ease",
                     }}
                     title="Cliquer pour insérer dans la première action libre"
                   >
@@ -1894,18 +1900,18 @@ export default function ReportingPage() {
           <div
             className="reporting-preview-banner"
             style={{
-              padding: "10px 16px",
-              backgroundColor: "rgba(212, 175, 55, 0.1)",
-              border: "1px solid rgba(212, 175, 55, 0.3)",
-              borderRadius: "8px",
-              fontSize: 13,
-              color: "var(--gold-light)",
+              padding: "12px 16px",
+              backgroundColor: "var(--tint)",
+              border: "1px solid color-mix(in srgb, var(--accent) 32%, var(--border))",
+              borderRadius: "10px",
+              fontSize: 13.5,
+              color: "var(--cream)",
               display: "flex",
               alignItems: "center",
-              gap: 8,
+              gap: 10,
             }}
           >
-            <FileText size={16} />
+            <FileText size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
             <span>
               Aperçu officiel du rapport. Cliquez sur <strong>« Télécharger en PDF »</strong> pour générer le document à transmettre à la hiérarchie pastorale.
             </span>

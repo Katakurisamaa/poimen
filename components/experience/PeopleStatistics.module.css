@@ -5,7 +5,7 @@
 .summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .kpi,.panel {background:var(--surface-solid);border:1px solid var(--border);border-radius:18px;padding:20px;min-width:0}
 .kpi {display:flex;flex-direction:column;gap:10px}
-.kpi:first-child {grid-column:1/-1;border-top:3px solid var(--gold)}
+.kpi:first-child {grid-column:1/-1;background:var(--tint);border-color:color-mix(in srgb, var(--accent) 28%, var(--border))}
 .kpi>span {font-size:13px;font-weight:600;color:var(--cream-dim)}
 .kpi>strong {font-size:38px;line-height:1.1;letter-spacing:-1px;color:var(--cream);font-variant-numeric:tabular-nums}
 .kpi>small {font-size:12px;color:var(--cream-dim);line-height:1.5}

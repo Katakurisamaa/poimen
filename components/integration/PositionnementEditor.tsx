@@ -25,6 +25,7 @@ import Header from "@/components/layout/Header";
 import "@/app/dashboard/experience.css";
 import styles from "./Positionnement.module.css";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
+import IntegrationLoadState, { IntegrationSaveWarning } from "@/components/integration/IntegrationLoadState";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 
 // Helper to get next Sunday date (or today if Sunday) in "YYYY-MM-DD"
@@ -107,6 +108,7 @@ export default function PositionnementEditor({ isDashboardChild = false }: { isD
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveWarning, setSaveWarning] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
   const [activeTab, setActiveTab] = useState<"edit" | "preview">("edit");
@@ -255,10 +257,10 @@ export default function PositionnementEditor({ isDashboardChild = false }: { isD
     }
 
     if (!loadedData && churchId && churchId !== "default") {
-      try {
-        const res = await getPositionnementIntegration(churchId, dateStr);
-        if (res.success && res.data) {
-          loadedData = {
+      const res = await getPositionnementIntegration(churchId, dateStr);
+      if (!res.success && !res.notConfigured) throw new Error(res.error);
+      if (res.success && res.data) {
+        loadedData = {
             id: res.data.id,
             church_id: churchId,
             church_name: churchName || "ICC",
@@ -266,10 +268,7 @@ export default function PositionnementEditor({ isDashboardChild = false }: { isD
             coordination_generale: res.data.coordination_generale || "",
             cleaning_notice: res.data.cleaning_notice || "ATTENTION : TOUS LES CONSEILLERS EN SERVICE DOIVENT ASSURER LE NETTOYAGE APRÈS LE SERVICE",
             seats: res.data.seats || [],
-          };
-        }
-      } catch (e) {
-        console.warn("Could not load from Supabase:", e);
+        };
       }
     }
 
@@ -282,30 +281,38 @@ export default function PositionnementEditor({ isDashboardChild = false }: { isD
 
   // Change date
   const handleDateChange = async (newDate: string) => {
+    if (saving || loading) return;
     setSelectedDate(newDate);
+    setPlanData(null);
+    setSaveWarning(false);
     setLoading(true);
-    await loadPlanForDate(church?.id || "default", newDate, church?.name);
-    setLoading(false);
+    try {
+      await loadPlanForDate(church?.id || "default", newDate, church?.name);
+    } catch (error) {
+      console.warn("Could not load the seating plan:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Reset plan
   const handleReset = async () => {
-    const ok = await confirm("Réinitialiser le plan de positionnement ? Toutes les affectations seront effacées.");
+    const ok = await confirm("Effacer les affectations dans l’éditeur pour cette date ? Le plan partagé sera modifié à l’enregistrement.", { title: "Réinitialiser le plan", confirmLabel: "Vider le plan", tone: "danger" });
     if (!ok) return;
 
     const churchId = church?.id || "default";
-    const localKey = `poimen_positionnement_integration_${churchId}_${selectedDate}`;
-    localStorage.removeItem(localKey);
-
     const fresh = buildDefaultPlan(churchId, selectedDate, church?.name || "ICC");
     setPlanData(fresh);
-    notify("Plan de positionnement réinitialisé.");
+    setSaveWarning(false);
+    notify("Affectations effacées dans l’éditeur.");
   };
 
   // Save changes
   const handleSave = async () => {
     if (!planData) return;
     setSaving(true);
+    setSaveWarning(false);
+    let draftSaved = false;
     try {
       const churchId = church?.id || "default";
       const dataToSave = {
@@ -317,17 +324,24 @@ export default function PositionnementEditor({ isDashboardChild = false }: { isD
 
       const localKey = `poimen_positionnement_integration_${churchId}_${selectedDate}`;
       localStorage.setItem(localKey, JSON.stringify(dataToSave));
+      draftSaved = true;
 
       if (churchId && churchId !== "default") {
         const res = await savePositionnementIntegration(dataToSave);
         if (!res.success && !res.notConfigured) {
-          console.warn("Supabase save notice:", res.error);
+          setSaveWarning(true);
+          return;
+        }
+        if (res.success) {
+          notify("Plan partagé enregistré.");
+          return;
         }
       }
 
-      notify("Plan de positionnement enregistré avec succès !");
-    } catch (err: any) {
-      notify("Erreur lors de l'enregistrement : " + err.message);
+      notify("Plan enregistré sur cet appareil.");
+    } catch {
+      if (draftSaved) setSaveWarning(true);
+      else notify("Impossible d’enregistrer le brouillon sur cet appareil.");
     } finally {
       setSaving(false);
     }
@@ -516,27 +530,25 @@ Bénédictions à tous pour le service ! ✨`;
   if (loading || !planData) {
     return (
       <div className={styles.container}>
-        <div className={styles.loadingState}>
-          <div className={styles.loadingSpinner} />
-          <span>Chargement du plan de positionnement…</span>
-        </div>
+        {(isDashboardChild || hasSession) && <IntegrationSubNav />}
+        <IntegrationLoadState title="Positions au culte" loading={loading} onRetry={() => void handleDateChange(selectedDate)} />
       </div>
     );
   }
 
   const mainContent = (
-    <div className={styles.container}>
+    <div className={`${styles.container} ${isDashboardChild ? styles.embedded : ""}`}>
       <IntegrationSubNav />
       
       {/* ── TOP ACTION BAR ── */}
       <header className={styles.headerBar}>
         <div className={styles.headerLeft}>
-          <Link href="/dashboard" className={styles.backLink} title="Retour au tableau de bord">
+          {!isDashboardChild && <Link href="/dashboard" className={styles.backLink} title="Retour au tableau de bord">
             <ArrowLeft size={14} />
             <span>Retour</span>
-          </Link>
+          </Link>}
           <div className={styles.titleBlock}>
-            <h1 className={styles.pageTitle}>Plan de Positionnement</h1>
+            <h1 className="page-title">Positions au culte</h1>
             <p className={styles.pageSubtitle}>Affectation des rôles et disposition en salle pour le culte</p>
           </div>
         </div>
@@ -549,17 +561,23 @@ Bénédictions à tous pour le service ! ✨`;
             <CustomDatePicker
               value={selectedDate}
               onChange={handleDateChange}
+              ariaLabel="Date du culte"
+              disabled={saving}
             />
 
             {/* Segmented Switcher */}
-            <div className={styles.tabSwitcher}>
+            <div className={styles.tabSwitcher} role="group" aria-label="Vue du positionnement">
               <button
+                type="button"
+                aria-pressed={activeTab === "edit"}
                 onClick={() => setActiveTab("edit")}
                 className={`${styles.tabBtn} ${activeTab === "edit" ? styles.tabBtnActive : ""}`}
               >
                 <Edit3 size={12} /> <span>Édition</span>
               </button>
               <button
+                type="button"
+                aria-pressed={activeTab === "preview"}
                 onClick={() => setActiveTab("preview")}
                 className={`${styles.tabBtn} ${activeTab === "preview" ? styles.tabBtnActive : ""}`}
               >
@@ -589,11 +607,13 @@ Bénédictions à tous pour le service ! ✨`;
             </button>
 
             <button
+              type="button"
               onClick={handleReset}
+              disabled={saving}
               className={`${styles.btnAction} ${styles.btnGhost}`}
               title="Effacer toutes les affectations"
             >
-              <RotateCcw size={13} /> <span>Vider</span>
+              <RotateCcw size={13} /> <span>Réinitialiser</span>
             </button>
 
             <button
@@ -601,11 +621,12 @@ Bénédictions à tous pour le service ! ✨`;
               disabled={saving}
               className={`${styles.btnAction} ${styles.btnPrimary}`}
             >
-              <Save size={13} /> <span>{saving ? "…" : "Sauvegarder"}</span>
+              <Save size={13} /> <span>{saving ? "Enregistrement…" : "Enregistrer"}</span>
             </button>
           </div>
         </div>
       </header>
+      {saveWarning && <IntegrationSaveWarning />}
 
       {/* ── CONTENT AREA ── */}
       {activeTab === "edit" ? (
@@ -723,7 +744,7 @@ Bénédictions à tous pour le service ! ✨`;
                     key={seat.seatId}
                     id={`seat-card-${seat.seatId}`}
                     className={styles.seatCard}
-                    style={isCurrentActive ? { borderColor: "var(--gold)", boxShadow: "0 0 0 2px rgba(212, 175, 55, 0.35)", transition: "all 0.2s ease" } : undefined}
+                    style={isCurrentActive ? { borderColor: "var(--accent)", boxShadow: "0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)", transition: "all 0.2s ease" } : undefined}
                     onClick={() => setActiveSeatId(seat.seatId)}
                   >
                     {/* Header */}
@@ -885,7 +906,7 @@ Bénédictions à tous pour le service ! ✨`;
               disabled={saving}
               className={`${styles.btnAction} ${styles.btnPrimary}`}
             >
-              <Save size={13} /> <span>{saving ? "…" : "Sauvegarder"}</span>
+              <Save size={13} /> <span>{saving ? "Enregistrement…" : "Enregistrer les modifications"}</span>
             </button>
           </div>
 

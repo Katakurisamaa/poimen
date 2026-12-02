@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { 
   Church, Loader2,
   Calendar, MapPin, Copy, Edit3, ClipboardCheck,
@@ -46,6 +46,43 @@ interface CRCulteData {
   cdm_souhait: number;
   created_at?: string;
 }
+
+function StepperInput({ label, value, onChange, min = 0 }: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.numberBox}>
+      <label className={styles.fieldLabel} htmlFor={id}>{label}</label>
+      <div className={styles.numberInputWrapper}>
+        <button type="button" className={styles.numberBtn} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Diminuer — ${label}`}>
+          <Minus size={13} aria-hidden="true" />
+        </button>
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={min}
+          value={value === 0 ? "" : value}
+          placeholder="0"
+          onChange={event => {
+            const parsed = Number.parseInt(event.target.value, 10);
+            onChange(Number.isNaN(parsed) ? 0 : parsed);
+          }}
+          className={styles.numberInput}
+        />
+        <button type="button" className={styles.numberBtn} onClick={() => onChange(value + 1)} aria-label={`Augmenter — ${label}`}>
+          <Plus size={13} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+
 
 export default function CrCulteView({ isDashboardChild = false }: { isDashboardChild?: boolean }) {
   const router = useRouter();
@@ -375,52 +412,6 @@ Bénédictions ✨❤️`;
     );
   }
 
-  // Stepper input component
-  const StepperInput = ({
-    label,
-    value,
-    onChange,
-    min = 0,
-  }: {
-    label?: string;
-    value: number;
-    onChange: (val: number) => void;
-    min?: number;
-  }) => (
-    <div className={styles.numberBox}>
-      {label && <label className={styles.fieldLabel}>{label}</label>}
-      <div className={styles.numberInputWrapper}>
-        <button
-          type="button"
-          className={styles.numberBtn}
-          onClick={() => onChange(Math.max(min, (value || 0) - 1))}
-          aria-label="Diminuer"
-        >
-          <Minus size={13} />
-        </button>
-        <input
-          type="number"
-          min={min}
-          value={value === 0 ? "" : value}
-          placeholder="0"
-          onChange={(e) => {
-            const parsed = parseInt(e.target.value, 10);
-            onChange(isNaN(parsed) ? 0 : parsed);
-          }}
-          className={styles.numberInput}
-        />
-        <button
-          type="button"
-          className={styles.numberBtn}
-          onClick={() => onChange((value || 0) + 1)}
-          aria-label="Augmenter"
-        >
-          <Plus size={13} />
-        </button>
-      </div>
-    </div>
-  );
-
   const pageContent = (
     <div>
       {/* Back Link if standalone */}
@@ -437,11 +428,8 @@ Bénédictions ✨❤️`;
 
       {/* Page Header */}
       <header className={styles.pageHeader}>
-        <div className={styles.kicker}>
-          <Users size={12} /> Département Intégration
-        </div>
-        <h1 className={styles.pageTitle}>
-          Compte Rendu Global Culte
+        <h1 className="page-title">
+          Compte rendu de culte
         </h1>
         <p className={styles.pageSubtitle}>
           Rapport hebdomadaire des dimanches
@@ -449,18 +437,22 @@ Bénédictions ✨❤️`;
       </header>
 
       {/* Tab Switcher */}
-      <div className={styles.tabSwitcher}>
+      <div className={styles.tabSwitcher} role="group" aria-label="Vue du compte rendu">
         <button
+          type="button"
+          aria-pressed={activeTab === "form"}
           onClick={() => setActiveTab("form")}
           className={`${styles.tabBtn} ${activeTab === "form" ? styles.tabBtnActive : ""}`}
         >
           <Edit3 size={13} /> {isEditing ? "Modifier le CR" : "Saisir un CR"}
         </button>
         <button
+          type="button"
+          aria-pressed={activeTab === "history"}
           onClick={() => setActiveTab("history")}
           className={`${styles.tabBtn} ${activeTab === "history" ? styles.tabBtnActive : ""}`}
         >
-          <BookOpen size={13} /> Historique & Rapports
+          <BookOpen size={13} /> Historique
         </button>
       </div>
 

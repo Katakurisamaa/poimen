@@ -2,6 +2,7 @@
 
 import { Suspense, useRef, useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import NextLink from "next/link";
 import { createPortal } from "react-dom";
 import { 
   Search, Plus, UserPlus, UserMinus, Filter, CheckCircle2, XCircle, X, Link,
@@ -9,7 +10,7 @@ import {
   ChevronDown, ChevronUp, MoreHorizontal, Loader2,
   Trash2, Trash, RotateCcw, Pencil, Archive, AlertTriangle,
   ListChecks, BarChart3, Home, LayoutGrid, Table as TableIcon, Eye, Check, FileText,
-  QrCode, UserCheck
+  QrCode, UserCheck, Video
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, assignCounselorToGuest, updateGuestRecordAction } from "@/app/actions/auth";
@@ -136,13 +137,13 @@ const FAMILY_KEYS = [
 ];
 
 const FAMILY_COLORS: Record<string, { main: string; glow: string; border: string }> = {
-  "FAMILLE DE NOÉ": { main: "var(--gold)", glow: "rgba(212, 175, 55, 0.04)", border: "rgba(212, 175, 55, 0.18)" },
-  "FAMILLE DE DAVID": { main: "var(--sky)", glow: "rgba(56, 189, 248, 0.04)", border: "rgba(56, 189, 248, 0.18)" },
-  "FAMILLE CHARIS": { main: "var(--green)", glow: "rgba(34, 197, 94, 0.04)", border: "rgba(34, 197, 94, 0.18)" },
-  "FAMILLE IT'S TIME": { main: "var(--orange)", glow: "rgba(249, 115, 22, 0.04)", border: "rgba(249, 115, 22, 0.18)" },
-  "FAMILLE GÉNÉRATION JOSUÉ": { main: "var(--violet)", glow: "rgba(139, 92, 246, 0.04)", border: "rgba(139, 92, 246, 0.18)" },
-  "FAMILLE DE MOÏSE": { main: "var(--rose)", glow: "rgba(244, 63, 94, 0.04)", border: "rgba(244, 63, 94, 0.18)" },
-  "AUCUNE": { main: "var(--muted)", glow: "rgba(148, 163, 184, 0.02)", border: "rgba(148, 163, 184, 0.12)" },
+  "FAMILLE DE NOÉ": { main: "var(--accent)", glow: "var(--tint)", border: "color-mix(in srgb, var(--accent) 28%, transparent)" },
+  "FAMILLE DE DAVID": { main: "var(--sky)", glow: "var(--sky-bg)", border: "color-mix(in srgb, var(--sky) 28%, transparent)" },
+  "FAMILLE CHARIS": { main: "var(--green)", glow: "var(--green-bg)", border: "color-mix(in srgb, var(--green) 28%, transparent)" },
+  "FAMILLE IT'S TIME": { main: "var(--orange)", glow: "var(--orange-bg)", border: "color-mix(in srgb, var(--orange) 28%, transparent)" },
+  "FAMILLE GÉNÉRATION JOSUÉ": { main: "var(--violet)", glow: "var(--violet-bg)", border: "color-mix(in srgb, var(--violet) 28%, transparent)" },
+  "FAMILLE DE MOÏSE": { main: "var(--red)", glow: "var(--red-bg)", border: "color-mix(in srgb, var(--red) 28%, transparent)" },
+  "AUCUNE": { main: "var(--muted)", glow: "var(--surface-soft)", border: "var(--border)" },
 };
 
 function mapDbGuestToGuest(g: any): Guest {
@@ -1609,11 +1610,11 @@ function InvitesPage() {
   };
 
   const getPcncStage = (g: Guest) => {
-    if (g.terminePCNC) return { label: "Terminé", color: "var(--green)", bg: "rgba(16, 185, 129, 0.15)" };
-    if (g.p301) return { label: "P.301", color: "var(--gold)", bg: "rgba(212, 175, 55, 0.15)" };
-    if (g.p201) return { label: "P.201", color: "var(--sky)", bg: "rgba(56, 189, 248, 0.15)" };
-    if (g.p101) return { label: "P.101", color: "var(--violet)", bg: "rgba(139, 92, 246, 0.15)" };
-    if (g.pcnc) return { label: "Inscrit", color: "var(--muted)", bg: "rgba(255, 255, 255, 0.08)" };
+    if (g.terminePCNC) return { label: "Terminé", color: "var(--green)", bg: "var(--green-bg)" };
+    if (g.p301) return { label: "P.301", color: "var(--accent)", bg: "var(--tint)" };
+    if (g.p201) return { label: "P.201", color: "var(--sky)", bg: "var(--sky-bg)" };
+    if (g.p101) return { label: "P.101", color: "var(--violet)", bg: "var(--violet-bg)" };
+    if (g.pcnc) return { label: "Inscrit", color: "var(--muted)", bg: "var(--surface-soft)" };
     return null;
   };
 
@@ -1655,24 +1656,24 @@ function InvitesPage() {
 
   return (
     <div className={`people-screen integration-people-screen ${viewStyles.page}`}>
-      <PeopleNavigation current="guests" />
+      <PeopleNavigation />
       {personView.requestedId && !personView.selected && !loading && <div className="ux-list-context"><span>Cette fiche n’est pas disponible dans la liste actuelle.</span><button type="button" onClick={personView.closePerson}>Fermer</button></div>}
       {personView.selected && <GuestArrivalDetailsModal isOpen guest={personView.selected} onClose={personView.closePerson} />}
       {personView.filter && <div className="ux-list-context"><span>{personView.filter === "contact" ? "Premiers contacts à établir" : "Invités sans responsable"}</span><button type="button" onClick={personView.clearFilter}>Afficher tout</button></div>}
       {/* Delegation active banner */}
       {canDispatchAll && (userRoleClean === "integration_conseiller" || userRoleClean === "conseiller") && (
-        <div style={{ padding: "10px 16px", borderRadius: 8, background: "rgba(212,175,55,0.12)", border: "1px solid rgba(212,175,55,0.35)", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ padding: "12px 16px", borderRadius: 12, background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 28%, transparent)", display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 16 }}>✨</span>
-          <span style={{ fontSize: 12, color: "var(--gold-light)", fontWeight: 600 }}>
-            Délégation active — Vous avez l'autorisation accordée par le responsable de voir tous les invités et de les affecter aux conseillers. Les modifications de fiches restent strictement limitées à vos propres encodages.
+          <span style={{ fontSize: 13, color: "var(--accent)", fontWeight: 600, lineHeight: 1.45 }}>
+            Délégation active — Vous avez l&apos;autorisation accordée par le responsable de voir tous les invités et de les affecter aux conseillers. Les modifications de fiches restent strictement limitées à vos propres encodages.
           </span>
         </div>
       )}
       {/* Global Read-only banner */}
       {!canDeleteInvites && !isConseiller && !canDispatchAll && (
-        <div style={{ padding: "10px 16px", borderRadius: 8, background: "rgba(212,160,60,0.08)", border: "1px solid rgba(212,160,60,0.25)", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ padding: "12px 16px", borderRadius: 12, background: "var(--surface-soft)", border: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 16 }}>👁️</span>
-          <span style={{ fontSize: 12, color: "var(--gold-light)", fontWeight: 600 }}>
+          <span style={{ fontSize: 13, color: "var(--cream-dim)", fontWeight: 600, lineHeight: 1.45 }}>
             {canAddOrEditInvites 
               ? 'Mode Conseiller — Le suivi et les modifications s\'effectuent exclusivement dans "Mes Affectations".' 
               : 'Mode Lecture Uniquement — L\'ajout, le suivi et la promotion s\'effectuent exclusivement dans "Mes Affectations".'}
@@ -1681,14 +1682,18 @@ function InvitesPage() {
       )}
       <div className={`page-header people-page-header ${viewStyles.header}`}>
         <div>
-          <span className={viewStyles.eyebrow}>ACCUEILLIR · ACCOMPAGNER · INTÉGRER</span>
-          <h2 className="page-title">{isConseiller && !canDispatchAll ? "Ajouter un Invité" : "Invités"}</h2>
+          <h1 className="page-title">{isConseiller && !canDispatchAll ? "Ajouter un invité" : "Invités"}</h1>
           <p className={viewStyles.description}>
             Retrouvez chaque nouvel arrivant, son conseiller et sa famille de disciples.
           </p>
         </div>
         <div className="people-page-actions">
-          {(churchId || canDeleteInvites || canViewCr) && <details className="people-tools" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}><summary>Plus d’actions <ChevronDown size={14} /></summary><div className="people-tools-menu" onClick={event => { const menu = event.currentTarget.closest("details"); menu?.removeAttribute("open"); menu?.querySelector("summary")?.focus(); }}>
+          {(churchId || canDeleteInvites || canViewCr || isIntegrationOrCounselor) && <details className="people-tools" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}><summary>Plus d’actions <ChevronDown size={14} /></summary><div className="people-tools-menu" onClick={event => { const menu = event.currentTarget.closest("details"); menu?.removeAttribute("open"); menu?.querySelector("summary")?.focus(); }}>
+          {isIntegrationOrCounselor && (
+            <NextLink href="/dashboard/visio?type=integration" className="btn btn-outline">
+              <Video size={14} aria-hidden="true" /> Visio d’équipe
+            </NextLink>
+          )}
           {churchId && (
             <button 
               className="btn btn-outline" 

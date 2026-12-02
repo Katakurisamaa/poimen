@@ -369,20 +369,20 @@ function AdminContent() {
             <div key={church.id} className="glass" style={{ overflow: "hidden", padding: 0 }}>
               <div style={{ padding: "20px 24px", background: "var(--surface-soft)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16, borderBottom: "1px solid var(--border)" }}>
                 <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 16, minWidth: 0, flex: 1 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: "var(--gold-glow)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", border: "1px solid rgba(212,175,55,0.25)", flexShrink: 0 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: "var(--tint)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", border: "1px solid color-mix(in srgb, var(--accent) 25%, transparent)", flexShrink: 0 }}>
                     <Church size={22} />
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <h3 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "var(--cream)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{church.name}</h3>
-                    <div style={{ fontSize: 12, color: "var(--muted)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4 }}>
-                      <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><MapPin size={12} /> {church.city}, {church.country}</span>
-                      <span style={{ color: "rgba(212,175,55,0.15)" }}>|</span>
-                      <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><Key size={12} style={{ color: "var(--gold)" }} /> Code: <code style={{ color: "var(--gold-light)", fontWeight: 700 }}>{church.access_code}</code></span>
+                    <div style={{ fontSize: 13, color: "var(--muted)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4 }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><MapPin size={13} /> {church.city}, {church.country}</span>
+                      <span style={{ color: "var(--border)" }}>|</span>
+                      <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><Key size={13} style={{ color: "var(--accent)" }} /> Code : <code style={{ color: "var(--accent)", fontWeight: 700 }}>{church.access_code}</code></span>
                       {church.integration_email && (
                         <>
-                          <span style={{ color: "rgba(212,175,55,0.15)" }}>|</span>
-                          <span style={{ color: "var(--cream-dim)", fontSize: 11, background: "rgba(212, 175, 55, 0.08)", padding: "2px 6px", borderRadius: 4, border: "1px solid rgba(212, 175, 55, 0.15)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            Intégration: {church.integration_email}
+                          <span style={{ color: "var(--border)" }}>|</span>
+                          <span style={{ color: "var(--cream-dim)", fontSize: 12.5, background: "var(--tint)", padding: "2px 8px", borderRadius: 6, border: "1px solid var(--border)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            Intégration : {church.integration_email}
                           </span>
                         </>
                       )}
@@ -396,22 +396,22 @@ function AdminContent() {
               </div>
               
               <div style={{ padding: "24px" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.5, color: "var(--gold)", marginBottom: 16, display: "flex", justifyContent: "space-between" }}>
-                  <span>Familles de Disciples Rattachées ({church.bergeries?.length || 0})</span>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--accent)", marginBottom: 14, display: "flex", justifyContent: "space-between" }}>
+                  <span>Familles de disciples rattachées ({church.bergeries?.length || 0})</span>
                 </div>
                 
                 {(!church.bergeries || church.bergeries.length === 0) ? (
-                  <div style={{ padding: "30px 0", textAlign: "center", color: "var(--muted)", fontSize: 13, border: "1px dashed rgba(212, 175, 55, 0.15)", borderRadius: 12, background: "rgba(0, 0, 0, 0.1)" }}>
-                    Aucune famille de disciples n'est encore enregistrée pour cette église.
+                  <div style={{ padding: "28px 16px", textAlign: "center", color: "var(--muted)", fontSize: 13.5, border: "1px dashed var(--border)", borderRadius: 12, background: "var(--surface-soft)" }}>
+                    Aucune famille de disciples n&apos;est encore enregistrée pour cette église.
                   </div>
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
                     {church.bergeries.map((b: any) => (
-                      <div key={b.id} className="glass glass-compact" style={{ background: "var(--surface)", display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid rgba(212, 175, 55, 0.1)", borderRadius: "12px", transition: "all 0.25s ease" }}>
+                      <div key={b.id} className="glass glass-compact" style={{ background: "var(--surface-solid)", display: "flex", justifyContent: "space-between", alignItems: "center", border: "1px solid var(--border)", borderRadius: 12, transition: "all 0.2s ease" }}>
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: 14, color: "var(--cream-dim)" }}>{b.name}</div>
-                          <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                            Leader: {[b.creator_civility, b.creator_first_name, b.creator_last_name].filter(Boolean).join(" ") || "Non renseigné"}
+                          <div style={{ fontWeight: 700, fontSize: 14.5, color: "var(--cream)" }}>{b.name}</div>
+                          <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>
+                            Leader : {[b.creator_civility, b.creator_first_name, b.creator_last_name].filter(Boolean).join(" ") || "Non renseigné"}
                           </div>
                         </div>
                         <button className="btn-icon btn-icon-red" onClick={() => deleteBergerie(b.id)} title="Supprimer la bergerie">
@@ -460,8 +460,8 @@ function AdminContent() {
       {activeTab === "approvals" && (
         <div className="fade-in">
           <div className="glass" style={{ padding: 0, overflow: "hidden" }}>
-            <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)", background: "linear-gradient(90deg, rgba(212, 175, 55, 0.03) 0%, transparent 100%)" }}>
-              <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Demandes d'Approbation de Nouvelles Bergeries</h3>
+            <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)", background: "var(--surface-soft)" }}>
+              <h3 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: "var(--cream)" }}>Demandes d&apos;approbation de nouvelles bergeries</h3>
             </div>
             {pendingBergeries.length === 0 ? (
               <div style={{ padding: 60, textAlign: "center", color: "var(--muted)", fontSize: 14 }}>
@@ -503,11 +503,11 @@ function AdminContent() {
                         </td>
                         <td style={{ textAlign: "right" }}>
                           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                            <button className="btn btn-sm" style={{ background: "linear-gradient(135deg, #065F46 0%, #10B981 100%)", color: "#FFF", border: "1px solid rgba(16, 185, 129, 0.3)", boxShadow: "0 4px 12px rgba(16, 185, 129, 0.15)" }} onClick={() => approveBergerie(b.id)}>
-                              <CheckCircle2 size={13} /> Activer
+                            <button className="btn btn-sm" style={{ background: "var(--green)", color: "#ffffff", border: "1px solid var(--green)" }} onClick={() => approveBergerie(b.id)}>
+                              <CheckCircle2 size={14} /> Activer
                             </button>
-                            <button className="btn btn-subtle btn-sm" style={{ color: "var(--red)", borderColor: "rgba(239, 68, 68, 0.2)" }} onClick={() => deleteBergerie(b.id)}>
-                              <XCircle size={13} /> Rejeter
+                            <button className="btn btn-subtle btn-sm" style={{ color: "var(--red)", borderColor: "color-mix(in srgb, var(--red) 30%, transparent)" }} onClick={() => deleteBergerie(b.id)}>
+                              <XCircle size={14} /> Rejeter
                             </button>
                           </div>
                         </td>
@@ -525,16 +525,16 @@ function AdminContent() {
       {isInviting && (
         <div className="modal-overlay" onClick={() => setIsInviting(false)}>
           <div className="custom-modal fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: 500 }}>
-            <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--gold-glow)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--gold)", margin: "0 auto 20px", border: "1px solid rgba(212, 175, 55, 0.3)" }}>
+            <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--tint)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent)", margin: "0 auto 18px", border: "1px solid color-mix(in srgb, var(--accent) 28%, transparent)" }}>
               <LinkIcon size={26} />
             </div>
-            <h3 style={{ fontSize: "clamp(18px, 3vw, 24px)", fontWeight: 700, marginBottom: 12 }}>Invitation Prête</h3>
-            <p style={{ color: "var(--muted)", fontSize: "clamp(12px, 1.5vw, 14px)", marginBottom: 20 }}>Partagez ce lien avec le pasteur responsable.</p>
+            <h3 style={{ fontSize: "clamp(18px, 3vw, 24px)", fontWeight: 700, marginBottom: 10, color: "var(--cream)", textAlign: "center" }}>Invitation prête</h3>
+            <p style={{ color: "var(--muted)", fontSize: 13.5, marginBottom: 20, textAlign: "center" }}>Partagez ce lien avec le pasteur responsable.</p>
             
-            <div style={{ background: "rgba(0,0,0,0.4)", padding: "12px 14px", borderRadius: 10, border: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-              <input readOnly value={inviteLink} style={{ background: "none", border: "none", color: "var(--gold-light)", fontSize: 12, width: "100%", outline: "none", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis" }} />
-              <button onClick={copyLink} style={{ background: "none", border: "none", color: copied ? "var(--green)" : "var(--gold)", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontWeight: 700, fontSize: 12 }}>
-                {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copié" : "Copier"}
+            <div style={{ background: "var(--surface-soft)", padding: "12px 14px", borderRadius: 12, border: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
+              <input readOnly value={inviteLink} style={{ background: "none", border: "none", color: "var(--cream)", fontSize: 13, width: "100%", outline: "none", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis" }} />
+              <button onClick={copyLink} style={{ background: "var(--tint)", border: "1px solid color-mix(in srgb, var(--accent) 28%, transparent)", borderRadius: 8, padding: "6px 12px", color: copied ? "var(--green)" : "var(--accent)", cursor: "pointer", display: "flex", alignItems: "center", gap: 5, fontWeight: 600, fontSize: 13, flexShrink: 0 }}>
+                {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copié" : "Copier"}
               </button>
             </div>
 
@@ -547,13 +547,13 @@ function AdminContent() {
       {isAdding && (
         <div className="modal-overlay" onClick={() => setIsAdding(false)}>
           <div className="custom-modal fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-              <h3 style={{ fontSize: "clamp(16px, 2.5vw, 22px)", fontWeight: 700, margin: 0, color: "var(--gold-light)" }}>Déployer une Église</h3>
-              <button onClick={() => setIsAdding(false)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", display: "flex", alignItems: "center" }}><X size={20} /></button>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
+              <h3 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: "var(--cream)" }}>Déployer une église</h3>
+              <button type="button" className="btn-icon" onClick={() => setIsAdding(false)} aria-label="Fermer"><X size={20} /></button>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
-                <label className="form-label">Dénomination de l'Église *</label>
+                <label className="form-label">Dénomination de l&apos;Église *</label>
                 <input className="input" placeholder="ex: ICC Charleroi" value={newChurch.name} onChange={e => setNewChurch({...newChurch, name: e.target.value})} />
               </div>
               <div className="form-grid-2">
@@ -567,17 +567,17 @@ function AdminContent() {
                 </div>
               </div>
               <div>
-                <label className="form-label">Code Secret de Connexion *</label>
+                <label className="form-label">Code secret de connexion *</label>
                 <div style={{ position: "relative" }}>
-                  <Key size={14} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--gold)" }} />
+                  <Key size={14} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--accent)" }} />
                   <input className="input" style={{ paddingLeft: 38 }} placeholder="CHA2026" value={newChurch.access_code} onChange={e => setNewChurch({...newChurch, access_code: e.target.value.toUpperCase()})} />
                 </div>
-                <p style={{ fontSize: 10, color: "var(--muted)", marginTop: 6, lineHeight: 1.4 }}>Ce code secret unique sera requis par les bergers et membres pour s'enregistrer sous cette église locale.</p>
+                <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6, lineHeight: 1.45 }}>Ce code secret unique sera requis par les bergers et membres pour s&apos;enregistrer sous cette église locale.</p>
               </div>
 
-              <div style={{ borderTop: "1px solid rgba(212, 175, 55, 0.15)", paddingTop: 18, marginTop: 4 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 12 }}>
-                  Département de l'Intégration
+              <div style={{ borderTop: "1px solid var(--border)", paddingTop: 18, marginTop: 4 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--accent)", marginBottom: 12 }}>
+                  Département de l&apos;Intégration
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <div className="form-grid-2">
@@ -595,7 +595,7 @@ function AdminContent() {
                     <input className="input" type="email" placeholder="integration.charleroi@poimen.org" value={newChurch.integration_email} onChange={e => setNewChurch({...newChurch, integration_email: e.target.value})} />
                   </div>
                   <div>
-                    <label className="form-label">Code d'accès / Mot de passe</label>
+                    <label className="form-label">Code d&apos;accès / Mot de passe</label>
                     <input className="input" type="text" placeholder="Entrez un code d'accès" value={newChurch.integration_access_code} onChange={e => setNewChurch({...newChurch, integration_access_code: e.target.value})} />
                   </div>
                 </div>
@@ -603,7 +603,7 @@ function AdminContent() {
 
               <div style={{ display: "flex", gap: 12, marginTop: 12 }}>
                 <button className="btn btn-subtle" style={{ flex: 1 }} onClick={() => setIsAdding(false)}>Annuler</button>
-                <button className="btn btn-primary" style={{ flex: 2, justifyContent: "center" }} onClick={addChurch}>Initialiser l'Église</button>
+                <button className="btn btn-primary" style={{ flex: 2, justifyContent: "center" }} onClick={addChurch}>Initialiser l&apos;Église</button>
               </div>
             </div>
           </div>
@@ -614,13 +614,13 @@ function AdminContent() {
       {isEditing && editingChurch && (
         <div className="modal-overlay" onClick={() => { setIsEditing(false); setEditingChurch(null); }}>
           <div className="custom-modal fade-in" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-              <h3 style={{ fontSize: "clamp(16px, 2.5vw, 22px)", fontWeight: 700, margin: 0, color: "var(--gold-light)" }}>Modifier l'Église</h3>
-              <button onClick={() => { setIsEditing(false); setEditingChurch(null); }} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", display: "flex", alignItems: "center" }}><X size={20} /></button>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
+              <h3 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: "var(--cream)" }}>Modifier l&apos;église</h3>
+              <button type="button" className="btn-icon" onClick={() => { setIsEditing(false); setEditingChurch(null); }} aria-label="Fermer"><X size={20} /></button>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
-                <label className="form-label">Dénomination de l'Église *</label>
+                <label className="form-label">Dénomination de l&apos;Église *</label>
                 <input className="input" value={editingChurch.name} onChange={e => setEditingChurch({...editingChurch, name: e.target.value})} />
               </div>
               <div className="form-grid-2">
@@ -634,16 +634,16 @@ function AdminContent() {
                 </div>
               </div>
               <div>
-                <label className="form-label">Code Secret de Connexion *</label>
+                <label className="form-label">Code secret de connexion *</label>
                 <div style={{ position: "relative" }}>
-                  <Key size={14} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--gold)" }} />
+                  <Key size={14} style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--accent)" }} />
                   <input className="input" style={{ paddingLeft: 38 }} value={editingChurch.access_code} onChange={e => setEditingChurch({...editingChurch, access_code: e.target.value.toUpperCase()})} />
                 </div>
               </div>
 
-              <div style={{ borderTop: "1px solid rgba(212, 175, 55, 0.15)", paddingTop: 18, marginTop: 4 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 12 }}>
-                  Département de l'Intégration
+              <div style={{ borderTop: "1px solid var(--border)", paddingTop: 18, marginTop: 4 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--accent)", marginBottom: 12 }}>
+                  Département de l&apos;Intégration
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <div className="form-grid-2">

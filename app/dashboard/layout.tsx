@@ -293,7 +293,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <Header onMenuClick={() => setMobileOpen(!mobileOpen)} />
         <main className="page-content">
           {isIntegration && <IntegrationPresence />}
-          <NotificationPromptModal />
+          {pathname === "/dashboard" && <NotificationPromptModal />}
           {!isAdmin && !isSuperAdmin && <SoulContactReminder />}
           {children}
         </main>

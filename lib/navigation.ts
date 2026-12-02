@@ -91,7 +91,7 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
   if (integrationLeader) secondary.push({ label: "Équipe", href: "/dashboard/equipe", icon: "team", description: "Responsables et conseillers" });
   if (integrationLeader) secondary.push({ label: "Bilan mensuel", href: "/dashboard/bilan-integration", icon: "report", description: "Indicateurs mensuels pour le conseil pastoral" });
   if (!familyLeader && (integration || counselor)) {
-    secondary.push({ label: "Visio & Entretiens", href: "/dashboard/visio?type=integration", icon: "video", description: "Réunions d’équipe et entretiens de suivi" });
+    secondary.push({ label: "Visio & Entretiens", href: "/dashboard/visio?type=integration", icon: "video", description: "Réunions d’équipe et entretiens de suivi", matches: ["/dashboard/visio"] });
   }
   if (familyLeader || integration || responsible) secondary.push({ label: "Évangélisation", href: "/dashboard/evangelisation", icon: "outreach", description: "Rencontres et sorties" });
   if (integration) secondary.push({ label: "Compte rendu de culte", href: "/dashboard/cr-culte", icon: "report", description: "Préparer le compte rendu", matches: ["/dashboard/cr-culte", "/cr-culte"] });
@@ -101,6 +101,6 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
 
 export function isNavigationActive(item: NavItem, pathname: string, tab: string | null) {
   const [path, query] = item.href.split("?");
-  if (query) return pathname === path && (tab || "ecosystem") === new URLSearchParams(query).get("tab");
+  if (query && !item.matches) return pathname === path && (tab || "ecosystem") === new URLSearchParams(query).get("tab");
   return (item.matches || [path]).some(route => pathname === route || (route !== "/dashboard" && pathname.startsWith(`${route}/`)));
 }
