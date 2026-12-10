@@ -21,6 +21,7 @@ import { useFeedback } from "@/components/experience/FeedbackProvider";
 import VideoConference from "@/components/visio/VideoConference";
 import InteractivePollPanel from "@/components/visio/InteractivePollPanel";
 import VisioPreflight, { type VisioDeviceSelection } from "@/components/visio/VisioPreflight";
+import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
 import styles from "./VisioDashboard.module.css";
 
 type CustomVisioRoom = {
@@ -527,10 +528,11 @@ function VisioContent() {
         />
       ) : (
         <>
+          {isIntegration && <IntegrationSubNav group="operations" />}
           <div className={styles.lobby}>
             <header className={styles.header}>
               <h1 className="page-title">Visio et entretiens</h1>
-              <p>Choisis une salle pour retrouver l’équipe ou démarrer un entretien.</p>
+              {!isIntegration && <p>Choisis une salle pour retrouver l’équipe ou démarrer un entretien.</p>}
             </header>
 
             <nav className={`${styles.roomTypes} ${allowedTabs.length === 4 ? styles.fourRoomTypes : ""}`} aria-label="Type de salle">

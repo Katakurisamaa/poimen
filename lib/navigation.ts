@@ -64,11 +64,52 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
   const primary: NavItem[] = [];
   const secondary: NavItem[] = [];
   if (cellules) primary.push({ label: "Cellules de maison", href: "/dashboard/cellules", icon: "team", description: "Demandes, membres et présences" });
-  if (familyLeader || integration || counselor) primary.push({ label: "Accueil", href: "/dashboard", icon: "home", description: "Vos priorités du jour" });
-  if (familyLeader || canSeeGuests) primary.push({ label: familyLeader ? "Membres" : "Invités", href: familyLeader ? "/dashboard/bergerie" : "/dashboard/invites", icon: "people", description: familyLeader ? "Membres de la bergerie" : "Invités et parcours d’intégration", matches: familyLeader ? ["/dashboard/bergerie", "/dashboard/invites"] : ["/dashboard/invites"] });
+
+  // Strict 5-drawer partition for Intégration (zero duplicate routes across drawers)
   if (!access.hasFamily && (integration || counselor)) {
-    primary.push({ label: "Suivi", href: "/dashboard/affectation", icon: "followup", description: "Les personnes qui vous sont confiées" });
+    primary.push({ label: "Accueil", href: "/dashboard", icon: "home", description: "Actions du jour" });
+    primary.push({
+      label: integrationLeader ? "Invités & Suivi" : "Mon suivi",
+      href: "/dashboard/affectation",
+      icon: "followup",
+      description: integrationLeader ? "Suivi, affectations et annuaire" : "Vos contacts et suivis",
+      matches: ["/dashboard/affectation", "/dashboard/invites"],
+    });
+    if (integration) {
+      primary.push({
+        label: integrationLeader ? "Culte & Équipe" : "Culte",
+        href: "/dashboard/planning-integration",
+        icon: "calendar",
+        description: integrationLeader ? "Planning, positions, équipe et visio" : "Planning, positions et visio",
+        matches: [
+          "/dashboard/planning-integration",
+          "/dashboard/positionnement-integration",
+          "/dashboard/equipe",
+          "/dashboard/visio",
+        ],
+      });
+      primary.push({
+        label: "Rapports",
+        href: integrationLeader ? "/dashboard/bilan-integration" : "/dashboard/cr-culte",
+        icon: "report",
+        description: integrationLeader ? "Bilans, CR culte et statistiques" : "CR culte et statistiques",
+        matches: [
+          "/dashboard/bilan-integration",
+          "/dashboard/cr-culte",
+          "/cr-culte",
+          "/dashboard/rapports-integration",
+        ],
+      });
+      secondary.push({ label: "Évangélisation", href: "/dashboard/evangelisation", icon: "outreach", description: "Sorties et contacts" });
+    } else {
+      secondary.push({ label: "Visio", href: "/dashboard/visio?type=integration", icon: "video", description: "Entretiens", matches: ["/dashboard/visio"] });
+      secondary.push(profile);
+    }
+    return { primary, secondary, canSeeMembers: false, canSeeGuests };
   }
+
+  if (familyLeader || counselor) primary.push({ label: "Accueil", href: "/dashboard", icon: "home", description: "Vos priorités du jour" });
+  if (familyLeader) primary.push({ label: "Membres", href: "/dashboard/bergerie", icon: "people", description: "Membres de la bergerie", matches: ["/dashboard/bergerie", "/dashboard/invites"] });
   if (familyLeader) {
     primary.push({ label: "Activités", href: "/dashboard/activities", icon: "calendar", description: "Calendrier et présences" });
     if (isNoe) {
@@ -79,22 +120,7 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
       secondary.push(meditationItem);
     }
   }
-  if (integration) {
-    primary.push({
-      label: "Planning",
-      href: "/dashboard/planning-integration",
-      icon: "calendar",
-      description: "Services du mois et plan de positionnement",
-      matches: ["/dashboard/planning-integration", "/dashboard/positionnement-integration"]
-    });
-  }
-  if (integrationLeader) secondary.push({ label: "Équipe", href: "/dashboard/equipe", icon: "team", description: "Responsables et conseillers" });
-  if (integrationLeader) secondary.push({ label: "Bilan mensuel", href: "/dashboard/bilan-integration", icon: "report", description: "Indicateurs mensuels pour le conseil pastoral" });
-  if (!familyLeader && (integration || counselor)) {
-    secondary.push({ label: "Visio & Entretiens", href: "/dashboard/visio?type=integration", icon: "video", description: "Réunions d’équipe et entretiens de suivi", matches: ["/dashboard/visio"] });
-  }
-  if (familyLeader || integration || responsible) secondary.push({ label: "Évangélisation", href: "/dashboard/evangelisation", icon: "outreach", description: "Rencontres et sorties" });
-  if (integration) secondary.push({ label: "Compte rendu de culte", href: "/dashboard/cr-culte", icon: "report", description: "Préparer le compte rendu", matches: ["/dashboard/cr-culte", "/cr-culte"] });
+  if (familyLeader || responsible) secondary.push({ label: "Évangélisation", href: "/dashboard/evangelisation", icon: "outreach", description: "Rencontres et sorties" });
   secondary.push(profile);
   return { primary, secondary, canSeeMembers: familyLeader, canSeeGuests };
 }

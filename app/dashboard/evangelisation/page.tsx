@@ -791,9 +791,6 @@ export default function EvangelisationPage() {
       <header className={styles.heading}>
         <div>
           <h1 className="page-title">Évangélisation</h1>
-          <p className={styles.description}>
-            Retrouvez vos rencontres, prières et invitations.
-          </p>
         </div>
         <button 
           className={`btn btn-primary btn-sm ${styles.newReport}`}

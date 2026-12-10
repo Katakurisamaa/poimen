@@ -2,46 +2,97 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Calendar, Church } from "lucide-react";
+import { BarChart3, Calendar, Church, ClipboardCheck, FileText, Users, Video } from "lucide-react";
 import { useWorkspace } from "@/lib/use-workspace";
 import styles from "./IntegrationSubNav.module.css";
 
-export default function IntegrationSubNav() {
+export type IntegrationDrawerGroup = "operations" | "reports";
+
+export default function IntegrationSubNav({ group }: { group?: IntegrationDrawerGroup }) {
   const pathname = usePathname();
   const workspace = useWorkspace();
-  const isPlanning = pathname.startsWith("/dashboard/planning-integration");
-  const isPositionnement = pathname.startsWith("/dashboard/positionnement-integration");
-  const isReport = pathname.startsWith("/dashboard/bilan-integration");
-  const canSeeReport = ["integration_responsable", "integration_second"].includes(workspace.role.toLowerCase());
+  const role = workspace.role.toLowerCase().trim();
+  const isLeader = ["integration_responsable", "integration_second"].includes(role);
+  const isIntegration = !workspace.hasFamily && (role.startsWith("integration_") || role === "conseiller" || workspace.isConseiller);
+
+  if (!isIntegration) return null;
+
+  const resolvedGroup: IntegrationDrawerGroup = group ?? (
+    pathname.startsWith("/dashboard/bilan-integration") ||
+    pathname.startsWith("/dashboard/cr-culte") ||
+    pathname.startsWith("/dashboard/rapports-integration")
+      ? "reports"
+      : "operations"
+  );
+
+  const items = resolvedGroup === "reports"
+    ? [
+        ...(isLeader ? [{
+          href: "/dashboard/bilan-integration",
+          label: "Bilan mensuel",
+          icon: BarChart3,
+          active: pathname.startsWith("/dashboard/bilan-integration"),
+        }] : []),
+        {
+          href: "/dashboard/cr-culte",
+          label: "CR Culte",
+          icon: ClipboardCheck,
+          active: pathname.startsWith("/dashboard/cr-culte"),
+        },
+        {
+          href: "/dashboard/rapports-integration",
+          label: isLeader ? "Statistiques & CR" : "Mon CR & Stats",
+          icon: FileText,
+          active: pathname.startsWith("/dashboard/rapports-integration"),
+        },
+      ]
+    : [
+        {
+          href: "/dashboard/planning-integration",
+          label: "Planning",
+          icon: Calendar,
+          active: pathname.startsWith("/dashboard/planning-integration"),
+        },
+        {
+          href: "/dashboard/positionnement-integration",
+          label: "Positions",
+          icon: Church,
+          active: pathname.startsWith("/dashboard/positionnement-integration"),
+        },
+        ...(isLeader ? [{
+          href: "/dashboard/equipe",
+          label: "Équipe",
+          icon: Users,
+          active: pathname.startsWith("/dashboard/equipe"),
+        }] : []),
+        {
+          href: "/dashboard/visio?type=integration",
+          label: "Visio",
+          icon: Video,
+          active: pathname.startsWith("/dashboard/visio"),
+        },
+      ];
 
   return (
-    <nav className={styles.navWrapper} aria-label="Services et bilan de l’intégration">
+    <nav
+      className={styles.navWrapper}
+      aria-label={resolvedGroup === "reports" ? "Tiroir Rapports" : "Tiroir Culte et Équipe"}
+    >
       <div className={styles.pillGroup}>
-        <Link
-          href="/dashboard/planning-integration"
-          aria-current={isPlanning ? "page" : undefined}
-          className={`${styles.pill} ${isPlanning ? styles.pillActive : ""}`}
-        >
-          <Calendar size={14} aria-hidden="true" />
-          <span>Services du mois</span>
-        </Link>
-
-        <Link
-          href="/dashboard/positionnement-integration"
-          aria-current={isPositionnement ? "page" : undefined}
-          className={`${styles.pill} ${isPositionnement ? styles.pillActive : ""}`}
-        >
-          <Church size={14} aria-hidden="true" />
-          <span>Positions au culte</span>
-        </Link>
-        {canSeeReport && <Link
-          href="/dashboard/bilan-integration"
-          aria-current={isReport ? "page" : undefined}
-          className={`${styles.pill} ${isReport ? styles.pillActive : ""}`}
-        >
-          <BarChart3 size={14} aria-hidden="true" />
-          <span>Bilan mensuel</span>
-        </Link>}
+        {items.map(item => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={item.active ? "page" : undefined}
+              className={`${styles.pill} ${item.active ? styles.pillActive : ""}`}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
       </div>
     </nav>
   );

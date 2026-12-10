@@ -1,127 +1,95 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { Check, ChevronDown, FileText, HeartHandshake, MessageSquare, Plus, Search } from "lucide-react";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { Check, ChevronDown, HeartHandshake, Plus, Search } from "lucide-react";
 import styles from "./SoulsWorkspace.module.css";
 
-function Disclosure({ label, children, active }: { label: ReactNode; children: ReactNode; active?: boolean }) {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
+export type DrawerTabItem = {
+  id: string;
+  label: string;
+  count?: number;
+  active: boolean;
+  href?: string;
+  onSelect?: () => void;
+};
 
-  useEffect(() => {
-    const details = detailsRef.current;
-    if (!details) return;
-    const dismiss = (event: PointerEvent) => {
-      if (details.open && event.target instanceof Node && !details.contains(event.target)) {
-        details.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, []);
-
-  return (
-    <details
-      ref={detailsRef}
-      className={styles.disclosure}
-      onBlur={event => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
-          event.currentTarget.open = false;
-        }
-      }}
-      onKeyDown={event => {
-        if (event.key === "Escape" && event.currentTarget.open) {
-          event.preventDefault();
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus();
-        }
-      }}
-    >
-      <summary className={styles.control} data-active={active}>
-        {label} <ChevronDown size={15} aria-hidden="true" />
-      </summary>
-      <div
-        className={styles.menu}
-        onClick={event => {
-          if (!(event.target instanceof Element) || !event.target.closest("button")) return;
-          const details = detailsRef.current;
-          if (!details) return;
-          details.open = false;
-          details.querySelector("summary")?.focus();
-        }}
-      >
-        {children}
-      </div>
-    </details>
-  );
-}
-
-type ViewOption<T> = { id: T; label: string; count?: number };
-
-export function FollowupViewNav<T extends string>({ current, primary, secondary, onSelect }: {
-  current: T;
-  primary: ViewOption<T>[];
-  secondary: ViewOption<T>[];
-  onSelect: (view: T) => void;
+export function FollowupDrawerNav({
+  drawers,
+  subItems,
+}: {
+  drawers: DrawerTabItem[];
+  subItems: DrawerTabItem[];
 }) {
-  const optionButton = (option: ViewOption<T>) => (
-    <button
-      key={option.id}
-      type="button"
-      className={styles.control}
-      aria-current={option.id === current ? "true" : undefined}
-      onClick={() => onSelect(option.id)}
-    >
-      {option.label}
-      {Boolean(option.count) && <span className={styles.count}>{option.count}</span>}
-    </button>
-  );
+  const renderItem = (item: DrawerTabItem, className: string) => {
+    const content = (
+      <>
+        <span>{item.label}</span>
+        {Boolean(item.count) && <span className={styles.count}>{item.count}</span>}
+      </>
+    );
+    if (item.href) {
+      return (
+        <Link
+          key={item.id}
+          href={item.href}
+          className={className}
+          aria-current={item.active ? "page" : undefined}
+        >
+          {content}
+        </Link>
+      );
+    }
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={className}
+        aria-current={item.active ? "true" : undefined}
+        onClick={item.onSelect}
+      >
+        {content}
+      </button>
+    );
+  };
 
   return (
-    <nav className={styles.navigation} aria-label="Vues du suivi">
-      {primary.map(optionButton)}
-      {secondary.length > 0 && <Disclosure label={secondary.find(option => option.id === current)?.label ?? "Autres vues"} active={secondary.some(option => option.id === current)}>
-        {secondary.map(optionButton)}
-      </Disclosure>}
-    </nav>
+    <div className={styles.drawerStack}>
+      <nav className={styles.drawerBar} aria-label="Tiroirs Invités et Suivi">
+        {drawers.map(item => renderItem(item, styles.drawerTab))}
+      </nav>
+      {subItems.length > 1 && (
+        <nav className={styles.subBar} aria-label="Sous-vues du tiroir">
+          {subItems.map(item => renderItem(item, styles.subTab))}
+        </nav>
+      )}
+    </div>
   );
 }
 
-export function FollowupHeading({ title, description, onAdd, onWhatsApp, onReport }: {
+export function FollowupHeading({
+  title,
+  count,
+  onAdd,
+  tools,
+}: {
   title: string;
-  description: string;
+  count?: string;
   onAdd?: () => void;
-  onWhatsApp?: () => void;
-  onReport?: () => void;
+  tools?: ReactNode;
 }) {
   return (
     <header className={styles.heading}>
-      <div>
+      <div className={styles.headingTitle}>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {count && <span className={styles.headingCount}>{count}</span>}
       </div>
-      {(onAdd || onWhatsApp || onReport) && (
+      {(onAdd || tools) && (
         <div className={styles.headingActions}>
+          {tools}
           {onAdd && (
             <button type="button" className={`${styles.control} ${styles.primary}`} onClick={onAdd}>
-              <Plus size={18} aria-hidden="true" /> Nouvelle âme
-            </button>
-          )}
-          {onWhatsApp && onReport ? (
-            <Disclosure label="Comptes rendus">
-              <button type="button" className={styles.control} onClick={onWhatsApp}>
-                <MessageSquare size={16} aria-hidden="true" /> Mon CR WhatsApp
-              </button>
-              <button type="button" className={styles.control} onClick={onReport}>
-                <FileText size={16} aria-hidden="true" /> CR Call Center
-              </button>
-            </Disclosure>
-          ) : onWhatsApp ? (
-            <button type="button" className={styles.control} onClick={onWhatsApp}>
-              <MessageSquare size={16} aria-hidden="true" /> Mon CR WhatsApp
-            </button>
-          ) : onReport && (
-            <button type="button" className={styles.control} onClick={onReport}>
-              <FileText size={16} aria-hidden="true" /> CR Call Center
+              <Plus size={17} aria-hidden="true" /> Nouvel invité
             </button>
           )}
         </div>
@@ -130,7 +98,7 @@ export function FollowupHeading({ title, description, onAdd, onWhatsApp, onRepor
   );
 }
 
-export function SoulListRow({ name, initials, metadata, attendance, status, action = "Voir le suivi", expanded, panelId, onToggle }: {
+export function SoulListRow({ name, initials, metadata, attendance, status, action = "Ouvrir", expanded, panelId, onToggle }: {
   name: string;
   initials: string;
   metadata?: string;
@@ -150,7 +118,7 @@ export function SoulListRow({ name, initials, metadata, attendance, status, acti
       aria-controls={expanded ? panelId : undefined}
       onClick={onToggle}
     >
-      <span className={styles.avatar} aria-hidden="true">{initials || <HeartHandshake size={22} />}</span>
+      <span className={styles.avatar} aria-hidden="true">{initials || <HeartHandshake size={20} />}</span>
       <span className={styles.identity}>
         <strong>{name}</strong>
         {metadata && <span>{metadata}</span>}
@@ -170,7 +138,7 @@ export function SoulListRow({ name, initials, metadata, attendance, status, acti
   );
 }
 
-export function SoulListEmpty({ filtered, title = "Aucune âme en suivi", description = "Après un premier contact réussi, les personnes prises en suivi apparaîtront ici.", pending = 0, onReset, onPending }: {
+export function SoulListEmpty({ filtered, title = "Aucune âme en suivi", description, pending = 0, onReset, onPending }: {
   filtered: boolean;
   title?: string;
   description?: string;
@@ -181,13 +149,13 @@ export function SoulListEmpty({ filtered, title = "Aucune âme en suivi", descri
   const Icon = filtered ? Search : HeartHandshake;
   return (
     <div className={styles.empty}>
-      <span className={styles.emptyIcon}><Icon size={24} aria-hidden="true" /></span>
+      <span className={styles.emptyIcon}><Icon size={22} aria-hidden="true" /></span>
       <h2>{filtered ? "Aucun résultat" : title}</h2>
-      <p>{filtered ? "Essayez un autre nom ou effacez les filtres." : description}</p>
+      {(filtered || description) && <p>{filtered ? "Modifiez votre recherche ou vos filtres." : description}</p>}
       {filtered ? (
         <button type="button" className={styles.control} onClick={onReset}>Effacer les filtres</button>
       ) : pending > 0 && onPending && (
-        <button type="button" className={styles.control} onClick={onPending}>Voir les personnes à contacter</button>
+        <button type="button" className={styles.control} onClick={onPending}>Voir les personnes à contacter ({pending})</button>
       )}
     </div>
   );

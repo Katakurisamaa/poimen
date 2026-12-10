@@ -93,13 +93,16 @@ test('legacy counselor names only identify an assignment when there is no profil
   assert.equal(assignedCounselorId({ responsible: 'Inès' }, [...counselors, { id: 'b', display_name: 'Inès' }]), null);
 });
 
-test('role navigation keeps room for Plus and limits management links', () => {
+test('role navigation keeps room for Plus and partitions integration into 5 drawers', () => {
   for (const role of ['berger', 'second_du_berger', 'responsable', 'brebi', 'conseiller', 'integration_responsable', 'integration_second', 'integration_conseiller']) {
     const nav = getNavigation({ role, hasFamily: !role.startsWith('integration_') });
     assert.ok(nav.primary.length <= 4, role);
     assert.ok([...nav.primary, ...nav.secondary].every(item => !item.href.includes('/admin')));
-    const team = nav.secondary.some(item => item.href === '/dashboard/equipe');
-    assert.equal(team, ['integration_responsable', 'integration_second'].includes(role));
+    if (role.startsWith('integration_')) {
+      assert.equal(nav.primary.length + nav.secondary.length, 5, role);
+      const reports = nav.primary.find(item => item.label === 'Rapports');
+      assert.equal(reports?.href, ['integration_responsable', 'integration_second'].includes(role) ? '/dashboard/bilan-integration' : '/dashboard/cr-culte');
+    }
   }
   assert.equal(getNavigation({ role: 'berger', hasFamily: false }).primary.length, 0);
 });
@@ -112,12 +115,25 @@ test('active navigation distinguishes admin tabs and grouped people routes', () 
   assert.equal(isNavigationActive(family.primary[0], '/dashboard/activities', null), false);
 });
 
-test('integration navigation highlights the section while viewing a room or a seating plan', () => {
+test('integration navigation maps every sub-route to one and only one drawer', () => {
   const { primary, secondary } = getNavigation({ role: 'integration_second', hasFamily: false });
   const links = [...primary, ...secondary];
-  assert.equal(links.find(item => isNavigationActive(item, '/dashboard/visio', null))?.label, 'Visio & Entretiens');
-  assert.equal(links.find(item => isNavigationActive(item, '/dashboard/positionnement-integration', null))?.label, 'Planning');
-  assert.equal(links.filter(item => isNavigationActive(item, '/dashboard/bilan-integration', null)).length, 1);
+  const expectDrawer = (route, label) => {
+    const active = links.filter(item => isNavigationActive(item, route, null));
+    assert.equal(active.length, 1, `expected single active drawer for ${route}`);
+    assert.equal(active[0].label, label);
+  };
+  expectDrawer('/dashboard', 'Accueil');
+  expectDrawer('/dashboard/affectation', 'Invités & Suivi');
+  expectDrawer('/dashboard/invites', 'Invités & Suivi');
+  expectDrawer('/dashboard/planning-integration', 'Culte & Équipe');
+  expectDrawer('/dashboard/positionnement-integration', 'Culte & Équipe');
+  expectDrawer('/dashboard/equipe', 'Culte & Équipe');
+  expectDrawer('/dashboard/visio', 'Culte & Équipe');
+  expectDrawer('/dashboard/bilan-integration', 'Rapports');
+  expectDrawer('/dashboard/cr-culte', 'Rapports');
+  expectDrawer('/dashboard/rapports-integration', 'Rapports');
+  expectDrawer('/dashboard/evangelisation', 'Évangélisation');
 });
 
 test('person summary preserves explicit absences, services and unknown statuses', () => {

@@ -2,6 +2,7 @@
 
 import { Suspense, useRef, useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "next/navigation";
 import { 
   Search, Plus, CheckCircle2, XCircle, X,
   Calendar, CalendarDays, MapPin, Mail, Phone, User as UserIcon,
@@ -32,7 +33,7 @@ import FamilyAssignment from "@/components/experience/FamilyAssignment";
 import PeopleListToolbar from "@/components/experience/PeopleListToolbar";
 import styles from "./Affectation.module.css";
 import soulStyles from "./SoulsWorkspace.module.css";
-import { FollowupHeading, FollowupViewNav, SoulListEmpty, SoulListRow } from "./SoulsWorkspace";
+import { FollowupDrawerNav, FollowupHeading, SoulListEmpty, SoulListRow, type DrawerTabItem } from "./SoulsWorkspace";
 import shareStyles from "./AssignmentSharing.module.css";
 import AssignmentPreview from "./AssignmentPreview";
 import AssignmentHistory from "./AssignmentHistory";
@@ -322,8 +323,23 @@ function AffectationPage() {
   const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const searchParams = useSearchParams();
   const [currentView, setCurrentView] = useState<ViewTab>('my_souls');
   const [assignmentSection, setAssignmentSection] = useState<"history" | "share">("share");
+
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (!tab) return;
+    if (tab === "history") {
+      setCurrentView("assignments");
+      setAssignmentSection("history");
+    } else if (tab === "share") {
+      setCurrentView("assignments");
+      setAssignmentSection("share");
+    } else if (["unassigned", "my_assignments", "my_souls", "all_souls", "assignments", "reminders", "completed", "retired"].includes(tab)) {
+      setCurrentView(tab as ViewTab);
+    }
+  }, [searchParams]);
   const [assignmentShareMode, setAssignmentShareMode] = useState<"date" | "range">("date");
   const [shareAudience, setShareAudience] = useState<"counselors" | "family">("counselors");
   const [assignmentDateBasis, setAssignmentDateBasis] = useState<AssignmentShareDateBasis>("arrival");
@@ -352,43 +368,16 @@ function AffectationPage() {
   const assignmentShareOnlyMine = assignmentDateBasis === "assignment" && shareMyAssignments;
   const isMySouls = currentView === "my_souls";
 
-  const viewMeta: Record<ViewTab, { title: string; subtitle: string }> = {
-    unassigned: {
-      title: "À affecter",
-      subtitle: "Invités accueillis en attente d’attribution à un conseiller de l’équipe."
-    },
-    my_assignments: {
-      title: "À contacter",
-      subtitle: "Vos nouveaux premiers contacts en attente de qualification."
-    },
-    my_souls: {
-      title: "Mes âmes",
-      subtitle: "Retrouvez les personnes que vous accompagnez et leur prochaine étape."
-    },
-    all_souls: {
-      title: "Suivi de l’équipe",
-      subtitle: "Vue d’ensemble des âmes accompagnées par les conseillers de l’équipe."
-    },
-    assignments: {
-      title: "Affectations",
-      subtitle: "Consultez vos affectations ou préparez un lien de partage."
-    },
-    reminders: {
-      title: "Relances WhatsApp",
-      subtitle: "Les relances les plus anciennes apparaissent en premier."
-    },
-    completed: {
-      title: "Fidélisés",
-      subtitle: "Disciples ayant terminé leur parcours d’accompagnement et intégrés."
-    },
-    retired: {
-      title: "Sans suite",
-      subtitle: "Historique des personnes dont le suivi a été clôturé."
-    },
-    stats: {
-      title: "Statistiques",
-      subtitle: "Parcours, présences et progression des personnes suivies."
-    }
+  const viewTitle: Record<ViewTab, string> = {
+    unassigned: "À affecter",
+    my_assignments: "À contacter",
+    my_souls: "Mes âmes",
+    all_souls: "Suivi de l’équipe",
+    assignments: assignmentSection === "history" ? "Historique des affectations" : "Partager les affectations",
+    reminders: "Relances WhatsApp",
+    completed: "Fidélisés",
+    retired: "Sans suite",
+    stats: "Statistiques",
   };
   const [selectedArrivalGuest, setSelectedArrivalGuest] = useState<Guest | null>(null);
   const [qualifyingGuest, setQualifyingGuest] = useState<Guest | null>(null);
@@ -2524,16 +2513,87 @@ function AffectationPage() {
   );
   const personCount = (count: number) => `${count} personne${count === 1 ? "" : "s"}`;
   const viewCounts: Partial<Record<ViewTab, string>> = {
-    my_souls: `${personCount(mySoulsCount)} en suivi`,
-    my_assignments: `${personCount(myPendingGuests.length)} à contacter`,
-    unassigned: `${personCount(unassignedGuests.length)} à confier à un conseiller`,
+    my_souls: personCount(mySoulsCount),
+    my_assignments: personCount(myPendingGuests.length),
+    unassigned: personCount(unassignedGuests.length),
     all_souls: selectedCounselorObj
-      ? `${personCount(filtered.length)} dans le suivi de ${selectedCounselorObj.display_name}`
-      : `${personCount(allSoulsCount)} dans le suivi de l’équipe`,
-    completed: `${personCount(completedGuests.length)} dont le suivi est terminé`,
-    retired: `${retiredGuests.length} dossier${retiredGuests.length === 1 ? "" : "s"} clôturé${retiredGuests.length === 1 ? "" : "s"}`,
+      ? `${personCount(filtered.length)} · ${selectedCounselorObj.display_name}`
+      : personCount(allSoulsCount),
+    reminders: personCount(filtered.length),
+    completed: personCount(completedGuests.length),
+    retired: `${retiredGuests.length} dossier${retiredGuests.length === 1 ? "" : "s"}`,
   };
-  const viewDescription = viewCounts[currentView] ?? viewMeta[currentView].subtitle;
+  const selectView = (view: ViewTab, section?: "share" | "history") => {
+    setExpandedId(null);
+    setCurrentView(view);
+    if (section) setAssignmentSection(section);
+  };
+
+  const activeDrawer =
+    currentView === "unassigned" || currentView === "assignments"
+      ? "dispatch"
+      : currentView === "all_souls"
+        ? "directory"
+        : currentView === "reminders" || currentView === "completed" || currentView === "retired"
+          ? "archive"
+          : "mine";
+
+  const drawerTabs: DrawerTabItem[] = [
+    {
+      id: "mine",
+      label: "Mon suivi",
+      count: myPendingGuests.length,
+      active: activeDrawer === "mine",
+      onSelect: () => selectView(myPendingGuests.length > 0 ? "my_assignments" : "my_souls"),
+    },
+    ...(canViewCr
+      ? [
+          {
+            id: "dispatch",
+            label: "Affectations",
+            count: unassignedGuests.length,
+            active: activeDrawer === "dispatch",
+            onSelect: () => selectView("unassigned"),
+          },
+          {
+            id: "directory",
+            label: "Annuaire",
+            active: activeDrawer === "directory",
+            onSelect: () => selectView("all_souls"),
+          },
+        ]
+      : []),
+    {
+      id: "archive",
+      label: "Clôture",
+      active: activeDrawer === "archive",
+      onSelect: () => selectView("reminders"),
+    },
+  ];
+
+  const subTabs: DrawerTabItem[] =
+    activeDrawer === "mine"
+      ? [
+          { id: "my_assignments", label: "À contacter", count: myPendingGuests.length, active: currentView === "my_assignments", onSelect: () => selectView("my_assignments") },
+          { id: "my_souls", label: "Mes âmes", count: mySoulsCount, active: currentView === "my_souls", onSelect: () => selectView("my_souls") },
+        ]
+      : activeDrawer === "dispatch"
+        ? [
+            { id: "unassigned", label: "À affecter", count: unassignedGuests.length, active: currentView === "unassigned", onSelect: () => selectView("unassigned") },
+            { id: "share", label: "Partager", active: currentView === "assignments" && assignmentSection === "share", onSelect: () => selectView("assignments", "share") },
+            { id: "history", label: "Historique", active: currentView === "assignments" && assignmentSection === "history", onSelect: () => selectView("assignments", "history") },
+          ]
+        : activeDrawer === "directory"
+          ? [
+              { id: "all_souls", label: "Suivi de l’équipe", count: allSoulsCount, active: currentView === "all_souls", onSelect: () => selectView("all_souls") },
+              { id: "all_invites", label: "Tous les invités", active: false, href: "/dashboard/invites" },
+              { id: "families", label: "Par famille", active: false, href: "/dashboard/invites?view=families" },
+            ]
+          : [
+              { id: "reminders", label: "Relances", active: currentView === "reminders", onSelect: () => selectView("reminders") },
+              { id: "completed", label: "Fidélisés", count: completedGuests.length, active: currentView === "completed", onSelect: () => selectView("completed") },
+              { id: "retired", label: "Sans suite", count: retiredGuests.length, active: currentView === "retired", onSelect: () => selectView("retired") },
+            ];
 
   return (
     <div className={`people-screen integration-people-screen ${soulStyles.workspace}`}>
@@ -2541,32 +2601,12 @@ function AffectationPage() {
       {personView.requestedId && !personView.selected && !loading && <div className="ux-list-context"><span>Cette fiche n’est pas disponible dans la liste actuelle.</span><button type="button" onClick={personView.closePerson}>Fermer</button></div>}
       {personView.selected && <GuestArrivalDetailsModal isOpen guest={personView.selected} onClose={personView.closePerson} />}
       {personView.filter && <div className="ux-list-context"><span>{personView.filter === "contact" ? "Premiers contacts à établir" : "Invités sans responsable"}</span><button type="button" onClick={personView.clearFilter}>Afficher tout</button></div>}
-      <FollowupViewNav<ViewTab>
-        current={currentView}
-        onSelect={view => { setExpandedId(null); setCurrentView(view); }}
-        primary={[
-          { id: "my_souls", label: "Mes âmes" },
-          { id: "my_assignments", label: "À contacter", count: myPendingGuests.length },
-        ]}
-        secondary={[
-          ...(canViewCr ? [
-            { id: "unassigned", label: "À affecter", count: unassignedGuests.length },
-            { id: "assignments", label: "Affectations" },
-            { id: "all_souls", label: "Suivi de l’équipe", count: allSoulsCount },
-          ] as const : []),
-          { id: "reminders", label: "Relances WhatsApp" },
-          { id: "completed", label: "Fidélisés", count: completedGuests.length },
-          { id: "retired", label: "Sans suite", count: retiredGuests.length },
-          { id: "stats", label: "Statistiques" },
-        ]}
-      />
+      <FollowupDrawerNav drawers={drawerTabs} subItems={subTabs} />
 
       <FollowupHeading
-        title={viewMeta[currentView].title}
-        description={viewDescription}
+        title={viewTitle[currentView]}
+        count={viewCounts[currentView]}
         onAdd={isIntegrationOrCounselor ? openNewGuest : undefined}
-        onWhatsApp={isIntegrationOrCounselor ? () => handleOpenCrWhatsApp(null) : undefined}
-        onReport={canViewCr ? () => setIsCrModalOpen(true) : undefined}
       />
 
           {typeof window !== "undefined" && isAddModalOpen && createPortal(
@@ -2620,14 +2660,6 @@ function AffectationPage() {
 
       {currentView === 'assignments' ? (
         <section className={shareStyles.workspace} aria-label="Gestion des affectations">
-          <div className={shareStyles.audiencePicker} role="group" aria-label="Vue des affectations">
-            <button type="button" aria-pressed={assignmentSection === "share"} onClick={() => setAssignmentSection("share")} className={`${shareStyles.audienceOption} ${assignmentSection === "share" ? shareStyles.selectedAudience : ""}`}>
-              <Share2 size={17} aria-hidden="true" /> Partager
-            </button>
-            <button type="button" aria-pressed={assignmentSection === "history"} onClick={() => setAssignmentSection("history")} className={`${shareStyles.audienceOption} ${assignmentSection === "history" ? shareStyles.selectedAudience : ""}`}>
-              <CalendarDays size={17} aria-hidden="true" /> Historique
-            </button>
-          </div>
           {assignmentSection === "history" ? (
             churchId && <AssignmentHistory key={churchId} churchId={churchId} canViewTeam={canViewCr} guests={guests} onOpenGuest={setSelectedArrivalGuest} />
           ) : <>

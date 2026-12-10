@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useRef, useState, useMemo, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import NextLink from "next/link";
 import { createPortal } from "react-dom";
 import { 
@@ -15,6 +15,9 @@ import {
 import { supabase } from "@/lib/supabase";
 import { autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, updateGuestRecordAction } from "@/app/actions/auth";
 import { saveCounselorAssignment } from "@/lib/save-counselor-assignment";
+import { assignedCounselorId } from "@/lib/counselor-assignment";
+import { FollowupDrawerNav, FollowupHeading, type DrawerTabItem } from "../affectation/SoulsWorkspace";
+import soulStyles from "../affectation/SoulsWorkspace.module.css";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { PersonButton } from "@/components/experience/PersonPanel";
@@ -353,6 +356,8 @@ function InvitesPage() {
       return s ? JSON.parse(s)?.id || null : null;
     } catch { return null; }
   });
+  const searchParams = useSearchParams();
+  const [counselorFilter, setCounselorFilter] = useState<string>("all");
   const reminderLog = useCounselorWhatsAppReminderLog(churchId);
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -1413,6 +1418,12 @@ function InvitesPage() {
     return (a.firstName || "").localeCompare(b.firstName || "", "fr");
   };
 
+  useEffect(() => {
+    const viewParam = searchParams.get("view");
+    if (viewParam === "families") setCurrentView("families");
+    else if (viewParam === "list") setCurrentView("list");
+  }, [searchParams]);
+
   const filtered = useMemo(() => {
     return guests.filter(g => {
       if (personView.filter === "contact" && (g.appelAbouti || g.fauxNumero || g.neDecrochePas || g.souhaiteEtreContacte === false)) return false;
@@ -1425,15 +1436,20 @@ function InvitesPage() {
         (localChurchFilter === "no" && !g.localChurch);
       const matchesFamily = familyFilter === "all" || 
         (familyFilter === "AUCUNE" ? (!g.famille_disciple || g.famille_disciple === "AUCUNE") : g.famille_disciple === familyFilter);
+      const matchesCounselor = counselorFilter === "all" || (
+        counselorFilter === "unassigned"
+          ? !assignedCounselorId(g, counselors) && (!g.responsible || g.responsible === "Non assigné")
+          : assignedCounselorId(g, counselors) === counselorFilter
+      );
       
       const matchesArrival = arrivalDatesFilter.length === 0 || 
         arrivalDatesFilter.some(d => g.arrivalDate && g.arrivalDate.startsWith(d));
       const matchesPresence = presenceDatesFilter.length === 0 || 
         presenceDatesFilter.some(d => Boolean(g.attendance && g.attendance[d] === true));
 
-      return matchSearch && matchArchived && matchesLocalChurch && matchesFamily && matchesArrival && matchesPresence;
+      return matchSearch && matchArchived && matchesLocalChurch && matchesFamily && matchesCounselor && matchesArrival && matchesPresence;
     }).sort(compareGuestsByArrivalDesc);
-  }, [guests, search, showCorbeille, localChurchFilter, familyFilter, arrivalDatesFilter, arrivalMonth, arrivalYear, presenceDatesFilter, personView.filter, userRole]);
+  }, [guests, search, showCorbeille, localChurchFilter, familyFilter, counselorFilter, counselors, arrivalDatesFilter, arrivalMonth, arrivalYear, presenceDatesFilter, personView.filter, userRole]);
 
   const canModifyInvites = useMemo(() => {
     if (!userRole) return false;
@@ -1579,6 +1595,7 @@ function InvitesPage() {
     setPresenceDatesFilter([]);
     setLocalChurchFilter("all");
     setFamilyFilter("all");
+    setCounselorFilter("all");
     setShowCorbeille(false);
   };
 
@@ -1641,8 +1658,8 @@ function InvitesPage() {
     userRoleClean === "integration_second";
 
   return (
-    <div className={`people-screen integration-people-screen ${viewStyles.page}`}>
-      <PeopleNavigation />
+    <div className={`people-screen integration-people-screen ${isIntegrationOrCounselor ? soulStyles.workspace : viewStyles.page}`}>
+      {!isIntegrationOrCounselor && <PeopleNavigation />}
       {personView.requestedId && !personView.selected && !loading && <div className="ux-list-context"><span>Cette fiche n’est pas disponible dans la liste actuelle.</span><button type="button" onClick={personView.closePerson}>Fermer</button></div>}
       {personView.selected && <GuestArrivalDetailsModal isOpen guest={personView.selected} onClose={personView.closePerson} />}
       {personView.filter && <div className="ux-list-context"><span>{personView.filter === "contact" ? "Premiers contacts à établir" : "Invités sans responsable"}</span><button type="button" onClick={personView.clearFilter}>Afficher tout</button></div>}
@@ -1666,6 +1683,68 @@ function InvitesPage() {
           </span>
         </div>
       )}
+      {isIntegrationOrCounselor ? (
+        <>
+          <FollowupDrawerNav
+            drawers={[
+              { id: "mine", label: "Mon suivi", active: false, href: "/dashboard/affectation?tab=my_assignments" },
+              ...(canViewCr
+                ? [
+                    {
+                      id: "dispatch",
+                      label: "Affectations",
+                      count: guests.filter(g => !g.archived && g.statutAffectation !== "sans_suite" && g.statutAffectation !== "conserve" && !g.assigned_to && (!g.responsible || g.responsible === "Non assigné")).length,
+                      active: false,
+                      href: "/dashboard/affectation?tab=unassigned",
+                    },
+                    { id: "directory", label: "Annuaire", active: true, onSelect: () => setCurrentView("list") },
+                  ]
+                : []),
+              { id: "archive", label: "Clôture", active: false, href: "/dashboard/affectation?tab=reminders" },
+            ]}
+            subItems={[
+              { id: "all_souls", label: "Suivi de l’équipe", active: false, href: "/dashboard/affectation?tab=all_souls" },
+              { id: "list", label: "Tous les invités", active: currentView === "list", onSelect: () => setCurrentView("list") },
+              { id: "families", label: "Par famille", active: currentView === "families", onSelect: () => setCurrentView("families") },
+            ]}
+          />
+          <FollowupHeading
+            title={showCorbeille ? "Corbeille" : currentView === "families" ? "Par famille" : "Tous les invités"}
+            count={`${filtered.length} invité${filtered.length > 1 ? "s" : ""}`}
+            onAdd={canAddOrEditInvites ? () => {
+              setNewGuest({ ...emptyGuestRegistration(), responsible: "Non assigné" });
+              setEditingGuestId(null);
+              setIsAddModalOpen(true);
+            } : undefined}
+            tools={(churchId || canDeleteInvites) ? (
+              <details className="people-tools" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}>
+                <summary>Outils <ChevronDown size={14} /></summary>
+                <div className="people-tools-menu" onClick={event => { const menu = event.currentTarget.closest("details"); menu?.removeAttribute("open"); menu?.querySelector("summary")?.focus(); }}>
+                  {churchId && (
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setIsShareModalOpen(true)}
+                    >
+                      <QrCode size={14} /> Formulaire / QR Code
+                    </button>
+                  )}
+                  {canDeleteInvites && (
+                    <button
+                      type="button"
+                      className={`btn btn-trash-toggle ${showCorbeille ? "active" : ""}`}
+                      onClick={() => setShowCorbeille(!showCorbeille)}
+                    >
+                      <Trash2 size={14} /> {showCorbeille ? "Quitter la corbeille" : `Corbeille${archivedGuests.length > 0 ? ` (${archivedGuests.length})` : ""}`}
+                    </button>
+                  )}
+                </div>
+              </details>
+            ) : undefined}
+          />
+        </>
+      ) : (
+      <>
       <div className={`page-header people-page-header ${viewStyles.header}`}>
         <div>
           <h1 className="page-title">{isConseiller && !canDispatchAll ? "Ajouter un invité" : "Invités"}</h1>
@@ -1674,12 +1753,7 @@ function InvitesPage() {
           </p>
         </div>
         <div className="people-page-actions">
-          {(churchId || canDeleteInvites || canViewCr || isIntegrationOrCounselor) && <details className="people-tools" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}><summary>Plus d’actions <ChevronDown size={14} /></summary><div className="people-tools-menu" onClick={event => { const menu = event.currentTarget.closest("details"); menu?.removeAttribute("open"); menu?.querySelector("summary")?.focus(); }}>
-          {isIntegrationOrCounselor && (
-            <NextLink href="/dashboard/visio?type=integration" className="btn btn-outline">
-              <Video size={14} aria-hidden="true" /> Visio d’équipe
-            </NextLink>
-          )}
+          {(churchId || canDeleteInvites || canViewCr) && <details className="people-tools" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.removeAttribute("open"); event.currentTarget.querySelector("summary")?.focus(); } }}><summary>Plus d’actions <ChevronDown size={14} /></summary><div className="people-tools-menu" onClick={event => { const menu = event.currentTarget.closest("details"); menu?.removeAttribute("open"); menu?.querySelector("summary")?.focus(); }}>
           {churchId && (
             <button 
               className="btn btn-outline" 
@@ -1749,18 +1823,6 @@ function InvitesPage() {
               <span className={viewStyles.tabSubtitle}>{filtered.length} invité{filtered.length > 1 ? "s" : ""} à suivre</span>
             </span>
           </button>
-          {isIntegrationOrCounselor && (
-            <button 
-              onClick={() => setCurrentView('families')}
-              aria-pressed={currentView === 'families'} className={`${viewStyles.tab} ${currentView === 'families' ? viewStyles.tabActive : ''}`}
-            >
-              <span className={viewStyles.tabIcon}><Home size={18} /></span>
-              <span className={viewStyles.tabCopy}>
-                <span className={viewStyles.tabTitle}>Familles</span>
-                <span className={viewStyles.tabSubtitle}>Répartition par famille</span>
-              </span>
-            </button>
-          )}
           <button 
             onClick={() => setCurrentView('stats')}
             aria-pressed={currentView === 'stats'} className={`${viewStyles.tab} ${currentView === 'stats' ? viewStyles.tabActive : ''}`}
@@ -1772,6 +1834,8 @@ function InvitesPage() {
             </span>
           </button>
         </div>
+      )}
+      </>
       )}
 
       {/* Filters in Stats View */}
@@ -1879,8 +1943,8 @@ function InvitesPage() {
             search={search} onSearch={setSearch}
             countLabel={`${filtered.length} invité${filtered.length > 1 ? "s" : ""}`}
             showModes={false}
-            activeCount={Number(arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all") + Number(presenceDatesFilter.length > 0) + Number(localChurchFilter !== "all") + Number(familyFilter !== "all")} onReset={resetAllFilters}
-            period={presenceDatesFilter.length ? `Présences : ${presenceDatesFilter.length} date(s)` : "Présences : toutes les dates"}>
+            activeCount={Number(arrivalDatesFilter.length > 0 || arrivalMonth !== "all" || arrivalYear !== "all") + Number(presenceDatesFilter.length > 0) + Number(localChurchFilter !== "all") + Number(familyFilter !== "all") + Number(counselorFilter !== "all")} onReset={resetAllFilters}
+            period={presenceDatesFilter.length ? `Présences : ${presenceDatesFilter.length} date(s)` : undefined}>
 
           {/* Arrivée Filter */}
           <div className={styles.filterChip} role="group" aria-label="Date d’arrivée">
@@ -1898,7 +1962,7 @@ function InvitesPage() {
 
           {/* Présences Calculation Period Filter */}
           <div className={styles.filterChip} role="group" aria-label="Période des présences">
-            <span className={styles.filterLabel}>👁 Présences</span>
+            <span className={styles.filterLabel}>Présences</span>
             <CustomDatePicker
               size="sm"
               multiple={true}
@@ -1922,7 +1986,7 @@ function InvitesPage() {
 
           {/* Église Locale Filter */}
           <div className={styles.filterChip} role="group" aria-label="Église locale">
-            <span className={styles.filterLabel}>⛪ Église</span>
+            <span className={styles.filterLabel}>Église</span>
             <CustomSelect
               size="sm"
               style={{ width: 135 }}
@@ -1939,7 +2003,7 @@ function InvitesPage() {
 
           {/* Famille Filter */}
           <div className={styles.filterChip} role="group" aria-label="Famille de disciples">
-            <span className={styles.filterLabel}>👥 Famille</span>
+            <span className={styles.filterLabel}>Famille</span>
             <CustomSelect
               size="sm"
               style={{ width: 145 }}
@@ -1948,11 +2012,29 @@ function InvitesPage() {
               searchable={availableFamilies.length >= 8}
               options={[
                 { value: "all", label: "Toutes familles" },
-                { value: "AUCUNE", label: "AUCUNE (Non affectée)" },
+                { value: "AUCUNE", label: "Sans famille" },
                 ...availableFamilies.map(fam => ({ value: fam, label: fam }))
               ]}
             />
           </div>
+
+          {isIntegrationOrCounselor && counselors.length > 0 && (
+            <div className={styles.filterChip} role="group" aria-label="Conseiller">
+              <span className={styles.filterLabel}>Conseiller</span>
+              <CustomSelect
+                size="sm"
+                style={{ minWidth: 165 }}
+                value={counselorFilter}
+                onChange={setCounselorFilter}
+                searchable={counselors.length >= 6}
+                options={[
+                  { value: "all", label: "Tous les conseillers" },
+                  { value: "unassigned", label: "À affecter" },
+                  ...counselors.map(c => ({ value: c.id, label: c.display_name }))
+                ]}
+              />
+            </div>
+          )}
 
           
           </PeopleListToolbar>

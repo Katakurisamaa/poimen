@@ -33,16 +33,19 @@
 .railContext { display: flex; align-items: center; gap: 9px; padding: 22px 14px; font-size: 12px; color: var(--ux-muted); overflow-wrap: anywhere; }
 .rail > nav { flex: 1; overflow-y: auto; }
 .navCaption { display: block; padding: 18px 14px 9px; color: var(--ux-muted); font-size: 12px; font-weight: 650; letter-spacing: .15em; }
+.navDivider { height: 1px; border: 0; background: var(--ux-line); margin: 12px 10px; opacity: 0.7; }
 .navLink { display: flex; align-items: center; gap: 12px; min-height: 47px; margin-bottom: 5px; border-radius: 11px; padding: 12px 14px; color: var(--ux-muted); font-size: 13px; border: 1px solid transparent; }
 .navLink:hover { background: var(--bg); color: var(--cream); }
 .navLink.selected { color: var(--cream); background: var(--gold-glow); border-color: color-mix(in srgb, var(--gold) 22%, transparent); font-weight: 650; }
 .navLink.selected svg { color: var(--gold); }
 .navLink small { display: block; margin-top: 3px; font-weight: 400; font-size: 12.5px; color: var(--ux-muted); }
-.railAccount { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--ux-line); padding-top: 16px; margin-top: 12px; }
-.railAccount > div { flex: 1; min-width: 0; }
-.railAccount strong { display: block; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
-.railAccount small { display: block; font-size: 12.5px; color: var(--ux-muted); }
-.railAccount .iconButton { width: 34px; }
+.railAccount { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--ux-line); padding-top: 14px; margin-top: 12px; }
+.railProfileLink { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px; margin: -6px 0 -6px -6px; border-radius: 11px; color: inherit; transition: background-color 0.16s ease; }
+.railProfileLink:hover, .railProfileLinkActive { background: var(--bg); }
+.railProfileLink > div { flex: 1; min-width: 0; }
+.railAccount strong { display: block; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.railAccount small { display: block; font-size: 12px; color: var(--ux-muted); }
+.railAccount .iconButton { width: 36px; height: 36px; }
 .bottomNav { display: none; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 82px; padding: 12px 140px 12px 36px; background: var(--surface-solid); border-bottom: 1px solid var(--ux-line); }
 .contextButton { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 10px 6px 0; border: 0; border-radius: 10px; color: var(--cream); background: transparent; text-align: left; }

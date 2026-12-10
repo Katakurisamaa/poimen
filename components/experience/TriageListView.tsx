@@ -205,12 +205,12 @@ export default function TriageListView({
           {mode === "reminders" && "Aucune relance à afficher"}
         </h3>
         <p className={styles.emptySubtitle}>
-          {mode === "unassigned" && "Tous les nouveaux arrivants ont déjà été attribués à un conseiller de l'équipe."}
-          {mode === "my_assignments" && "Les nouvelles personnes qui vous seront confiées apparaîtront ici."}
-          {mode === "completed" && "Les personnes dont le conseiller a terminé le suivi apparaîtront ici et seront comptées parmi les personnes fidélisées."}
-          {mode === "retired" && "Les personnes retirées suite à un premier contact sans suite apparaîtront ici avec leur rapport de clôture."}
-          {mode === "all_guests" && "Aucune personne ne correspond à vos filtres ou aucun invité n'a encore été enregistré."}
-          {mode === "reminders" && "Les personnes affectées et encore en suivi apparaîtront ici. La dernière relance vous aidera à choisir le bon moment."}
+          {mode === "unassigned" && "Tous les nouveaux arrivants sont affectés."}
+          {mode === "my_assignments" && "Aucun premier contact en attente."}
+          {mode === "completed" && "Aucun suivi terminé."}
+          {mode === "retired" && "Aucun dossier clôturé."}
+          {mode === "all_guests" && "Aucun invité pour ces critères."}
+          {mode === "reminders" && "Aucune relance en attente."}
         </p>
       </div>
     );
@@ -310,13 +310,9 @@ export default function TriageListView({
                   </div>
                     {(mode === "all_guests" || mode === "reminders") && (
                       <div className={styles.directoryBadges}>
-                        {g.famille_disciple && g.famille_disciple !== "AUCUNE" ? (
+                        {g.famille_disciple && g.famille_disciple !== "AUCUNE" && (
                           <span className={styles.badgeFamily}>
                             <Home size={12} /> {g.famille_disciple}
-                          </span>
-                        ) : (
-                          <span className={styles.badgeNoFamily}>
-                            <Home size={12} /> Sans famille
                           </span>
                         )}
                         {(() => {
@@ -326,11 +322,11 @@ export default function TriageListView({
                           const counselorFirstName = counselorName ? counselorName.trim().split(" ")[0] : "";
                           return counselorFirstName ? (
                             <span className={styles.badgeCounselor} title={`Conseiller : ${counselorName}`}>
-                              <UserCheck size={12} /> <span>Conseiller · {counselorFirstName}</span>
+                              <UserCheck size={12} /> <span>{counselorFirstName}</span>
                             </span>
                           ) : (
                             <span className={styles.badgeUnassigned}>
-                              <UserPlus size={12} /> Non assigné(e)
+                              <UserPlus size={12} /> À affecter
                             </span>
                           );
                         })()}
@@ -518,32 +514,21 @@ export default function TriageListView({
                       }));
                       return (
                         <>
-                          <span
-                            className={styles.whatsappReminderStatus}
-                            style={!reminderHistoryAvailable || !lastReminder
-                              ? { color: "var(--muted)", borderColor: "var(--border)", background: "var(--bg)" }
-                              : undefined}
-                          >
-                            {!reminderHistoryAvailable
-                              ? "Historique des relances indisponible"
-                              : lastReminder
-                              ? `Dernière relance : ${formatReminderTimestamp(lastReminder)}${lastReminderActor ? ` · ${lastReminderActor}` : ""}`
-                              : "Aucune relance enregistrée"}
-                          </span>
+                          {reminderHistoryAvailable && lastReminder && (
+                            <span className={styles.whatsappReminderStatus}>
+                              Relancé le {formatReminderTimestamp(lastReminder)}{lastReminderActor ? ` · ${lastReminderActor}` : ""}
+                            </span>
+                          )}
                           {readiness.eligible ? (
                             <button
                               type="button"
                               className={styles.btnWhatsAppCr}
                               onClick={() => onNotifyCounselorWhatsApp(g, c, "reminder")}
-                              title="Préparer une nouvelle relance WhatsApp pour le conseiller"
+                              title="Préparer une relance WhatsApp"
                             >
-                              <MessageSquare size={14} /> Préparer une relance
+                              <MessageSquare size={14} /> Relancer
                             </button>
-                          ) : (
-                            <span className={styles.whatsappReminderStatus} title={readiness.reason}>
-                              {readiness.reason}
-                            </span>
-                          )}
+                          ) : null}
                         </>
                       );
                     })()}

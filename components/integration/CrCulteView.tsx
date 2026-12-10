@@ -18,6 +18,7 @@ import "@/app/dashboard/experience.css";
 import styles from "@/app/cr-culte/CrCulte.module.css";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
+import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
 
 interface CRCulteData {
   id?: string;
@@ -426,14 +427,13 @@ Bénédictions ✨❤️`;
         </div>
       )}
 
+      {(isDashboardChild || hasSession) && <IntegrationSubNav group="reports" />}
+
       {/* Page Header */}
       <header className={styles.pageHeader}>
         <h1 className="page-title">
           Compte rendu de culte
         </h1>
-        <p className={styles.pageSubtitle}>
-          Rapport hebdomadaire des dimanches
-        </p>
       </header>
 
       {/* Tab Switcher */}

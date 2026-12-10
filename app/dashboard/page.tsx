@@ -488,10 +488,28 @@ export default function DashboardPage() {
         const isNeDec = guest.ne_decroche_pas === true || /\[NE_DECROCHE_PAS\]/i.test(guest.commentaire_suivi || "");
         return !guest.appel_abouti && !isFaux && !isNeDec && guest.souhaite_etre_contacte !== false;
       });
+      const integrationUnassigned = invites.filter((guest: any) => {
+        if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve") return false;
+        const hasResp = Boolean(guest.assigned_to || (guest.responsible && guest.responsible !== "Non assigné" && guest.responsible.trim() !== ""));
+        return !hasResp;
+      });
+      const integrationMyPending = invites.filter((guest: any) => {
+        const isMine = guest.assigned_to === userInfo?.id || (!guest.assigned_to && userNameStr && guest.responsible === userNameStr);
+        if (!isMine) return false;
+        if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve") return false;
+        return guest.statut_affectation === "en_attente_contact" || !guest.appel_abouti;
+      });
+      const integrationReminders = invites.filter((guest: any) => {
+        if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve" || guest.suivi_termine || guest.appel_abouti) return false;
+        return Boolean(guest.assigned_to || (guest.responsible && guest.responsible !== "Non assigné" && guest.responsible.trim() !== ""));
+      });
       setToday({
         status: iErr ? "error" : "ready",
-        pending: pendingContacts.length,
-        unassigned: invites.filter((guest: any) => isIntegrationSpace ? !guest.assigned_to : !guest.responsible || guest.responsible === "Non assigné").length,
+        pending: isIntegrationSpace ? integrationMyPending.length : pendingContacts.length,
+        unassigned: isIntegrationSpace
+          ? integrationUnassigned.length
+          : invites.filter((guest: any) => !guest.responsible || guest.responsible === "Non assigné").length,
+        reminders: integrationReminders.length,
         contacts: pendingContacts.slice(0, 3).map((guest: any) => ({ id: guest.id, name: [guest.first_name, guest.last_name].filter(Boolean).join(" ") })),
       });
       const { data: evangs, error: eErr } = eQuery ? await eQuery : { data: [], error: null };
@@ -1673,30 +1691,28 @@ export default function DashboardPage() {
           <div style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600 }}>{dateStr}</div>
           <h2 className="page-title" style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             Bonjour, {userInfo ? userInfo.firstName : "Utilisateur"}
-            <span className="badge badge-gold" style={{ fontSize: 12, padding: "4px 10px" }}>
-              {(() => {
-                const r = (userInfo?.role || "").toLowerCase().trim();
-                if (r === "integration_responsable") return "Responsable";
-                if (r === "integration_second") return "Second";
-                if (r === "integration_conseiller") return "Conseiller";
-                return userInfo?.role || "Membre";
-              })()}
-            </span>
+            {!isIntegration && (
+              <span className="badge badge-gold" style={{ fontSize: 12, padding: "4px 10px" }}>
+                {userInfo?.role || "Membre"}
+              </span>
+            )}
           </h2>
         </div>
 
         {isIntegration && (
           <button
             className="btn btn-primary"
-            onClick={() => window.location.href = "/dashboard/planning-integration"}
+            onClick={() => window.location.href = "/dashboard/invites?new=1"}
           >
-            <Calendar size={16} /> Planning du mois
+            <Plus size={16} /> Nouvel invité
           </button>
         )}
       </div>
 
       <TodayActions data={today} upcoming={activitiesList.find(activity => activity.upcoming)} onRetry={() => void fetchCounts()} />
 
+      {!isIntegration && (
+      <>
       <details className="ux-overview"><summary>Vue d’ensemble et statistiques <span>Consulter les indicateurs</span></summary><div className="ux-overview-content">
       {/* Stat Cards */}
       <div className="bento bento-4 d1">
@@ -1931,6 +1947,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { createIntegrationTeamMember, deactivateIntegrationTeamMember, listInteg
 import { getActiveUserInfo } from "@/lib/client-session";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
+import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
 import styles from "./Equipe.module.css";
 
 const NEW_ROLE_OPTIONS = [
@@ -342,6 +343,7 @@ export default function IntegrationTeamPage() {
           .integration-team-table tbody td:last-child { justify-content: flex-end; border-bottom: 0; }
         }
       `}</style>
+      <IntegrationSubNav group="operations" />
       <header className={styles.header}>
         <h1 className="page-title">Équipe d’intégration</h1>
         <button type="button" className="btn btn-primary" onClick={() => setIsAdding(true)}>

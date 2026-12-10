@@ -73,6 +73,8 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
       </span>
     </Link>;
   });
+  const hasProfileInNav = [...primary, ...secondary].some(item => item.href === "/dashboard/profil");
+  const isProfileActive = pathname === "/dashboard/profil";
   const signOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
@@ -88,8 +90,17 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
     <aside className={`${styles.rail} ${styles.ui}`} aria-label="Navigation principale">
       <Link className={styles.brandLink} href={primary[0]?.href || "/dashboard/affectation"} aria-label="Poimén — accueil de votre espace"><PoimenLogo decorative /></Link>
       <div className={styles.railContext}><Church size={17} /><span>{workspace.churchName}</span></div>
-      <nav><span className={styles.navCaption}>Au quotidien</span>{links(primary)}<span className={styles.navCaption}>Votre espace</span>{links(secondary)}</nav>
-      <div className={styles.railAccount}><span className={styles.avatar}>{workspace.name.split(" ").map(part => part[0]).slice(0, 2).join("") || "P"}</span><div><strong>{workspace.name || "Mon compte"}</strong><small>{roleLabel(workspace.role)}</small></div><button type="button" className={styles.iconButton} aria-label="Se déconnecter" disabled={signingOut} onClick={() => void signOut()}><LogOut size={18} /></button></div>
+      <nav>
+        {links(primary)}
+        {secondary.length > 0 && <><hr className={styles.navDivider} />{links(secondary)}</>}
+      </nav>
+      <div className={styles.railAccount}>
+        <Link href="/dashboard/profil" className={`${styles.railProfileLink} ${isProfileActive ? styles.railProfileLinkActive : ""}`} aria-current={isProfileActive ? "page" : undefined} title="Mon profil">
+          <span className={styles.avatar}>{workspace.name.split(" ").map(part => part[0]).slice(0, 2).join("") || "P"}</span>
+          <div><strong>{workspace.name || "Mon compte"}</strong><small>{roleLabel(workspace.role)}</small></div>
+        </Link>
+        <button type="button" className={styles.iconButton} aria-label="Se déconnecter" disabled={signingOut} onClick={() => void signOut()}><LogOut size={18} /></button>
+      </div>
     </aside>
     <nav className={`${styles.bottomNav} ${styles.ui}`} aria-label="Navigation principale mobile">
       {primary.map(item => {
@@ -123,12 +134,17 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
           </Link>
         );
       })}
-      <button type="button" className={open || secondary.some(active) ? styles.selected : ""} aria-label="Plus de rubriques" aria-haspopup="dialog" aria-expanded={open} onClick={() => setMoreOpen(true)}><MoreHorizontal size={22} /><span>Plus</span></button>
+      <button type="button" className={open || secondary.some(active) || (!hasProfileInNav && isProfileActive) ? styles.selected : ""} aria-label="Plus de rubriques" aria-haspopup="dialog" aria-expanded={open} onClick={() => setMoreOpen(true)}><MoreHorizontal size={22} /><span>Plus</span></button>
     </nav>
     <dialog ref={dialogRef} className={`${styles.menuDialog} ${styles.ui}`} aria-labelledby="more-title" onCancel={event => { event.preventDefault(); close(); }}>
       <PoimenLogo />
-      <div className={styles.sectionHeading}><h2 id="more-title">Toutes les rubriques</h2><button type="button" className={styles.iconButton} aria-label="Fermer le menu" onClick={close} autoFocus><X size={20} /></button></div>
-      <nav aria-label="Toutes les rubriques">{links(primary, true)}<hr />{links(secondary, true)}</nav>
+      <div className={styles.sectionHeading}><h2 id="more-title">Menu</h2><button type="button" className={styles.iconButton} aria-label="Fermer le menu" onClick={close} autoFocus><X size={20} /></button></div>
+      <nav aria-label="Toutes les rubriques">
+        {links(primary, true)}
+        <hr />
+        {links(secondary, true)}
+        {!hasProfileInNav && links([{ label: "Mon profil", href: "/dashboard/profil", icon: "profile", description: "Compte et préférences" }], true)}
+      </nav>
       <button type="button" className={styles.secondary} disabled={signingOut} onClick={() => void signOut()}><LogOut size={17} />{signingOut ? "Déconnexion…" : "Se déconnecter"}</button>
     </dialog>
   </>;
