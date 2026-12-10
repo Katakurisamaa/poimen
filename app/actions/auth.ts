@@ -9,6 +9,7 @@ import { createClient as createServerClient } from "@/lib/supabase-server";
 import { SUPER_ADMIN_EMAIL, inferContextType, normalizeFamilyRole } from "@/lib/auth-contexts";
 import { isUuid, isFamilyLeader, validTeamInput, validObservationMemberInput } from "@/lib/security-validation";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
+import { isAssignmentDate, type AssignmentHistoryEntry, type AssignmentHistoryScope } from "@/lib/assignment-history";
 
 type ResolvedAccess = {
   role: string;
@@ -1722,6 +1723,62 @@ export async function getIntegrationInvites(churchId: string) {
   return { success: true, invites: data || [], canDispatchAll: hasDispatchAll || isLeader };
 }
 
+export async function listIntegrationAssignmentHistory(params: {
+  churchId: string;
+  fromDate: string;
+  throughDate: string;
+  scope: AssignmentHistoryScope;
+}) {
+  const { churchId, fromDate, throughDate, scope } = params;
+  if (!isAssignmentDate(fromDate) || !isAssignmentDate(throughDate) || fromDate > throughDate) {
+    return { success: false, error: "Choisissez une période valide." } as const;
+  }
+  if (scope !== "mine" && scope !== "team") return { success: false, error: "Vue invalide." } as const;
+
+  const permission = await assertCanReadIntegrationTeam(churchId);
+  if (!permission.ok || !permission.user) return { success: false, error: permission.error || "Accès indisponible." } as const;
+
+  const supabase = await getServiceSupabase();
+  if (scope === "team" && permission.user.email?.toLowerCase().trim() !== SUPER_ADMIN_EMAIL) {
+    const { data: contexts, error } = await supabase.from("user_contexts")
+      .select("role, metadata")
+      .eq("user_id", permission.user.id)
+      .eq("church_id", churchId)
+      .eq("context_type", "integration")
+      .eq("active", true);
+    if (error || !contexts?.some(context => ["integration_responsable", "integration_second"].includes(context.role) || context.metadata?.can_dispatch_all === true)) {
+      return { success: false, error: "Vous n’avez pas accès à l’historique de l’équipe." } as const;
+    }
+  }
+
+  const entries: AssignmentHistoryEntry[] = [];
+  const pageSize = 500;
+  let before: AssignmentHistoryEntry | undefined;
+  for (;;) {
+    const { data, error } = await supabase.rpc("get_integration_assignment_history", {
+      p_church_id: churchId,
+      p_from_date: fromDate,
+      p_through_date: throughDate,
+      p_actor_id: scope === "mine" ? permission.user.id : null,
+      p_before_at: before?.assigned_at ?? null,
+      p_before_id: before?.id ?? null,
+    }).order("assigned_at", { ascending: false }).order("id", { ascending: false }).limit(pageSize);
+    if (error) {
+      return {
+        success: false,
+        error: error.code === "PGRST202"
+          ? "L’historique sera disponible après la mise à jour de la base de données."
+          : "Impossible de charger l’historique des affectations.",
+      } as const;
+    }
+    const page = (data || []) as AssignmentHistoryEntry[];
+    entries.push(...page);
+    if (page.length < pageSize) break;
+    before = page[page.length - 1];
+  }
+  return { success: true, entries } as const;
+}
+
 /**
  * Returns an anonymous monthly integration summary for the pastoral dashboard.
 /**
@@ -2130,34 +2187,25 @@ export async function assignCounselorToGuest(params: {
     respName = "Non assigné";
   }
 
-  const updatePayload: Record<string, any> = { 
-    assigned_to: params.counselorId,
-    statut_affectation: params.counselorId ? "en_attente_contact" : "a_affecter",
-    responsible: respName
-  };
+  const { data: assignedAt, error: saveError } = await supabase.rpc("save_integration_assignment", {
+    p_church_id: params.churchId,
+    p_guest_id: params.guestId,
+    p_counselor_id: params.counselorId,
+    p_counselor_name: respName,
+    p_actor_id: user.id,
+  });
 
-  const { error: updateError } = await supabase
-    .from("invites")
-    .update(updatePayload)
-    .eq("id", params.guestId)
-    .eq("church_id", params.churchId);
+  if (saveError) {
+    if (saveError.code !== "PGRST202") return { success: false, error: saveError.message };
 
-  if (updateError) {
-    // If statut_affectation column is missing before SQL patch, fallback to payload without it
-    if (updateError.message.includes("statut_affectation")) {
-      const fallbackPayload: Record<string, any> = { 
-        assigned_to: params.counselorId,
-        responsible: respName 
-      };
-      const { error: fbErr } = await supabase
-        .from("invites")
-        .update(fallbackPayload)
-        .eq("id", params.guestId)
-        .eq("church_id", params.churchId);
-      if (fbErr) return { success: false, error: fbErr.message };
-    } else {
-      return { success: false, error: updateError.message };
-    }
+    // Keep existing installations usable while the history migration is being rolled out.
+    const assignment = { assigned_to: params.counselorId, responsible: respName };
+    const updateInvite = (values: typeof assignment & { statut_affectation?: string }) => supabase
+      .from("invites").update(values).eq("id", params.guestId).eq("church_id", params.churchId);
+
+    let { error } = await updateInvite({ ...assignment, statut_affectation: params.counselorId ? "en_attente_contact" : "a_affecter" });
+    if (error?.message.includes("statut_affectation")) ({ error } = await updateInvite(assignment));
+    if (error) return { success: false, error: error.message };
   }
 
   // Enregistrement de la notification pour le conseiller (non-bloquant)
@@ -2187,7 +2235,7 @@ export async function assignCounselorToGuest(params: {
     }
   }
 
-  return { success: true, responsible: respName };
+  return { success: true, responsible: respName, assignedAt: typeof assignedAt === "string" ? assignedAt : undefined };
 }
 
 export interface ConserveGuestPayload {

@@ -1,0 +1,92 @@
+.history {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.periods,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.periods button {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: 650 14px/1.35 var(--font-body), sans-serif;
+  cursor: pointer;
+}
+
+.periods button:hover { border-color: var(--gold); }
+.periods button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold-glow);
+  color: var(--cream);
+}
+
+.toolbar { justify-content: space-between; gap: 12px; }
+.counselorFilter { width: min(100%, 290px); }
+
+.summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-inline: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary:empty { display: none; }
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 13px 16px;
+}
+
+.entry + .entry { border-top: 1px solid var(--border); }
+.person, .timestamp { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.person { flex: 1 1 175px; color: var(--cream); }
+.timestamp { flex: 0 1 155px; color: var(--cream); font-size: 13px; font-variant-numeric: tabular-nums; }
+.person span, .timestamp span { color: var(--muted); font-size: 13px; }
+.entry button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  color: var(--cream-dim);
+  text-align: center;
+}
+
+.empty p { margin: 0; }
+.more { justify-self: center; min-height: 44px; }
+
+@media (max-width: 620px) {
+  .counselorFilter { width: 100%; }
+  .person { flex-basis: 100%; }
+  .timestamp { flex: 1 1 116px; }
+}

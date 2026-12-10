@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useCallback, useState, useRef, useEffect, useId, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check, Search, X } from "lucide-react";
 import styles from "./CustomSelect.module.css";
@@ -57,6 +57,8 @@ export default function CustomSelect({
     maxHeight: 320,
     placement: "down",
   });
+  const popupId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -72,7 +74,7 @@ export default function CustomSelect({
   }, []);
 
   // Calculate dropdown positioning relative to trigger with smart upward flipping
-  const updatePosition = () => {
+  const updatePosition = useCallback(() => {
     if (wrapperRef.current && !isMobile) {
       const rect = wrapperRef.current.getBoundingClientRect();
 
@@ -107,7 +109,7 @@ export default function CustomSelect({
         placement: openUpward ? "up" : "down",
       });
     }
-  };
+  }, [isMobile, size]);
 
   const toggleOpen = () => {
     if (disabled) return;
@@ -128,15 +130,21 @@ export default function CustomSelect({
         window.removeEventListener("resize", handleScrollOrResize);
       };
     }
-  }, [open, isMobile]);
+  }, [open, updatePosition]);
 
   // Handle outside click, touch & escape key
   useEffect(() => {
     if (!open) return;
 
+    const option = dropdownRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+      || dropdownRef.current?.querySelector<HTMLButtonElement>('[role="option"]');
+    const initialFocus = (!isMobile && searchInputRef.current) || option;
+    initialFocus?.focus();
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus({ preventScroll: true });
       }
     };
 
@@ -161,7 +169,7 @@ export default function CustomSelect({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("touchstart", handleClickOutside);
     };
-  }, [open]);
+  }, [open, isMobile]);
 
   // Find active option
   const selectedOption = useMemo(() => {
@@ -184,21 +192,50 @@ export default function CustomSelect({
   }, [options, search]);
 
   const handleSelect = (val: string) => {
+    triggerRef.current?.focus({ preventScroll: true });
     onChange(val);
     setOpen(false);
     setSearch("");
+  };
+
+  const handlePopupKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Tab") {
+      const controls = event.currentTarget.querySelectorAll<HTMLElement>("input, button:not([disabled])");
+      const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
+      if (event.target === boundary) {
+        setOpen(false);
+        triggerRef.current?.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    const { key } = event;
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
+    if (event.target === searchInputRef.current && key !== "ArrowDown") return;
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+    if (!items.length) return;
+
+    event.preventDefault();
+    const current = items.findIndex(item => item === event.target);
+    const last = items.length - 1;
+    if (key === "Home") items[0].focus();
+    else if (key === "End") items[last].focus();
+    else if (key === "ArrowDown") items[Math.min(current + 1, last)].focus();
+    else items[Math.max(current - 1, 0)].focus();
   };
 
   return (
     <div className={`${styles.wrapper} ${className || ""}`} style={style} ref={wrapperRef}>
       {/* Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={toggleOpen}
         className={`${styles.trigger} ${size === "sm" ? styles.triggerSm : ""} ${open ? styles.triggerActive : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? popupId : undefined}
         aria-label={ariaLabel || placeholder}
       >
         <div className={styles.triggerContent}>
@@ -218,6 +255,8 @@ export default function CustomSelect({
 
           <div
             ref={dropdownRef}
+            id={popupId}
+            onKeyDown={handlePopupKeyDown}
             className={`${styles.dropdown} ${size === "sm" ? styles.dropdownSm : ""} ${dropdownPos.placement === "up" ? styles.dropdownUp : ""} ${isMobile ? styles.dropdownMobile : ""}`}
             style={!isMobile ? {
               position: "fixed",
@@ -231,6 +270,7 @@ export default function CustomSelect({
                 : { top: dropdownPos.top, bottom: "auto" }),
             } : { zIndex: 99999 }}
             role="listbox"
+            aria-label={ariaLabel || placeholder}
           >
             {isMobile && <div className={styles.dragHandle} />}
 

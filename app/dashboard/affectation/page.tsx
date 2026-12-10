@@ -19,6 +19,7 @@ import {
 } from "@/app/actions/auth";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
+import { getAssignmentPeriod, isAssignmentDate, type AssignmentShareDateBasis } from "@/lib/assignment-history";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
 import { FAMILY_SERVICE_FAMILIES } from "@/lib/family-service-families";
 import { PersonButton } from "@/components/experience/PersonPanel";
@@ -31,6 +32,8 @@ import styles from "./Affectation.module.css";
 import soulStyles from "./SoulsWorkspace.module.css";
 import { FollowupHeading, FollowupViewNav, SoulListEmpty, SoulListRow } from "./SoulsWorkspace";
 import shareStyles from "./AssignmentSharing.module.css";
+import AssignmentPreview from "./AssignmentPreview";
+import AssignmentHistory from "./AssignmentHistory";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import GuestRegistrationFields, { emptyGuestRegistration } from "@/components/invites/GuestRegistrationFields";
 import formStyles from "@/components/invites/GuestRegistrationFields.module.css";
@@ -95,6 +98,8 @@ const getDefaultAssignmentShareStartDate = () => {
   const year = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
   return `${year}-04-01`;
 };
+
+type AssignmentShareDates = { day: string; start: string; end: string };
 
 const formatCounselorNames = (names: string[]) => {
   if (names.length <= 1) return names[0] || "aucun conseiller";
@@ -316,14 +321,19 @@ function AffectationPage() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [currentView, setCurrentView] = useState<ViewTab>('my_souls');
+  const [assignmentSection, setAssignmentSection] = useState<"history" | "share">("share");
   const [assignmentShareMode, setAssignmentShareMode] = useState<"date" | "range">("date");
   const [shareAudience, setShareAudience] = useState<"counselors" | "family">("counselors");
-  const [assignmentShareArrivalDate, setAssignmentShareArrivalDate] = useState("");
-  const [assignmentShareStartDate, setAssignmentShareStartDate] = useState(getDefaultAssignmentShareStartDate);
-  const [assignmentShareEndDate, setAssignmentShareEndDate] = useState(() => getLocalDateKey(new Date()));
-  const [assignmentShareUrl, setAssignmentShareUrl] = useState("");
-  const [assignmentShareExpiresAt, setAssignmentShareExpiresAt] = useState("");
-  const [assignmentShareError, setAssignmentShareError] = useState("");
+  const [assignmentDateBasis, setAssignmentDateBasis] = useState<AssignmentShareDateBasis>("arrival");
+  const [shareMyAssignments, setShareMyAssignments] = useState(false);
+  const [assignmentShareDates, setAssignmentShareDates] = useState<Record<AssignmentShareDateBasis, AssignmentShareDates>>(() => ({
+    arrival: { day: "", start: getDefaultAssignmentShareStartDate(), end: getLocalDateKey(new Date()) },
+    assignment: { day: "", start: "", end: "" },
+  }));
+  const [assignmentLink, setAssignmentLink] = useState<{ key: string; url?: string; expiresAt?: string; error?: string } | null>(null);
+  const activeAssignmentShare = useRef("");
+  const [assignmentPreview, setAssignmentPreview] = useState<{ key: string; guests?: Guest[]; error?: string } | null>(null);
+  const [assignmentPreviewRevision, setAssignmentPreviewRevision] = useState(0);
   const [isCreatingAssignmentShare, setIsCreatingAssignmentShare] = useState(false);
   const [familyServiceShareDate, setFamilyServiceShareDate] = useState(getDefaultServiceSundayDate);
   const [familyServiceShareFamilyName, setFamilyServiceShareFamilyName] = useState("");
@@ -332,8 +342,12 @@ function AffectationPage() {
   const [familyServiceShareError, setFamilyServiceShareError] = useState("");
   const [isCreatingFamilyServiceShare, setIsCreatingFamilyServiceShare] = useState(false);
   const [familyServiceHiddenGuestIds, setFamilyServiceHiddenGuestIds] = useState<string[]>([]);
-  const assignmentShareFromDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareStartDate;
-  const assignmentShareThroughDate = assignmentShareMode === "date" ? assignmentShareArrivalDate : assignmentShareEndDate;
+  const dates = assignmentShareDates[assignmentDateBasis];
+  const assignmentShareFromDate = assignmentShareMode === "date" ? dates.day : dates.start;
+  const assignmentShareThroughDate = assignmentShareMode === "date" ? dates.day : dates.end;
+  const assignmentDateLabel = assignmentDateBasis === "assignment" ? "Date d’affectation" : "Date d’arrivée";
+  const assignmentDateSubject = assignmentDateBasis === "assignment" ? "d’affectation" : "d’arrivée";
+  const assignmentShareOnlyMine = assignmentDateBasis === "assignment" && shareMyAssignments;
   const isMySouls = currentView === "my_souls";
 
   const viewMeta: Record<ViewTab, { title: string; subtitle: string }> = {
@@ -355,7 +369,7 @@ function AffectationPage() {
     },
     assignments: {
       title: "Affectations",
-      subtitle: "Préparez un lien pour les conseillers ou la famille de service."
+      subtitle: "Consultez vos affectations ou préparez un lien de partage."
     },
     reminders: {
       title: "Relances WhatsApp",
@@ -476,6 +490,73 @@ function AffectationPage() {
   });
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState<Guest[]>([]);
+
+  const hasAssignmentShareDates = isAssignmentDate(assignmentShareFromDate) && isAssignmentDate(assignmentShareThroughDate) && assignmentShareFromDate <= assignmentShareThroughDate;
+  const assignmentShareKey = `${churchId}/${userId}/${assignmentDateBasis}/${assignmentShareFromDate}/${assignmentShareThroughDate}/${assignmentShareOnlyMine}`;
+  const previewKey = `${assignmentShareKey}/${assignmentPreviewRevision}`;
+  const sharingAssignments = currentView === "assignments" && assignmentSection === "share" && shareAudience === "counselors";
+  const currentPreview = assignmentPreview?.key === previewKey ? assignmentPreview : null;
+  const currentLink = assignmentLink?.key === assignmentShareKey ? assignmentLink : null;
+  const assignmentShareUrl = currentLink?.url ?? "";
+  const assignmentShareExpiresAt = currentLink?.expiresAt ?? "";
+  const assignmentShareError = currentLink?.error ?? "";
+  const assignmentPreviewLoading = hasAssignmentShareDates && (!currentPreview || (!currentPreview.guests && !currentPreview.error && loading));
+
+  useEffect(() => {
+    if (!sharingAssignments) return;
+    activeAssignmentShare.current = assignmentShareKey;
+    const refresh = () => setAssignmentPreviewRevision(value => value + 1);
+    window.addEventListener("poimen:soul-updated", refresh);
+    return () => {
+      activeAssignmentShare.current = "";
+      window.removeEventListener("poimen:soul-updated", refresh);
+    };
+  }, [assignmentShareKey, sharingAssignments]);
+
+  useEffect(() => {
+    if (!churchId || !sharingAssignments || !hasAssignmentShareDates) return;
+    let active = true;
+
+    async function loadPreview() {
+      const results: Guest[] = [];
+      const pageSize = 500;
+      let afterId: string | undefined;
+      while (active) {
+        const query = supabase.rpc("preview_assignment_share", {
+          p_church_id: churchId,
+          p_start_date: assignmentShareFromDate,
+          p_end_date: assignmentShareThroughDate,
+          p_date_basis: assignmentDateBasis,
+          p_only_mine: assignmentShareOnlyMine,
+        }).order("id").limit(pageSize);
+        const { data, error } = await (afterId ? query.gt("id", afterId) : query);
+        if (!active) return;
+        if (error) {
+          if (error.code === "PGRST202" && assignmentDateBasis === "arrival") {
+            setAssignmentPreview({ key: previewKey });
+            return;
+          }
+          if (error.code === "PGRST202") {
+            setAssignmentPreview({ key: previewKey, error: "Le partage par date d’affectation sera disponible après la mise à jour de la base de données." });
+            return;
+          }
+          throw error;
+        }
+        const page = data || [];
+        results.push(...page.map(mapDbGuestToGuest));
+        if (page.length < pageSize) {
+          setAssignmentPreview({ key: previewKey, guests: results });
+          return;
+        }
+        afterId = page[page.length - 1].id;
+      }
+    }
+
+    void loadPreview().catch(() => {
+      if (active) setAssignmentPreview({ key: previewKey, error: "Impossible de charger l’aperçu des affectations." });
+    });
+    return () => { active = false; };
+  }, [assignmentDateBasis, assignmentShareOnlyMine, assignmentShareFromDate, assignmentShareThroughDate, churchId, hasAssignmentShareDates, previewKey, sharingAssignments]);
 
   useEffect(() => {
     if (!churchId) return;
@@ -649,16 +730,26 @@ function AffectationPage() {
     return null;
   };
 
-  const handleCreateAssignmentShare = async () => {
-    if (!churchId || !assignmentShareFromDate || !assignmentShareThroughDate || isCreatingAssignmentShare) return;
-    if (assignmentShareFromDate > assignmentShareThroughDate) {
-      setAssignmentShareError("La date de début doit être antérieure ou égale à la date de fin.");
-      return;
+  const chooseAssignmentDateBasis = (basis: AssignmentShareDateBasis) => {
+    setAssignmentDateBasis(basis);
+    if (basis === "assignment") {
+      const { fromDate: today } = getAssignmentPeriod("today");
+      setAssignmentShareDates(previous => {
+        const { day, start, end } = previous.assignment;
+        return { ...previous, assignment: { day: day || today, start: start || today, end: end || today } };
+      });
     }
+  };
+
+  const updateAssignmentShareDates = (updates: Partial<AssignmentShareDates>) => {
+    setAssignmentShareDates(previous => ({ ...previous, [assignmentDateBasis]: { ...previous[assignmentDateBasis], ...updates } }));
+  };
+
+  const handleCreateAssignmentShare = async () => {
+    if (!churchId || !hasAssignmentShareDates || assignmentPreviewLoading || currentPreview?.error || isCreatingAssignmentShare) return;
+    const key = assignmentShareKey;
     setIsCreatingAssignmentShare(true);
-    setAssignmentShareUrl("");
-    setAssignmentShareExpiresAt("");
-    setAssignmentShareError("");
+    setAssignmentLink(null);
     try {
       const randomBytes = crypto.getRandomValues(new Uint8Array(16));
       const binaryToken = Array.from(randomBytes, byte => String.fromCharCode(byte)).join("");
@@ -674,14 +765,15 @@ function AffectationPage() {
         p_church_id: churchId,
         p_start_date: assignmentShareFromDate,
         p_end_date: assignmentShareThroughDate,
-        p_token_hash: tokenHash
+        p_token_hash: tokenHash,
+        ...(assignmentDateBasis === "assignment" ? { p_date_basis: assignmentDateBasis, p_only_mine: assignmentShareOnlyMine } : {}),
       });
       if (error) throw error;
 
       const result = (Array.isArray(data) ? data[0] : data) as { expires_at?: string } | null;
       const shareUrl = `${new URL("/a", window.location.origin).toString()}#${token}`;
-      setAssignmentShareUrl(shareUrl);
-      setAssignmentShareExpiresAt(result?.expires_at || "");
+      if (activeAssignmentShare.current !== key) return;
+      setAssignmentLink({ key, url: shareUrl, expiresAt: result?.expires_at });
       try {
         await navigator.clipboard.writeText(shareUrl);
         notify("Lien créé et copié. Il reste valable 30 jours.");
@@ -689,15 +781,17 @@ function AffectationPage() {
         notify("Lien créé. Copiez-le depuis le champ affiché ; il reste valable 30 jours.");
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error || "Erreur inconnue");
-      const isMissingMigration = /PGRST202|schema cache|create_assignment_share_link.*(not found|does not exist)|function.*not exist/i.test(message);
+      if (activeAssignmentShare.current !== key) return;
+      const info = error as { message?: string; code?: string } | null;
+      const message = info?.message || "Erreur inconnue";
+      const isMissingMigration = info?.code === "PGRST202" || /schema cache|create_assignment_share_link.*(not found|does not exist)/i.test(message);
       const isUnauthorized = /not allowed|permission denied|authentication required/i.test(message);
       const friendlyMessage = isMissingMigration
-        ? "Le partage par période n’est pas encore installé sur Supabase. Appliquez les migrations de partage 202611030002, 202611030003 et 202611030004 dans l’ordre, puis rechargez la page."
+        ? "Ce mode de partage sera disponible après la mise à jour de la base de données."
         : isUnauthorized
           ? "Votre compte n’a pas les droits nécessaires pour partager les affectations de cette église."
-          : `Impossible de créer le lien : ${message}`;
-      setAssignmentShareError(friendlyMessage);
+          : "Impossible de créer le lien. Réessayez.";
+      setAssignmentLink({ key, error: friendlyMessage });
       notify(friendlyMessage);
     } finally {
       setIsCreatingAssignmentShare(false);
@@ -1082,12 +1176,17 @@ function AffectationPage() {
     const counselorObj = counselors.find(c => c.id === counselorId);
     const respName = counselorObj ? counselorObj.display_name : (counselorId ? "" : "Non assigné");
 
-    setGuests(prev => prev.map(g => g.id === guestId ? {
-      ...g,
-      assigned_to: counselorId,
-      statutAffectation: counselorId ? 'en_attente_contact' : 'a_affecter',
-      ...(respName ? { responsible: respName } : {})
-    } : g));
+    const applySavedAssignment = (responsible: string, assignedAt?: string) => {
+      setGuests(prev => prev.map(g => g.id === guestId ? {
+        ...g,
+        assigned_to: counselorId,
+        statutAffectation: counselorId ? 'en_attente_contact' : 'a_affecter',
+        responsible,
+        assignedAt: assignedAt || (counselorId && g.assigned_to === counselorId ? g.assignedAt : undefined),
+      } : g));
+      notify(counselorId ? `Âme affectée${responsible ? ` à ${responsible}` : ""}` : "Affectation réinitialisée");
+      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
+    };
 
     if (churchId) {
       const serverRes = await assignCounselorToGuest({
@@ -1096,24 +1195,19 @@ function AffectationPage() {
         counselorId
       });
       if (serverRes.success) {
-        notify(counselorObj ? `Âme affectée à ${counselorObj.display_name}` : "Affectation réinitialisée");
-        window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
+        applySavedAssignment(respName || serverRes.responsible || "", serverRes.assignedAt);
         return;
       }
     }
 
-    const updatePayload: Record<string, any> = { assigned_to: counselorId };
-    if (respName) {
-      updatePayload.responsible = respName;
-    }
-
-    const { error } = await supabase.from("invites").update(updatePayload).eq("id", guestId);
+    const { error } = await supabase.from("invites")
+      .update({ assigned_to: counselorId, responsible: respName })
+      .eq("id", guestId);
     if (error) {
       notify("Erreur lors de l'affectation : " + error.message);
-    } else {
-      notify(counselorObj ? `Âme affectée à ${counselorObj.display_name}` : "Affectation réinitialisée");
-      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
+      return;
     }
+    applySavedAssignment(respName);
   };
 
   const [newGuest, setNewGuest] = useState<Partial<Guest>>({
@@ -2144,21 +2238,21 @@ function AffectationPage() {
   }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, selectedCounselorObj, reminderLog.latestByGuestAndCounselor]);
 
   const assignmentShareGuests = useMemo(() => {
-    if (!assignmentShareFromDate || !assignmentShareThroughDate || assignmentShareFromDate > assignmentShareThroughDate) return [];
-    return guests
-      .filter(guest => {
-        const legacyCounselorName = guest.responsible?.trim() || "";
-        const hasCounselor = Boolean(guest.assigned_to || (legacyCounselorName && legacyCounselorName.toLocaleLowerCase("fr") !== "non assigné"));
-        return hasCounselor && !guest.archived && guest.arrivalDate >= assignmentShareFromDate && guest.arrivalDate <= assignmentShareThroughDate;
-      })
-      .sort((a, b) => {
-        const counselorA = resolveGuestCounselor(a)?.display_name || a.responsible || "";
-        const counselorB = resolveGuestCounselor(b)?.display_name || b.responsible || "";
-        return counselorA.localeCompare(counselorB, "fr")
-          || (a.lastName || "").localeCompare(b.lastName || "", "fr")
-          || (a.firstName || "").localeCompare(b.firstName || "", "fr");
-      });
-  }, [guests, assignmentShareFromDate, assignmentShareThroughDate, counselors]);
+    if (!currentPreview || currentPreview.error) return [];
+    // Older databases still support the existing arrival-date links.
+    const selected = currentPreview.guests?.slice() ?? guests.filter(guest => {
+      const legacyCounselorName = guest.responsible?.trim() || "";
+      const hasCounselor = Boolean(guest.assigned_to || (legacyCounselorName && legacyCounselorName.toLocaleLowerCase("fr") !== "non assigné"));
+      return hasCounselor && !guest.archived && guest.arrivalDate >= assignmentShareFromDate && guest.arrivalDate <= assignmentShareThroughDate;
+    });
+    return selected.sort((a, b) => {
+      const counselorA = resolveGuestCounselor(a)?.display_name || a.responsible || "";
+      const counselorB = resolveGuestCounselor(b)?.display_name || b.responsible || "";
+      return counselorA.localeCompare(counselorB, "fr")
+        || (a.lastName || "").localeCompare(b.lastName || "", "fr")
+        || (a.firstName || "").localeCompare(b.firstName || "", "fr");
+    });
+  }, [currentPreview, guests, assignmentShareFromDate, assignmentShareThroughDate, counselors]);
 
   const assignmentShareCounselorCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -2171,7 +2265,7 @@ function AffectationPage() {
   }, [assignmentShareGuests, counselors]);
 
   const assignmentShareMessage = useMemo(() => {
-    if (!assignmentShareUrl) return "";
+    if (!assignmentShareUrl || assignmentPreviewLoading || currentPreview?.error) return "";
     const counselorNames = assignmentShareCounselorCounts.map(([name]) => name);
     const count = assignmentShareGuests.length.toLocaleString("fr-FR");
     const countLabel = assignmentShareGuests.length > 1 ? "personnes" : "personne";
@@ -2181,9 +2275,10 @@ function AffectationPage() {
     const counselorSentence = counselorNames.length === 0
       ? "Aucun conseiller n’a d’affectation pour cette sélection."
       : `${counselorNames.length === 1 ? "Le conseiller concerné est :" : "Les conseillers concernés sont :"} ${formatCounselorNames(counselorNames)}.`;
+    const action = assignmentDateBasis === "assignment" ? "affectées" : "accueillies";
     const periodSentence = assignmentShareFromDate === assignmentShareThroughDate
-      ? `La liste regroupe les personnes accueillies le ${formatMessageDate(assignmentShareFromDate)}.`
-      : `La liste regroupe les personnes accueillies du ${formatMessageDate(assignmentShareFromDate)} au ${formatMessageDate(assignmentShareThroughDate)}.`;
+      ? `La liste regroupe les personnes ${action} le ${formatMessageDate(assignmentShareFromDate)}.`
+      : `La liste regroupe les personnes ${action} du ${formatMessageDate(assignmentShareFromDate)} au ${formatMessageDate(assignmentShareThroughDate)}.`;
     return [
       "Chère famille,",
       "",
@@ -2198,7 +2293,7 @@ function AffectationPage() {
       "",
       "Ministère de l’Intégration"
     ].join("\n");
-  }, [assignmentShareUrl, assignmentShareFromDate, assignmentShareThroughDate, assignmentShareGuests.length, assignmentShareCounselorCounts]);
+  }, [assignmentDateBasis, assignmentPreviewLoading, currentPreview?.error, assignmentShareUrl, assignmentShareFromDate, assignmentShareThroughDate, assignmentShareGuests.length, assignmentShareCounselorCounts]);
 
   const familyServiceDateGuests = useMemo(
     () => guests
@@ -2563,7 +2658,18 @@ function AffectationPage() {
 
 
       {currentView === 'assignments' ? (
-        <section className={shareStyles.workspace} aria-label="Affectations partagées">
+        <section className={shareStyles.workspace} aria-label="Gestion des affectations">
+          <div className={shareStyles.audiencePicker} role="group" aria-label="Vue des affectations">
+            <button type="button" aria-pressed={assignmentSection === "share"} onClick={() => setAssignmentSection("share")} className={`${shareStyles.audienceOption} ${assignmentSection === "share" ? shareStyles.selectedAudience : ""}`}>
+              <Share2 size={17} aria-hidden="true" /> Partager
+            </button>
+            <button type="button" aria-pressed={assignmentSection === "history"} onClick={() => setAssignmentSection("history")} className={`${shareStyles.audienceOption} ${assignmentSection === "history" ? shareStyles.selectedAudience : ""}`}>
+              <CalendarDays size={17} aria-hidden="true" /> Historique
+            </button>
+          </div>
+          {assignmentSection === "history" ? (
+            churchId && <AssignmentHistory key={churchId} churchId={churchId} canViewTeam={canViewCr} guests={guests} onOpenGuest={setSelectedArrivalGuest} />
+          ) : <>
           <div className={shareStyles.audiencePicker} role="group" aria-label="Destinataires du partage">
             <button type="button" aria-pressed={shareAudience === "counselors"} onClick={() => setShareAudience("counselors")} className={`${shareStyles.audienceOption} ${shareAudience === "counselors" ? shareStyles.selectedAudience : ""}`}>
               <UserCheck size={17} aria-hidden="true" /> Conseillers
@@ -2574,41 +2680,43 @@ function AffectationPage() {
           </div>
           {shareAudience === "counselors" && <div className={shareStyles.shareCard}>
             <header className={shareStyles.cardHeader}>
-              <div><h2>Choisir les arrivées</h2>
+              <div><h2>Choisir les dates</h2>
               <p>Chaque conseiller retrouvera ses fiches depuis le lien de partage.</p></div>
             </header>
+
+            <div className={shareStyles.controls}>
+              <div className={`${shareStyles.field} ${shareStyles.dateBasis}`} role="group" aria-label="Date à utiliser pour le partage">
+                <span>Filtrer par</span>
+                <div className={shareStyles.dateModes}>
+                  <button type="button" className={`btn btn-sm ${assignmentDateBasis === "arrival" ? "btn-primary" : "btn-subtle"}`} aria-pressed={assignmentDateBasis === "arrival"} disabled={isCreatingAssignmentShare} onClick={() => chooseAssignmentDateBasis("arrival")}>Date d’arrivée</button>
+                  <button type="button" className={`btn btn-sm ${assignmentDateBasis === "assignment" ? "btn-primary" : "btn-subtle"}`} aria-pressed={assignmentDateBasis === "assignment"} disabled={isCreatingAssignmentShare} onClick={() => chooseAssignmentDateBasis("assignment")}>Date d’affectation</button>
+                </div>
+              </div>
+              {assignmentDateBasis === "assignment" && (
+                <label className={shareStyles.actorScope}>
+                  <input type="checkbox" checked={shareMyAssignments} onChange={event => setShareMyAssignments(event.target.checked)} disabled={isCreatingAssignmentShare} />
+                  Mes affectations uniquement
+                </label>
+              )}
+            </div>
 
             <div className={shareStyles.controls}>
               <div role="group" aria-label="Type de filtre" className={shareStyles.field}>
                 <span>Dates à inclure</span>
                 <div className={shareStyles.dateModes}>
-                  <button type="button" className={assignmentShareMode === "date" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "date"} onClick={() => {
-                    setAssignmentShareMode("date");
-                    setAssignmentShareUrl("");
-                    setAssignmentShareExpiresAt("");
-                    setAssignmentShareError("");
-                  }}>Une date</button>
-                  <button type="button" className={assignmentShareMode === "range" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "range"} onClick={() => {
-                    setAssignmentShareMode("range");
-                    setAssignmentShareUrl("");
-                    setAssignmentShareExpiresAt("");
-                    setAssignmentShareError("");
-                  }}>Période</button>
+                  <button type="button" className={assignmentShareMode === "date" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "date"} disabled={isCreatingAssignmentShare} onClick={() => setAssignmentShareMode("date")}>Une date</button>
+                  <button type="button" className={assignmentShareMode === "range" ? "btn btn-primary btn-sm" : "btn btn-subtle btn-sm"} aria-pressed={assignmentShareMode === "range"} disabled={isCreatingAssignmentShare} onClick={() => setAssignmentShareMode("range")}>Période</button>
                 </div>
               </div>
               {assignmentShareMode === "date" ? (
-                <div role="group" aria-label="Date d’arrivée à partager" className={shareStyles.field}>
-                  <span>Date d’arrivée</span>
+                <div className={shareStyles.field}>
+                  <span>{assignmentDateLabel}</span>
                   <CustomDatePicker
-                    value={assignmentShareArrivalDate}
-                    onChange={date => {
-                      setAssignmentShareArrivalDate(date);
-                      setAssignmentShareUrl("");
-                      setAssignmentShareExpiresAt("");
-                      setAssignmentShareError("");
-                    }}
+                    value={dates.day}
+                    onChange={day => updateAssignmentShareDates({ day })}
                     placeholder="Choisir une date"
-                    ariaLabel="Date d’arrivée à partager"
+                    ariaLabel={`${assignmentDateLabel} à partager`}
+                    disabled={isCreatingAssignmentShare}
                     style={{ width: "100%" }}
                   />
                 </div>
@@ -2617,30 +2725,22 @@ function AffectationPage() {
                   <div role="group" aria-label="Début de la période à partager" className={shareStyles.field}>
                     <span>Du</span>
                     <CustomDatePicker
-                      value={assignmentShareStartDate}
-                      onChange={date => {
-                        setAssignmentShareStartDate(date);
-                        setAssignmentShareUrl("");
-                        setAssignmentShareExpiresAt("");
-                        setAssignmentShareError("");
-                      }}
+                      value={dates.start}
+                      onChange={start => updateAssignmentShareDates({ start })}
                       placeholder="Date de début"
-                      ariaLabel="Début de la période d’arrivée à partager"
+                      ariaLabel={`Début de la période ${assignmentDateSubject} à partager`}
+                      disabled={isCreatingAssignmentShare}
                       style={{ width: "100%" }}
                     />
                   </div>
                   <div role="group" aria-label="Fin de la période à partager" className={shareStyles.field}>
                     <span>Au</span>
                     <CustomDatePicker
-                      value={assignmentShareEndDate}
-                      onChange={date => {
-                        setAssignmentShareEndDate(date);
-                        setAssignmentShareUrl("");
-                        setAssignmentShareExpiresAt("");
-                        setAssignmentShareError("");
-                      }}
+                      value={dates.end}
+                      onChange={end => updateAssignmentShareDates({ end })}
                       placeholder="Date de fin"
-                      ariaLabel="Fin de la période d’arrivée à partager"
+                      ariaLabel={`Fin de la période ${assignmentDateSubject} à partager`}
+                      disabled={isCreatingAssignmentShare}
                       style={{ width: "100%" }}
                     />
                   </div>
@@ -2650,11 +2750,11 @@ function AffectationPage() {
                 type="button"
                 className="btn btn-primary"
                 onClick={handleCreateAssignmentShare}
-                disabled={!churchId || loading || !assignmentShareFromDate || !assignmentShareThroughDate || assignmentShareFromDate > assignmentShareThroughDate || isCreatingAssignmentShare}
+                disabled={!churchId || !hasAssignmentShareDates || assignmentPreviewLoading || Boolean(currentPreview?.error) || isCreatingAssignmentShare}
                 data-share-action="create"
               >
-                {isCreatingAssignmentShare || loading ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
-                {isCreatingAssignmentShare ? "Création du lien…" : loading ? "Chargement des affectations…" : "Créer et copier le lien"}
+                {isCreatingAssignmentShare || assignmentPreviewLoading ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
+                {isCreatingAssignmentShare ? "Création du lien…" : assignmentPreviewLoading ? "Chargement des affectations…" : "Créer et copier le lien"}
               </button>
             </div>
 
@@ -2667,7 +2767,7 @@ function AffectationPage() {
             {assignmentShareUrl && (
               <div className={shareStyles.linkResult}>
                 <strong style={{ color: "var(--cream)", fontSize: 13 }}>
-                  {loading ? "Chargement des affectations…" : `${assignmentShareGuests.length} personne${assignmentShareGuests.length === 1 ? "" : "s"} à contacter`}
+                  {assignmentPreviewLoading ? "Chargement des affectations…" : currentPreview?.error ? "Lien de partage" : `${assignmentShareGuests.length} personne${assignmentShareGuests.length === 1 ? "" : "s"} à contacter`}
                 </strong>
                 <div style={{ display: "grid", gap: 8 }}>
                   <div className={shareStyles.copyRow}>
@@ -2682,7 +2782,7 @@ function AffectationPage() {
                   <span style={{ color: "var(--cream-dim)", fontSize: 10 }}>
                     Expire le {assignmentShareExpiresAt ? new Date(assignmentShareExpiresAt).toLocaleDateString("fr-BE") : "dans 30 jours"}.
                   </span>
-                  <details className={shareStyles.disclosure}>
+                  {assignmentShareMessage && <details className={shareStyles.disclosure}>
                     <summary>Partager sur WhatsApp</summary>
                     <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                       <textarea id="assignment-share-whatsapp-message" aria-label="Message WhatsApp à partager" value={assignmentShareMessage} readOnly rows={8} onFocus={event => event.currentTarget.select()} style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }} />
@@ -2700,7 +2800,7 @@ function AffectationPage() {
                         </button>
                       </div>
                     </div>
-                  </details>
+                  </details>}
                 </div>
               </div>
             )}
@@ -2848,39 +2948,21 @@ function AffectationPage() {
             </div>
           )}
 
-          {shareAudience === "counselors" && <div className={shareStyles.preview}>
-          <header className={shareStyles.previewHeader}><h2>Aperçu des affectations</h2><span>{personCount(assignmentShareGuests.length)}</span></header>
-          {!assignmentShareFromDate || !assignmentShareThroughDate ? (
-            <div className="people-empty" style={{ padding: "32px 16px" }}>
-              <Calendar size={26} />
-              <p>Choisissez une date d’arrivée pour voir les affectations.</p>
-            </div>
-          ) : loading ? (
-            <div className="people-empty" style={{ padding: "32px 16px" }}>
-              <Loader2 size={26} className="animate-spin" />
-              <p>Chargement des affectations…</p>
-            </div>
-          ) : assignmentShareFromDate > assignmentShareThroughDate ? (
-            <div className="people-empty" style={{ padding: "32px 16px" }}>
-              <Calendar size={26} />
-              <p>La date de début doit être antérieure ou égale à la date de fin.</p>
-            </div>
-          ) : assignmentShareGuests.length === 0 ? (
-            <div className="people-empty" style={{ padding: "32px 16px" }}>
-              <Calendar size={26} />
-              <p>Aucune personne affectée n’est à contacter pour cette sélection.</p>
-            </div>
-          ) : (
-            <TriageListView
-          followup
-              key={`assignment-share-${assignmentShareFromDate}-${assignmentShareThroughDate}`}
-              mode="all_guests"
+          {shareAudience === "counselors" && (
+            <AssignmentPreview
+              key={`${churchId}/${assignmentDateBasis}`}
+              fromDate={assignmentShareFromDate}
+              throughDate={assignmentShareThroughDate}
+              dateBasis={assignmentDateBasis}
+              loading={assignmentPreviewLoading}
+              error={currentPreview?.error}
+              onRetry={() => setAssignmentPreviewRevision(value => value + 1)}
               guests={assignmentShareGuests}
               counselors={counselors}
-              onOpenVoirPlus={setSelectedArrivalGuest}
+              onOpenGuest={setSelectedArrivalGuest}
             />
           )}
-          </div>}
+          </>}
         </section>
       ) : currentView === 'reminders' ? (
         <section className={soulStyles.sectionStack} aria-label="Relances WhatsApp">

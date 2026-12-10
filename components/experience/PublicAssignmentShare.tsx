@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import CustomSelect from "@/components/ui/CustomSelect";
 import PoimenLogo from "@/components/brand/PoimenLogo";
 import GuestArrivalDetailsModal, { type GuestFullProfile } from "@/components/experience/GuestArrivalDetailsModal";
+import type { AssignmentShareDateBasis } from "@/lib/assignment-history";
 import styles from "./PublicAssignmentShare.module.css";
 
 interface ShareCounselor {
@@ -16,6 +17,7 @@ interface ShareCounselor {
 interface PublicShareResponse {
   ok: boolean;
   error?: string;
+  dateBasis?: AssignmentShareDateBasis;
   arrivalDate?: string;
   startDate?: string;
   endDate?: string;
@@ -48,6 +50,7 @@ export default function PublicAssignmentShare() {
   const [guests, setGuests] = useState<GuestFullProfile[]>([]);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [dateBasis, setDateBasis] = useState<AssignmentShareDateBasis>("arrival");
   const [expiresAt, setExpiresAt] = useState("");
   const [selectedKey, setSelectedKey] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -85,6 +88,7 @@ export default function PublicAssignmentShare() {
       setGuests(result.guests || []);
       setStartDate(result.startDate || result.arrivalDate || "");
       setEndDate(result.endDate || result.arrivalDate || "");
+      setDateBasis(result.dateBasis === "assignment" ? "assignment" : "arrival");
       setExpiresAt(result.expiresAt || "");
     } catch (requestError) {
       if (currentRequest === requestNumber.current) {
@@ -128,6 +132,7 @@ export default function PublicAssignmentShare() {
   };
 
   const formattedExpiry = expiresAt ? new Date(expiresAt).toLocaleDateString("fr-BE") : "";
+  const periodLabel = dateBasis === "assignment" ? "Affectations" : "Arrivées";
 
   return (
     <main className={styles.page}>
@@ -143,7 +148,7 @@ export default function PublicAssignmentShare() {
           {startDate && endDate && (
             <div className={styles.dateBadge}>
               <CalendarDays size={17} />
-              {startDate === endDate ? `Arrivées du ${formatDate(startDate)}` : `Arrivées du ${formatDate(startDate)} au ${formatDate(endDate)}`}
+              {periodLabel} du {formatDate(startDate)}{startDate !== endDate && ` au ${formatDate(endDate)}`}
             </div>
           )}
         </section>
@@ -213,7 +218,7 @@ export default function PublicAssignmentShare() {
         )}
 
         <footer className={styles.footer}>
-          <span>Lecture seule · Les fiches sont filtrées par date d’arrivée sur la période choisie.</span>
+          <span>Lecture seule · Les fiches sont filtrées par date {dateBasis === "assignment" ? "d’affectation" : "d’arrivée"}.</span>
           {formattedExpiry && <span>Ce lien expire le {formattedExpiry}.</span>}
         </footer>
       </div>

@@ -56,6 +56,9 @@
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
 .field { display: grid; gap: 7px; min-width: 0; flex: 1 1 165px; color: var(--cream-dim); font-size: 12px; font-weight: 650; }
 .field > span { line-height: 1.5; }
+.dateBasis { flex: 0 1 390px; width: 100%; }
+.actorScope { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; font-weight: 650; color: var(--cream); cursor: pointer; }
+.actorScope input { width: 17px; height: 17px; accent-color: var(--gold); }
 .dateModes { display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; min-height: 44px; }
 .dateModes button { flex: 1; min-width: 0; min-height: 36px; border-radius: 7px; }
 .controls [data-share-action] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; flex: 0 1 auto; white-space: normal; }
@@ -77,7 +80,8 @@
 .preview { min-width: 0; display: grid; gap: 14px; }
 .previewHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
 .previewHeader h2 { margin: 0; font-size: 15px; color: var(--cream); }
-.previewHeader > span { font-size: 12.5px; color: var(--muted); }
+.previewHeader > span { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.previewFilter { width: min(100%, 300px); }
 .preview > :global(.people-empty) { border: 1px dashed var(--border); border-radius: 14px; background: var(--surface-solid); }
 
 @media (max-width: 680px) {
@@ -87,5 +91,6 @@
   .controls [data-share-action] { width: 100%; }
   .linkResult { padding: 12px; }
   .disclosure { padding-inline: 11px; }
+  .previewFilter { width: 100%; }
   .copyRow input, .shareCard textarea { font-size: 16px !important; }
 }

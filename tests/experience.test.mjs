@@ -14,6 +14,19 @@ function load(name) {
 const { getNavigation, isNavigationActive } = load('navigation');
 const { summarizePerson } = load('person-summary');
 const { buildAttendanceUpdate } = load('attendance');
+const { getAssignmentPeriod, isAssignmentDate } = load('assignment-history');
+
+test('assignment periods follow Brussels calendar days across midnight and year boundaries', () => {
+  const localNewYear = new Date('2026-12-31T23:15:00Z');
+  const windowFor = period => Object.values(getAssignmentPeriod(period, localNewYear));
+  assert.deepEqual(windowFor('today'), ['2027-01-01', '2027-01-01']);
+  assert.deepEqual(windowFor('yesterday'), ['2026-12-31', '2026-12-31']);
+  assert.deepEqual(windowFor('fortnight'), ['2026-12-19', '2027-01-01']);
+  assert.deepEqual(windowFor('month'), ['2026-12-03', '2027-01-01']);
+  assert.equal(getAssignmentPeriod('today', new Date('2026-06-01T22:15:00Z')).fromDate, '2026-06-02');
+  assert.equal(isAssignmentDate('2026-02-29'), false);
+  assert.equal(isAssignmentDate('2028-02-29'), true);
+});
 
 test('role navigation keeps room for Plus and limits management links', () => {
   for (const role of ['berger', 'second_du_berger', 'responsable', 'brebi', 'conseiller', 'integration_responsable', 'integration_second', 'integration_conseiller']) {

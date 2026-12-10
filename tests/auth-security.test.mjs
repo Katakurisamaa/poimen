@@ -30,6 +30,20 @@ function load(file, dependencies = {}) {
 function harness({ user = null, sessionResult = () => ({ data: null }), serviceResult = () => ({ data: null }), users = [] } = {}) {
   const calls = [];
   function client(kind, resolve) {
+    function buildQuery(query) {
+      const chain = {};
+      for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'is', 'ilike', 'order', 'limit']) {
+        chain[method] = (...args) => {
+          if (['insert', 'update', 'delete'].includes(method)) { query.op = method; query.payload = args[0]; }
+          else if (method !== 'select') query.filters.push([method, ...args]);
+          return chain;
+        };
+      }
+      const finish = () => { calls.push(query); return resolve(query); };
+      chain.single = chain.maybeSingle = async () => finish();
+      chain.then = (yes, no) => Promise.resolve(finish()).then(yes, no);
+      return chain;
+    }
     return {
       auth: {
         getUser: async () => ({ data: { user }, error: null }),
@@ -40,19 +54,10 @@ function harness({ user = null, sessionResult = () => ({ data: null }), serviceR
         },
       },
       from(table) {
-        const query = { kind, table, op: 'select', filters: [] };
-        const chain = {};
-        for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'is', 'ilike']) {
-          chain[method] = (...args) => {
-            if (['insert', 'update', 'delete'].includes(method)) { query.op = method; query.payload = args[0]; }
-            else if (method !== 'select') query.filters.push([method, ...args]);
-            return chain;
-          };
-        }
-        const finish = () => { calls.push(query); return resolve(query); };
-        chain.single = chain.maybeSingle = async () => finish();
-        chain.then = (yes, no) => Promise.resolve(finish()).then(yes, no);
-        return chain;
+        return buildQuery({ kind, table, op: 'select', filters: [] });
+      },
+      rpc(table, payload) {
+        return buildQuery({ kind, table, op: 'rpc', payload, filters: [] });
       },
     };
   }
@@ -65,6 +70,7 @@ function harness({ user = null, sessionResult = () => ({ data: null }), serviceR
     '@/lib/auth-contexts': load('lib/auth-contexts.ts'),
     '@/lib/security-validation': load('lib/security-validation.ts'),
     '@/lib/default-disciple-families': load('lib/default-disciple-families.ts'),
+    '@/lib/assignment-history': load('lib/assignment-history.ts'),
   });
   return { actions, calls, privilegedClients: () => privilegedClients };
 }
@@ -75,8 +81,42 @@ test('anonymous calls cannot reach privileged data or create an account', async 
     await h.actions.listIntegrationTeam(churchId),
     await h.actions.adminSignUp('person@example.com', 'shared-code'),
     await h.actions.createFamilyUserContext({ userId, familyId: churchId }),
+    await h.actions.listIntegrationAssignmentHistory({ churchId, scope: 'mine', fromDate: '2026-12-10', throughDate: '2026-12-10' }),
   ]) assert.equal(result.success, false);
   assert.equal(h.privilegedClients(), 0);
+});
+
+test('assignment history uses the signed-in actor and protects team access', async () => {
+  const member = { role: 'integration_conseiller', active: true };
+  const h = harness({
+    user: { id: userId, email: 'person@example.com' },
+    sessionResult: () => ({ data: [member] }),
+    serviceResult: q => ({ data: q.op === 'rpc' ? [] : [member] }),
+  });
+  const params = { churchId, fromDate: '2026-12-09', throughDate: '2026-12-10' };
+  assert.equal((await h.actions.listIntegrationAssignmentHistory({ ...params, scope: 'mine', actorId: contextId })).success, true);
+  assert.equal(h.calls.find(q => q.op === 'rpc').payload.p_actor_id, userId);
+  assert.equal((await h.actions.listIntegrationAssignmentHistory({ ...params, scope: 'team' })).success, false);
+  assert.equal(h.calls.filter(q => q.op === 'rpc').length, 1);
+  member.metadata = { can_dispatch_all: true };
+  assert.equal((await h.actions.listIntegrationAssignmentHistory({ ...params, scope: 'team' })).success, true);
+  assert.equal(h.calls.filter(q => q.op === 'rpc').at(-1).payload.p_actor_id, null);
+});
+
+test('saving an assignment passes the authenticated operator to the database', async () => {
+  const member = { role: 'integration_responsable', active: true };
+  const h = harness({
+    user: { id: userId, email: 'manager@example.com' },
+    sessionResult: () => ({ data: [member] }),
+    serviceResult: q => ({ data: q.op === 'rpc' ? '2026-12-10T18:00:00Z' : q.table === 'user_contexts' ? [member] : null }),
+  });
+  const result = await h.actions.assignCounselorToGuest({ churchId, guestId: contextId, counselorId: userId });
+  assert.equal(result.success, true);
+  assert.equal(result.assignedAt, '2026-12-10T18:00:00Z');
+  const call = h.calls.find(q => q.table === 'save_integration_assignment');
+  assert.equal(call.payload.p_actor_id, userId);
+  assert.equal(call.payload.p_guest_id, contextId);
+  assert.equal(call.payload.p_church_id, churchId);
 });
 
 test('getIntegrationDropdownList fetches integration team for login dropdown', async () => {
