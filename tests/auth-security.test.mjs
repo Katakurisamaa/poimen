@@ -119,6 +119,21 @@ test('saving an assignment passes the authenticated operator to the database', a
   assert.equal(call.payload.p_church_id, churchId);
 });
 
+test('a legacy assignment update that changes no guest is not reported as saved', async () => {
+  const member = { role: 'integration_responsable', active: true };
+  const h = harness({
+    user: { id: userId, email: 'manager@example.com' },
+    sessionResult: () => ({ data: [member] }),
+    serviceResult: q => q.op === 'rpc'
+      ? { data: null, error: { code: 'PGRST202' } }
+      : { data: q.table === 'user_contexts' ? [member] : null },
+  });
+  const result = await h.actions.assignCounselorToGuest({ churchId, guestId: contextId, counselorId: userId });
+  assert.equal(result.success, false);
+  assert.ok(h.calls.some(q => q.table === 'invites' && q.op === 'update'));
+  assert.ok(!h.calls.some(q => q.table === 'notifications' && q.op === 'insert'));
+});
+
 test('getIntegrationDropdownList fetches integration team for login dropdown', async () => {
   const h = harness({
     serviceResult: q => ({

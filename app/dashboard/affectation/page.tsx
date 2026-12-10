@@ -13,13 +13,15 @@ import {
 import { supabase } from "@/lib/supabase";
 import { 
   autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, 
-  assignCounselorToGuest, conserveGuestAction, retireGuestAction, completeGuestFollowupAction,
+  conserveGuestAction, retireGuestAction, completeGuestFollowupAction,
   updateGuestRecordAction,
   type ConserveGuestPayload 
 } from "@/app/actions/auth";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { getAssignmentPeriod, isAssignmentDate, type AssignmentShareDateBasis } from "@/lib/assignment-history";
+import { assignedCounselorId, resolveAssignedCounselor } from "@/lib/counselor-assignment";
+import { saveCounselorAssignment } from "@/lib/save-counselor-assignment";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
 import { FAMILY_SERVICE_FAMILIES } from "@/lib/family-service-families";
 import { PersonButton } from "@/components/experience/PersonPanel";
@@ -503,14 +505,14 @@ function AffectationPage() {
   const assignmentPreviewLoading = hasAssignmentShareDates && (!currentPreview || (!currentPreview.guests && !currentPreview.error && loading));
 
   useEffect(() => {
-    if (!sharingAssignments) return;
-    activeAssignmentShare.current = assignmentShareKey;
     const refresh = () => setAssignmentPreviewRevision(value => value + 1);
     window.addEventListener("poimen:soul-updated", refresh);
-    return () => {
-      activeAssignmentShare.current = "";
-      window.removeEventListener("poimen:soul-updated", refresh);
-    };
+    return () => window.removeEventListener("poimen:soul-updated", refresh);
+  }, []);
+
+  useEffect(() => {
+    activeAssignmentShare.current = sharingAssignments ? assignmentShareKey : "";
+    return () => { activeAssignmentShare.current = ""; };
   }, [assignmentShareKey, sharingAssignments]);
 
   useEffect(() => {
@@ -601,25 +603,22 @@ function AffectationPage() {
     if (selectedCounselorFilter === "all") return null;
     return counselors.find(c => c.id === selectedCounselorFilter) || null;
   }, [counselors, selectedCounselorFilter]);
+  const selectedCounselorGuests = useMemo(() => (
+    selectedCounselorObj ? guests.filter(guest => assignedCounselorId(guest, counselors) === selectedCounselorObj.id) : []
+  ), [guests, counselors, selectedCounselorObj]);
   const selectedCounselorReminderCount = useMemo(() => {
     if (!selectedCounselorObj || reminderLog.loading) return 0;
-    return guests.filter(guest => guest.assigned_to === selectedCounselorObj.id || (
-      !guest.assigned_to && guest.responsible?.trim().toLowerCase() === selectedCounselorObj.display_name.trim().toLowerCase()
-    )).filter(guest =>
+    return selectedCounselorGuests.filter(guest =>
       getReminderEligibility(toGuestNotificationTarget({
         ...guest,
         lastReminderSentAt: reminderLog.latestByGuestAndCounselor[reminderHistoryKey(guest.id, selectedCounselorObj.id)]
       })).eligible
     ).length;
-  }, [guests, selectedCounselorObj, reminderLog.latestByGuestAndCounselor, reminderLog.loading]);
+  }, [selectedCounselorGuests, selectedCounselorObj, reminderLog.latestByGuestAndCounselor, reminderLog.loading]);
   const selectedCounselorAssignmentCount = useMemo(() => {
-    if (!selectedCounselorObj) return 0;
-    return guests.filter(guest => (
-      guest.assigned_to === selectedCounselorObj.id || (
-        !guest.assigned_to && guest.responsible?.trim().toLowerCase() === selectedCounselorObj.display_name.trim().toLowerCase()
-      )
-    ) && !guest.suiviTermine && !guest.appelAbouti && guest.statutAffectation !== "conserve" && guest.statutAffectation !== "sans_suite").length;
-  }, [guests, selectedCounselorObj]);
+    return selectedCounselorGuests.filter(guest =>
+      !guest.suiviTermine && !guest.appelAbouti && guest.statutAffectation !== "conserve" && guest.statutAffectation !== "sans_suite").length;
+  }, [selectedCounselorGuests]);
 
   // WhatsApp message modal state. Its type is fixed by the action that opened it.
   const [counselorWhatsAppState, setCounselorWhatsAppState] = useState<{
@@ -672,9 +671,7 @@ function AffectationPage() {
     counselor: { id: string; display_name: string; email: string; phone?: string },
     type: "assignment" | "reminder" = "reminder"
   ) => {
-    const assignedGuests = guests.filter(g => g.assigned_to === counselor.id || (
-      !g.assigned_to && g.responsible?.trim().toLowerCase() === counselor.display_name.trim().toLowerCase()
-    ));
+    const assignedGuests = guests.filter(guest => assignedCounselorId(guest, counselors) === counselor.id);
     const counselorGuests = type === "assignment"
       ? assignedGuests.filter(g => !g.suiviTermine && !g.appelAbouti && g.statutAffectation !== "conserve" && g.statutAffectation !== "sans_suite")
       : assignedGuests;
@@ -700,34 +697,6 @@ function AffectationPage() {
     const result = await reminderLog.recordSent({ guestIds, counselorId, actorId: userId || "", actorName: userName || undefined });
     if (!result.success) notify(`Le rappel n'a pas pu être inscrit dans l'historique : ${result.error}`);
     return result;
-  };
-
-  const resolveGuestCounselor = (g: Guest) => {
-    if (g.assigned_to) {
-      const match = counselors.find(c => c.id === g.assigned_to);
-      if (match) return match;
-    }
-    if (g.responsible && g.responsible !== "Non assigné") {
-      const match = counselors.find(c =>
-        c.display_name && c.display_name.trim().toLowerCase() === g.responsible.trim().toLowerCase()
-      );
-      if (match) return match;
-      return {
-        id: g.assigned_to || "",
-        display_name: g.responsible,
-        email: "",
-        phone: ""
-      };
-    }
-    if (g.assigned_to) {
-      return {
-        id: g.assigned_to,
-        display_name: g.responsible && g.responsible !== "Non assigné" ? g.responsible : "Conseiller",
-        email: "",
-        phone: ""
-      };
-    }
-    return null;
   };
 
   const chooseAssignmentDateBasis = (basis: AssignmentShareDateBasis) => {
@@ -1140,20 +1109,21 @@ function AffectationPage() {
       if (userId) {
         const counselorObj = counselors.find(c => c.id === userId);
         const myName = counselorObj?.display_name || userName || "";
-        const updatePayload: any = { assigned_to: userId };
-        if (myName) updatePayload.responsible = myName;
-
-        const { error } = await supabase
-          .from("invites")
-          .update(updatePayload)
-          .eq("id", guestId);
-        if (error) {
-          notify("Erreur lors de l'affectation : " + error.message);
-        } else {
-          setGuests(prev => prev.map(g => g.id === guestId ? { ...g, assigned_to: userId, ...(myName ? { responsible: myName } : {}) } : g));
-          notify("Âme affectée à vous-même avec succès !");
-          window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
+        const result = await saveCounselorAssignment(guestId, userId, churchId, myName);
+        if (!result.success) {
+          notify(result.error || "Erreur lors de l'affectation.");
+          return;
         }
+        const { responsible = myName, assignedAt } = result;
+        setGuests(prev => prev.map(g => g.id === guestId ? {
+          ...g,
+          assigned_to: userId,
+          responsible,
+          statutAffectation: "en_attente_contact",
+          assignedAt: assignedAt || g.assignedAt,
+        } : g));
+        notify("Âme affectée à vous-même avec succès !");
+        window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
       }
     } else {
       if (userName) {
@@ -1175,39 +1145,22 @@ function AffectationPage() {
   const handleAssignCounselor = async (guestId: string, counselorId: string | null) => {
     const counselorObj = counselors.find(c => c.id === counselorId);
     const respName = counselorObj ? counselorObj.display_name : (counselorId ? "" : "Non assigné");
-
-    const applySavedAssignment = (responsible: string, assignedAt?: string) => {
-      setGuests(prev => prev.map(g => g.id === guestId ? {
-        ...g,
-        assigned_to: counselorId,
-        statutAffectation: counselorId ? 'en_attente_contact' : 'a_affecter',
-        responsible,
-        assignedAt: assignedAt || (counselorId && g.assigned_to === counselorId ? g.assignedAt : undefined),
-      } : g));
-      notify(counselorId ? `Âme affectée${responsible ? ` à ${responsible}` : ""}` : "Affectation réinitialisée");
-      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
-    };
-
-    if (churchId) {
-      const serverRes = await assignCounselorToGuest({
-        churchId,
-        guestId,
-        counselorId
-      });
-      if (serverRes.success) {
-        applySavedAssignment(respName || serverRes.responsible || "", serverRes.assignedAt);
-        return;
-      }
-    }
-
-    const { error } = await supabase.from("invites")
-      .update({ assigned_to: counselorId, responsible: respName })
-      .eq("id", guestId);
-    if (error) {
-      notify("Erreur lors de l'affectation : " + error.message);
+    const result = await saveCounselorAssignment(guestId, counselorId, churchId, respName);
+    if (!result.success) {
+      notify(result.error || "L’affectation n’a pas été enregistrée.");
       return;
     }
-    applySavedAssignment(respName);
+
+    const { responsible = respName, assignedAt } = result;
+    setGuests(prev => prev.map(guest => guest.id === guestId ? {
+      ...guest,
+      assigned_to: counselorId,
+      responsible,
+      statutAffectation: counselorId ? "en_attente_contact" : "a_affecter",
+      assignedAt: assignedAt || (counselorId && guest.assigned_to === counselorId ? guest.assignedAt : undefined),
+    } : guest));
+    notify(counselorId ? `Âme affectée${responsible ? ` à ${responsible}` : ""}` : "Affectation réinitialisée");
+    window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
   };
 
   const [newGuest, setNewGuest] = useState<Partial<Guest>>({
@@ -2063,6 +2016,7 @@ function AffectationPage() {
   const unassignedGuests = useMemo(() => {
     return guests
       .filter(g => {
+        if (g.archived) return false;
         if (g.statutAffectation === 'sans_suite') return false;
         if (g.statutAffectation === 'conserve') return false;
         const isAssigned = Boolean(g.assigned_to || (g.responsible && g.responsible !== "Non assigné" && g.responsible.trim() !== ""));
@@ -2075,6 +2029,7 @@ function AffectationPage() {
   const myPendingGuests = useMemo(() => {
     return guests
       .filter(g => {
+        if (g.archived) return false;
         const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
         if (!isAssignedToMe) return false;
         if (g.statutAffectation === 'sans_suite') return false;
@@ -2088,6 +2043,7 @@ function AffectationPage() {
   const retiredGuests = useMemo(() => {
     return guests
       .filter(g => {
+        if (g.archived) return false;
         if (g.statutAffectation !== 'sans_suite' || g.suiviTermine) return false;
         if (isIntegrationLeader || canDispatchAll) return true;
         return g.retirePar === userId || g.assigned_to === userId;
@@ -2098,6 +2054,7 @@ function AffectationPage() {
   const completedGuests = useMemo(() => {
     return guests
       .filter(g => {
+        if (g.archived) return false;
         if (g.statutAffectation !== 'sans_suite' || !g.suiviTermine) return false;
         if (isIntegrationLeader || canDispatchAll) return true;
         return g.retirePar === userId || g.assigned_to === userId;
@@ -2150,6 +2107,7 @@ function AffectationPage() {
 
   const mySoulsCount = useMemo(() => {
     return guests.filter(g => {
+      if (g.archived) return false;
       if (g.statutAffectation === 'sans_suite') return false;
       const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
       if (!isAssignedToMe) return false;
@@ -2159,6 +2117,7 @@ function AffectationPage() {
 
   const allSoulsCount = useMemo(() => {
     return guests.filter(g => {
+      if (g.archived) return false;
       if (g.statutAffectation === 'sans_suite') return false;
       if (g.statutAffectation === 'a_affecter' && !g.assigned_to) return false;
       return true;
@@ -2168,6 +2127,7 @@ function AffectationPage() {
   const filtered = useMemo(() => {
     const sourceGuests = currentView === "completed" ? completedGuests : guests;
     return sourceGuests.filter(g => {
+      if (g.archived) return false;
       // Exclude retired guests from active souls
       if (g.statutAffectation === 'sans_suite' && !((currentView === 'stats' || currentView === 'completed') && g.suiviTermine)) return false;
 
@@ -2219,14 +2179,13 @@ function AffectationPage() {
         (familyFilter === "AUCUNE" ? (guestFamily === "AUCUNE" || !g.famille_disciple) : (guestFamily.toLowerCase() === familyFilter.toLowerCase()));
 
       const matchesCounselor = currentView === "my_souls" || selectedCounselorFilter === "all" ||
-        g.assigned_to === selectedCounselorFilter ||
-        Boolean(selectedCounselorObj && g.responsible && g.responsible.toLowerCase() === selectedCounselorObj.display_name.toLowerCase());
+        assignedCounselorId(g, counselors) === selectedCounselorFilter;
 
       return matchesSearch && matchesArrivalDates && matchesMonth && matchesYear && matchesLocalChurch && matchesFamily && matchesCounselor;
     }).sort((a, b) => {
       if (currentView === "reminders") {
         const lastReminderDate = (guest: Guest) => {
-          const counselor = resolveGuestCounselor(guest);
+          const counselor = resolveAssignedCounselor(guest, counselors);
           return counselor?.id
             ? reminderLog.latestByGuestAndCounselor[reminderHistoryKey(guest.id, counselor.id)] || ""
             : "";
@@ -2235,7 +2194,7 @@ function AffectationPage() {
       }
       return compareGuestsByArrivalDesc(a, b);
     });
-  }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, selectedCounselorObj, reminderLog.latestByGuestAndCounselor]);
+  }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, counselors, reminderLog.latestByGuestAndCounselor]);
 
   const assignmentShareGuests = useMemo(() => {
     if (!currentPreview || currentPreview.error) return [];
@@ -2246,8 +2205,8 @@ function AffectationPage() {
       return hasCounselor && !guest.archived && guest.arrivalDate >= assignmentShareFromDate && guest.arrivalDate <= assignmentShareThroughDate;
     });
     return selected.sort((a, b) => {
-      const counselorA = resolveGuestCounselor(a)?.display_name || a.responsible || "";
-      const counselorB = resolveGuestCounselor(b)?.display_name || b.responsible || "";
+      const counselorA = resolveAssignedCounselor(a, counselors)?.display_name || a.responsible || "";
+      const counselorB = resolveAssignedCounselor(b, counselors)?.display_name || b.responsible || "";
       return counselorA.localeCompare(counselorB, "fr")
         || (a.lastName || "").localeCompare(b.lastName || "", "fr")
         || (a.firstName || "").localeCompare(b.firstName || "", "fr");
@@ -2257,7 +2216,7 @@ function AffectationPage() {
   const assignmentShareCounselorCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const guest of assignmentShareGuests) {
-      const counselor = resolveGuestCounselor(guest);
+      const counselor = resolveAssignedCounselor(guest, counselors);
       const name = counselor?.display_name || guest.responsible || "Conseiller";
       counts.set(name, (counts.get(name) || 0) + 1);
     }
@@ -2334,7 +2293,7 @@ function AffectationPage() {
     : null);
   const reminderBulkCount = reminderBulkCounselor
     ? filtered.filter(guest => {
-        const counselor = resolveGuestCounselor(guest);
+        const counselor = resolveAssignedCounselor(guest, counselors);
         if (counselor?.id !== reminderBulkCounselor.id) return false;
         const historyKey = reminderHistoryKey(guest.id, reminderBulkCounselor.id);
         return getReminderEligibility(toGuestNotificationTarget({
@@ -2568,7 +2527,9 @@ function AffectationPage() {
     my_souls: `${personCount(mySoulsCount)} en suivi`,
     my_assignments: `${personCount(myPendingGuests.length)} à contacter`,
     unassigned: `${personCount(unassignedGuests.length)} à confier à un conseiller`,
-    all_souls: `${personCount(allSoulsCount)} dans le suivi de l’équipe`,
+    all_souls: selectedCounselorObj
+      ? `${personCount(filtered.length)} dans le suivi de ${selectedCounselorObj.display_name}`
+      : `${personCount(allSoulsCount)} dans le suivi de l’équipe`,
     completed: `${personCount(completedGuests.length)} dont le suivi est terminé`,
     retired: `${retiredGuests.length} dossier${retiredGuests.length === 1 ? "" : "s"} clôturé${retiredGuests.length === 1 ? "" : "s"}`,
   };
@@ -2960,6 +2921,8 @@ function AffectationPage() {
               guests={assignmentShareGuests}
               counselors={counselors}
               onOpenGuest={setSelectedArrivalGuest}
+              onAssign={canViewCr ? handleAssignCounselor : undefined}
+              isLeader={canViewCr}
             />
           )}
           </>}
@@ -3333,7 +3296,7 @@ function AffectationPage() {
                     initials={initialsForGuest(guest)}
                     metadata={isMySouls
                       ? guest.arrivalDate && `Arrivée le ${formatMessageDate(guest.arrivalDate)}`
-                      : `Conseiller · ${resolveGuestCounselor(guest)?.display_name || guest.responsible || "Non assigné"}`}
+                      : `Conseiller · ${resolveAssignedCounselor(guest, counselors)?.display_name || guest.responsible || "Non assigné"}`}
                     attendance={{ cdm: rateCDM, culte: rateCulte }}
                     status={fidelised ? "Fidélisé" : undefined}
                     expanded={isExpanded}
@@ -3483,7 +3446,7 @@ function AffectationPage() {
 
                             {((isIntegrationLeader || canDispatchAll || isAuthorizedLeader) && (() => {
                               if (reminderLog.loading) return null;
-                              const c = resolveGuestCounselor(guest);
+                              const c = resolveAssignedCounselor(guest, counselors);
                               if (!c?.id) return null;
                               const historyKey = reminderHistoryKey(guest.id, c.id);
                               const lastReminderAt = reminderLog.latestByGuestAndCounselor[historyKey];

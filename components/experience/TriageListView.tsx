@@ -8,6 +8,7 @@ import {
   Home, Trash2, Search, X, MoreHorizontal, Edit3, MessageSquare
 } from "lucide-react";
 import CustomSelect from "@/components/ui/CustomSelect";
+import { assignedCounselorId, resolveAssignedCounselor } from "@/lib/counselor-assignment";
 import { formatNotificationDate, formatReminderTimestamp, getReminderEligibility, reminderHistoryKey, toGuestNotificationTarget } from "@/lib/counselor-whatsapp-notifications";
 import styles from "./TriageListView.module.css";
 
@@ -172,37 +173,10 @@ export default function TriageListView({
     setAssigningId(guestId);
     try {
       await onAssign(guestId, counselorId || null);
+      setActiveMenuGuestId(current => (current === guestId ? null : current));
     } finally {
       setAssigningId(null);
     }
-  };
-
-  const resolveCounselor = (g: any): CounselorOption | null => {
-    if (g.assigned_to) {
-      const match = counselors.find(c => c.id === g.assigned_to);
-      if (match) return match;
-    }
-    if (g.responsible && g.responsible !== "Non assigné") {
-      const match = counselors.find(c =>
-        c.display_name && c.display_name.trim().toLowerCase() === g.responsible.trim().toLowerCase()
-      );
-      if (match) return match;
-      return {
-        id: g.assigned_to || "",
-        display_name: g.responsible,
-        email: "",
-        phone: ""
-      };
-    }
-    if (g.assigned_to) {
-      return {
-        id: g.assigned_to,
-        display_name: g.responsible && g.responsible !== "Non assigné" ? g.responsible : "Conseiller",
-        email: "",
-        phone: ""
-      };
-    }
-    return null;
   };
 
   const counselorNameMap = useMemo(() => {
@@ -529,7 +503,7 @@ export default function TriageListView({
                   <>
                     {onNotifyCounselorWhatsApp && (() => {
                       if (reminderHistoryLoading) return null;
-                      const c = resolveCounselor(g);
+                      const c = resolveAssignedCounselor(g, counselors);
                       if (!c) return null;
                       if (!c.id) {
                         return <span className={styles.whatsappReminderStatus} title="Aucun profil conseiller ne permet de rattacher cette relance à son historique.">Profil conseiller manquant</span>;
@@ -626,7 +600,7 @@ export default function TriageListView({
                                 <span>Conseiller en charge</span>
                                 <CustomSelect
                                   size="sm"
-                                  value={g.assigned_to || ""}
+                                  value={assignedCounselorId(g, counselors) || ""}
                                   onChange={(val) => handleSelectCounselor(g.id, val)}
                                   disabled={assigningId === g.id}
                                   placeholder={assigningId === g.id ? "Affectation en cours..." : "Choisir un conseiller"}

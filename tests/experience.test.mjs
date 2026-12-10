@@ -14,7 +14,8 @@ function load(name) {
 const { getNavigation, isNavigationActive } = load('navigation');
 const { summarizePerson } = load('person-summary');
 const { buildAttendanceUpdate } = load('attendance');
-const { getAssignmentPeriod, isAssignmentDate } = load('assignment-history');
+const { getAssignmentPeriod, isAssignmentDate, markCurrentAssignments, sameAssignmentTimestamp } = load('assignment-history');
+const { assignedCounselorId, resolveAssignedCounselor } = load('counselor-assignment');
 
 test('assignment periods follow Brussels calendar days across midnight and year boundaries', () => {
   const localNewYear = new Date('2026-12-31T23:15:00Z');
@@ -26,6 +27,70 @@ test('assignment periods follow Brussels calendar days across midnight and year 
   assert.equal(getAssignmentPeriod('today', new Date('2026-06-01T22:15:00Z')).fromDate, '2026-06-02');
   assert.equal(isAssignmentDate('2026-02-29'), false);
   assert.equal(isAssignmentDate('2028-02-29'), true);
+});
+
+test('a reassignment changes both counselor totals while retaining the old history entry', () => {
+  const counselors = [
+    { id: 'initial', display_name: 'Conseiller initial', email: '' },
+    { id: 'ines', display_name: 'Inès', email: '' },
+  ];
+  const originalDate = '2026-12-10T09:00:00.001001+00:00';
+  const reassignmentDate = '2026-12-10T09:00:00.001002+00:00';
+  const guests = counselors.flatMap(counselor => Array.from({ length: counselor.id === 'initial' ? 17 : 12 }, (_, number) => ({
+    id: `${counselor.id}-${number}`,
+    assigned_to: counselor.id,
+    responsible: counselor.display_name,
+    assigned_at: originalDate,
+    archived: false,
+  })));
+  const countGuests = rows => counselors.map(counselor => rows.filter(guest => assignedCounselorId(guest, counselors) === counselor.id).length);
+  const history = guests.map(guest => ({ id: guest.id, guest_id: guest.id, counselor_id: guest.assigned_to, assigned_at: guest.assigned_at }));
+  const transferred = { ...guests[0], assigned_to: 'ines', assigned_at: reassignmentDate };
+  const after = [transferred, ...guests.slice(1)];
+
+  assert.deepEqual(countGuests(guests), [17, 12]);
+  assert.deepEqual(countGuests(after), [16, 13]);
+  assert.equal(resolveAssignedCounselor(transferred, counselors).display_name, 'Inès');
+
+  const transfer = { id: 'transfer', guest_id: transferred.id, counselor_id: 'ines', assigned_at: reassignmentDate };
+  const journal = markCurrentAssignments([transfer, ...history], after);
+  assert.equal(journal.length, 30);
+  assert.equal(journal.find(entry => entry.id === transferred.id).is_current, false);
+  const currentEntries = journal.filter(entry => entry.is_current);
+  assert.equal(currentEntries.length, 29);
+  assert.deepEqual(counselors.map(counselor => currentEntries.filter(entry => entry.counselor_id === counselor.id).length), [16, 13]);
+});
+
+test('assignment timestamp matching normalizes UTC formats and handles missing invite assigned_at', () => {
+  assert.equal(sameAssignmentTimestamp('2026-12-10T09:00:00.123000+00:00', '2026-12-10T09:00:00.123Z'), true);
+  assert.equal(sameAssignmentTimestamp('2026-12-10T10:00:00.123456+01:00', '2026-12-10T09:00:00.123456+00:00'), true);
+  assert.equal(sameAssignmentTimestamp('2026-12-10T09:00:00.123456+00:00', '2026-12-10T09:00:00.123457+00:00'), false);
+
+  const formatted = markCurrentAssignments(
+    [
+      { id: 'new', guest_id: 'g1', counselor_id: 'ines', assigned_at: '2026-12-10T09:00:00.123Z' },
+      { id: 'old', guest_id: 'g1', counselor_id: 'initial', assigned_at: '2026-12-10T08:00:00.000Z' },
+    ],
+    [{ id: 'g1', assigned_to: 'ines', assigned_at: '2026-12-10T09:00:00.123000+00:00', archived: false }],
+  );
+  assert.deepEqual(formatted.map(e => [e.id, e.is_current]), [['new', true], ['old', false]]);
+
+  const withoutInviteTimestamp = markCurrentAssignments(
+    [
+      { id: 'latest', guest_id: 'g2', counselor_id: 'ines', assigned_at: '2026-12-10T09:05:00+00:00' },
+      { id: 'earlier-same', guest_id: 'g2', counselor_id: 'ines', assigned_at: '2026-12-10T08:05:00+00:00' },
+    ],
+    [{ id: 'g2', assigned_to: 'ines', assigned_at: null, archived: false }],
+  );
+  assert.deepEqual(withoutInviteTimestamp.map(e => [e.id, e.is_current]), [['latest', true], ['earlier-same', false]]);
+});
+
+test('legacy counselor names only identify an assignment when there is no profile ID and the name is unique', () => {
+  const counselors = [{ id: 'a', display_name: 'Inès', email: '' }];
+  assert.equal(assignedCounselorId({ assigned_to: 'missing-profile', responsible: 'Inès' }, counselors), 'missing-profile');
+  assert.equal(resolveAssignedCounselor({ assigned_to: 'missing-profile', responsible: 'Inès' }, counselors).id, 'missing-profile');
+  assert.equal(assignedCounselorId({ responsible: ' INÈS ' }, counselors), 'a');
+  assert.equal(assignedCounselorId({ responsible: 'Inès' }, [...counselors, { id: 'b', display_name: 'Inès' }]), null);
 });
 
 test('role navigation keeps room for Plus and limits management links', () => {

@@ -5,9 +5,11 @@ import { Calendar, CircleAlert, Loader2, UserCheck } from "lucide-react";
 import TriageListView, { type CounselorOption } from "@/components/experience/TriageListView";
 import CustomSelect from "@/components/ui/CustomSelect";
 import type { AssignmentShareDateBasis } from "@/lib/assignment-history";
+import { assignedCounselorId, legacyCounselorName } from "@/lib/counselor-assignment";
 import styles from "./AssignmentSharing.module.css";
 
 interface AssignedGuest {
+  id: string;
   assigned_to?: string | null;
   responsible: string;
 }
@@ -22,6 +24,8 @@ interface Props<Guest extends AssignedGuest> {
   guests: Guest[];
   counselors: CounselorOption[];
   onOpenGuest: (guest: Guest) => void;
+  onAssign?: (guestId: string, counselorId: string | null) => Promise<void>;
+  isLeader?: boolean;
 }
 
 const allCounselors = { value: "all", label: "Tous les conseillers" };
@@ -36,34 +40,41 @@ export default function AssignmentPreview<Guest extends AssignedGuest>({
   guests,
   counselors,
   onOpenGuest,
+  onAssign,
+  isLeader = false,
 }: Props<Guest>) {
   const [selection, setSelection] = useState(allCounselors);
+  const uniqueGuests = useMemo(() => {
+    const seen = new Set<string>();
+    return guests.filter(guest => {
+      if (seen.has(guest.id)) return false;
+      seen.add(guest.id);
+      return true;
+    });
+  }, [guests]);
+
   const groups = useMemo(() => {
     const byCounselor = new Map<string, { label: string; guests: Guest[] }>();
-    const byName = new Map<string, string | null>();
     for (const counselor of counselors) {
       const value = `id:${counselor.id}`;
       const name = counselor.display_name?.trim();
-      byCounselor.set(value, { label: name || counselor.email || "Conseiller", guests: [] });
-      if (name) {
-        const key = name.toLocaleLowerCase("fr");
-        byName.set(key, byName.has(key) ? null : value);
+      if (!byCounselor.has(value)) {
+        byCounselor.set(value, { label: name || counselor.email || "Conseiller", guests: [] });
       }
     }
-    for (const guest of guests) {
-      const name = guest.responsible?.trim();
-      const key = name?.toLocaleLowerCase("fr") || "";
-      // Older records may only have a name. Keep ambiguous names separate from profile IDs.
-      const value = guest.assigned_to ? `id:${guest.assigned_to}` : (byName.get(key) || `name:${key}`);
+    for (const guest of uniqueGuests) {
+      const name = legacyCounselorName(guest.responsible);
+      const id = assignedCounselorId(guest, counselors);
+      const value = id ? `id:${id}` : `name:${name.toLocaleLowerCase("fr")}`;
       let group = byCounselor.get(value);
       if (!group) {
-        group = { label: name && key !== "non assigné" ? name : "Conseiller", guests: [] };
+        group = { label: name || "Conseiller", guests: [] };
         byCounselor.set(value, group);
       }
       group.guests.push(guest);
     }
     return byCounselor;
-  }, [counselors, guests]);
+  }, [counselors, uniqueGuests]);
 
   const showAll = selection.value === allCounselors.value;
   const selectedGroup = groups.get(selection.value);
@@ -77,7 +88,7 @@ export default function AssignmentPreview<Guest extends AssignedGuest>({
   }
   options.sort((a, b) => a.label.localeCompare(b.label, "fr"));
 
-  const visibleGuests = showAll ? guests : (selectedGroup?.guests ?? []);
+  const visibleGuests = showAll ? uniqueGuests : (selectedGroup?.guests ?? []);
   const count = visibleGuests.length;
   const countLabel = `${count.toLocaleString("fr-BE")} invité${count === 1 ? " affecté" : "s affectés"}`;
 
@@ -101,7 +112,7 @@ export default function AssignmentPreview<Guest extends AssignedGuest>({
             ariaLabel={`Filtrer les affectations par conseiller (${selectedGroup?.label || selection.label})`}
             value={selection.value}
             onChange={value => setSelection(options.find(option => option.value === value) || allCounselors)}
-            options={[allCounselors, ...options]}
+            options={[{ ...allCounselors, badge: uniqueGuests.length.toLocaleString("fr-BE") }, ...options]}
             searchable={options.length >= 6}
             messages={{ search: "Rechercher un conseiller…", clearSearch: "Effacer la recherche", noResults: "Aucun conseiller trouvé" }}
           />
@@ -125,7 +136,9 @@ export default function AssignmentPreview<Guest extends AssignedGuest>({
           mode="all_guests"
           guests={visibleGuests}
           counselors={counselors}
+          onAssign={onAssign}
           onOpenVoirPlus={onOpenGuest}
+          isLeader={isLeader}
         />
       )}
     </section>

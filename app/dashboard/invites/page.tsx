@@ -13,7 +13,8 @@ import {
   QrCode, UserCheck, Video
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, assignCounselorToGuest, updateGuestRecordAction } from "@/app/actions/auth";
+import { autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, updateGuestRecordAction } from "@/app/actions/auth";
+import { saveCounselorAssignment } from "@/lib/save-counselor-assignment";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { PersonButton } from "@/components/experience/PersonPanel";
@@ -1192,20 +1193,21 @@ function InvitesPage() {
       if (userId) {
         const counselorObj = counselors.find(c => c.id === userId);
         const myName = counselorObj?.display_name || userName || "";
-        const updatePayload: any = { assigned_to: userId };
-        if (myName) updatePayload.responsible = myName;
-
-        const { error } = await supabase
-          .from("invites")
-          .update(updatePayload)
-          .eq("id", guestId);
-        if (error) {
-          notify("Erreur lors de l'affectation : " + error.message);
-        } else {
-          setGuests(prev => prev.map(g => g.id === guestId ? { ...g, assigned_to: userId, ...(myName ? { responsible: myName } : {}) } : g));
-          notify("Âme affectée à vous-même avec succès !");
-          window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
+        const result = await saveCounselorAssignment(guestId, userId, churchId, myName);
+        if (!result.success) {
+          notify(result.error || "Erreur lors de l'affectation.");
+          return;
         }
+        const { responsible = myName, assignedAt } = result;
+        setGuests(prev => prev.map(g => g.id === guestId ? {
+          ...g,
+          assigned_to: userId,
+          responsible,
+          statutAffectation: "en_attente_contact",
+          assignedAt: assignedAt || g.assignedAt,
+        } : g));
+        notify("Âme affectée à vous-même avec succès !");
+        window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
       }
     } else {
       if (userName) {
@@ -1227,38 +1229,22 @@ function InvitesPage() {
   const handleAssignCounselor = async (guestId: string, counselorId: string | null) => {
     const counselorObj = counselors.find(c => c.id === counselorId);
     const respName = counselorObj ? counselorObj.display_name : (counselorId ? "" : "Non assigné");
+    const result = await saveCounselorAssignment(guestId, counselorId, churchId, respName);
+    if (!result.success) {
+      notify(result.error || "L’affectation n’a pas été enregistrée.");
+      return;
+    }
 
-    setGuests(prev => prev.map(g => g.id === guestId ? {
-      ...g,
+    const { responsible = respName, assignedAt } = result;
+    setGuests(prev => prev.map(guest => guest.id === guestId ? {
+      ...guest,
       assigned_to: counselorId,
-      ...(respName ? { responsible: respName } : {})
-    } : g));
-
-    if (churchId) {
-      const serverRes = await assignCounselorToGuest({
-        churchId,
-        guestId,
-        counselorId
-      });
-      if (serverRes.success) {
-        notify(counselorObj ? `Âme affectée à ${counselorObj.display_name}` : "Affectation réinitialisée");
-        window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
-        return;
-      }
-    }
-
-    const updatePayload: Record<string, any> = { assigned_to: counselorId };
-    if (respName) {
-      updatePayload.responsible = respName;
-    }
-
-    const { error } = await supabase.from("invites").update(updatePayload).eq("id", guestId);
-    if (error) {
-      notify("Erreur lors de l'affectation : " + error.message);
-    } else {
-      notify(counselorObj ? `Âme affectée à ${counselorObj.display_name}` : "Affectation réinitialisée");
-      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
-    }
+      responsible,
+      statutAffectation: counselorId ? "en_attente_contact" : "a_affecter",
+      assignedAt: assignedAt || (counselorId && guest.assigned_to === counselorId ? guest.assignedAt : undefined),
+    } : guest));
+    notify(counselorId ? `Âme affectée${responsible ? ` à ${responsible}` : ""}` : "Affectation réinitialisée");
+    window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId } }));
   };
 
 

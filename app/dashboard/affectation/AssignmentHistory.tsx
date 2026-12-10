@@ -27,6 +27,7 @@ export default function AssignmentHistory<Guest extends { id: string }>({ church
   const [{ fromDate, throughDate }, setDates] = useState(() => getAssignmentPeriod("today"));
   const [requestedScope, setScope] = useState<AssignmentHistoryScope>("mine");
   const [counselorFilter, setCounselorFilter] = useState("all");
+  const [showPastAssignments, setShowPastAssignments] = useState(false);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [refresh, setRefresh] = useState(0);
   const [request, setRequest] = useState<{ key: string; result: HistoryResult } | null>(null);
@@ -67,14 +68,21 @@ export default function AssignmentHistory<Guest extends { id: string }>({ church
   const entries = current?.success ? current.entries : [];
   const guestsById = useMemo(() => new Map(guests.map(guest => [guest.id, guest])), [guests]);
 
+  const activeEntries = entries.filter(entry => entry.is_current);
+  const pastTotalCount = entries.length - activeEntries.length;
+  const visiblePool = showPastAssignments ? entries : activeEntries;
+
   const counselorOptions = new Map<string, { value: string; label: string; count: number }>();
-  for (const entry of entries) {
+  for (const entry of visiblePool) {
     const option = counselorOptions.get(entry.counselor_id);
-    if (option) option.count += 1;
-    else counselorOptions.set(entry.counselor_id, { value: entry.counselor_id, label: entry.counselor_name, count: 1 });
+    const increment = entry.is_current ? 1 : 0;
+    if (option) option.count += increment;
+    else counselorOptions.set(entry.counselor_id, { value: entry.counselor_id, label: entry.counselor_name, count: increment });
   }
   const selectedCounselor = counselorOptions.has(counselorFilter) ? counselorFilter : "all";
-  const filtered = selectedCounselor === "all" ? entries : entries.filter(entry => entry.counselor_id === selectedCounselor);
+  const filtered = selectedCounselor === "all" ? visiblePool : visiblePool.filter(entry => entry.counselor_id === selectedCounselor);
+  const currentCount = filtered.filter(entry => entry.is_current).length;
+  const pastCountInView = filtered.length - currentCount;
   const options = Array.from(counselorOptions.values())
     .sort((a, b) => a.label.localeCompare(b.label, "fr"))
     .map(option => ({ value: option.value, label: option.label, badge: option.count.toLocaleString("fr-BE") }));
@@ -116,15 +124,36 @@ export default function AssignmentHistory<Guest extends { id: string }>({ church
             ariaLabel="Filtrer l’historique par conseiller"
             value={selectedCounselor}
             onChange={value => { setCounselorFilter(value); setVisibleCount(pageSize); }}
-            options={[{ value: "all", label: "Tous les conseillers" }, ...options]}
+            options={[{ value: "all", label: "Tous les conseillers", badge: activeEntries.length.toLocaleString("fr-BE") }, ...options]}
             searchable={options.length >= 6}
           />
         )}
       </div>
 
       <div className={styles.summary}>
-        {validDates && <span>{fromDate === throughDate ? formatDate(fromDate) : `Du ${formatDate(fromDate)} au ${formatDate(throughDate)}`}</span>}
-        {current?.success && <span role="status">{filtered.length.toLocaleString("fr-BE")} affectation{filtered.length > 1 ? "s" : ""}</span>}
+        <div className={styles.summaryMeta}>
+          {validDates && <span>{fromDate === throughDate ? formatDate(fromDate) : `Du ${formatDate(fromDate)} au ${formatDate(throughDate)}`}</span>}
+          {current?.success && (
+            <span role="status">
+              {showPastAssignments && pastCountInView > 0
+                ? `${currentCount.toLocaleString("fr-BE")} actuelle${currentCount > 1 ? "s" : ""} · ${pastCountInView.toLocaleString("fr-BE")} ancienne${pastCountInView > 1 ? "s" : ""}`
+                : `${currentCount.toLocaleString("fr-BE")} affectation${currentCount > 1 ? "s" : ""}`}
+            </span>
+          )}
+        </div>
+        {current?.success && pastTotalCount > 0 && (
+          <label className={styles.pastToggle}>
+            <input
+              type="checkbox"
+              checked={showPastAssignments}
+              onChange={event => {
+                setShowPastAssignments(event.target.checked);
+                setVisibleCount(pageSize);
+              }}
+            />
+            <span>Voir les anciennes affectations ({pastTotalCount.toLocaleString("fr-BE")})</span>
+          </label>
+        )}
       </div>
 
       {!validDates ? (
@@ -136,8 +165,19 @@ export default function AssignmentHistory<Guest extends { id: string }>({ church
       ) : filtered.length === 0 ? (
         <div className={styles.empty}>
           <CalendarDays size={24} aria-hidden="true" />
-          <p>{scope === "mine" ? "Aucune affectation enregistrée à votre nom pour cette période." : "Aucune affectation enregistrée pour cette période."}</p>
-          {scope === "mine" && canViewTeam && <p>Les anciennes affectations dont la date est connue sont visibles dans « Toute l’équipe ».</p>}
+          {!showPastAssignments && pastTotalCount > 0 ? (
+            <>
+              <p>Toutes les affectations de cette période ont été réaffectées depuis.</p>
+              <button type="button" className="btn btn-subtle btn-sm" onClick={() => setShowPastAssignments(true)}>
+                Voir les {pastTotalCount.toLocaleString("fr-BE")} ancienne{pastTotalCount > 1 ? "s" : ""} affectation{pastTotalCount > 1 ? "s" : ""}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>{scope === "mine" ? "Aucune affectation enregistrée à votre nom pour cette période." : "Aucune affectation enregistrée pour cette période."}</p>
+              {scope === "mine" && canViewTeam && <p>Les anciennes affectations dont la date est connue sont visibles dans « Toute l’équipe ».</p>}
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -145,10 +185,13 @@ export default function AssignmentHistory<Guest extends { id: string }>({ church
             {filtered.slice(0, visibleCount).map(entry => {
               const guest = guestsById.get(entry.guest_id);
               return (
-                <li key={entry.id} className={styles.entry}>
+                <li key={entry.id} className={`${styles.entry} ${!entry.is_current ? styles.entryPast : ""}`}>
                   <div className={styles.person}>
                     <strong>{[entry.first_name, entry.last_name].filter(Boolean).join(" ") || "Nom non renseigné"}</strong>
-                    <span>Confié à {entry.counselor_name}</span>
+                    <span>
+                      Confié à {entry.counselor_name}
+                      {!entry.is_current && <span className={styles.pastBadge}>Ancienne affectation</span>}
+                    </span>
                   </div>
                   <div className={styles.timestamp}>
                     <time dateTime={entry.assigned_at}>{timestampLabel.format(new Date(entry.assigned_at))}</time>
