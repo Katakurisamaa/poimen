@@ -136,6 +136,27 @@ test('integration navigation maps every sub-route to one and only one drawer', (
   expectDrawer('/dashboard/evangelisation', 'Évangélisation');
 });
 
+test('cellules navigation partitions workspace into 5 disjoint sidebar drawers', () => {
+  for (const role of ['responsable_cellules', 'pilote_cellules']) {
+    const nav = getNavigation({ role, hasFamily: false, isCellules: true });
+    assert.equal(nav.primary.length, 4, role);
+    assert.equal(nav.secondary.length, 1, role);
+    const links = [...nav.primary, ...nav.secondary];
+    const expectTab = (tab, label) => {
+      const active = links.filter(item => isNavigationActive(item, '/dashboard/cellules', tab));
+      assert.equal(active.length, 1, `expected single active drawer for tab=${tab}`);
+      assert.equal(active[0].label, label);
+    };
+    expectTab(null, 'Accueil');
+    expectTab('overview', 'Accueil');
+    expectTab('cells', role === 'pilote_cellules' ? 'Ma cellule' : 'Cellules');
+    expectTab('requests', 'Demandes');
+    expectTab('attendance', role === 'pilote_cellules' ? 'Pointage' : 'Présences');
+    expectTab('reports', 'Rapports');
+    expectTab('report', 'Rapports');
+  }
+});
+
 test('person summary preserves explicit absences, services and unknown statuses', () => {
   let attendance = buildAttendanceUpdate({}, 'culte', '2026-09-20', 'present', '', 'culte_1_2');
   attendance = buildAttendanceUpdate(attendance, 'culte', '2026-09-13', 'present', '', 'culte_2');

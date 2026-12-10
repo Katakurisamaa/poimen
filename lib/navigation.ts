@@ -58,8 +58,27 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
     ],
     canSeeMembers: false, canSeeGuests: false,
   };
-  const cellules = !!access.isCellules || role === "responsable cellules" || role === "pilote cellules";
+  const cellules = !!access.isCellules || role === "responsable cellules" || role === "pilote cellules" || role === "copilote cellules";
   if (!access.hasFamily && !integration && !cellules) return { primary: [], secondary: [], canSeeMembers: false, canSeeGuests: false };
+
+  // Strict 5-drawer partition for Cellules de maison (matching Intégration)
+  if (cellules && !access.hasFamily && !integration) {
+    const isPilot = role === "pilote cellules" || role === "copilote cellules";
+    return {
+      primary: [
+        { label: "Accueil", href: "/dashboard/cellules?tab=overview", icon: "home", description: "Actions du jour" },
+        { label: isPilot ? "Ma cellule" : "Cellules", href: "/dashboard/cellules?tab=cells", icon: "team", description: isPilot ? "Membres, équipe et infos" : "Liste, carte et gestion" },
+        { label: "Demandes", href: "/dashboard/cellules?tab=requests", icon: "people", description: "Nouvelles arrivées" },
+        { label: isPilot ? "Pointage" : "Présences", href: "/dashboard/cellules?tab=attendance", icon: "calendar", description: "Appel du jeudi et suivi" },
+      ],
+      secondary: [
+        { label: "Rapports", href: "/dashboard/cellules?tab=reports", icon: "report", description: "Présences et bilan mensuel" },
+      ],
+      canSeeMembers: false,
+      canSeeGuests: false,
+    };
+  }
+
   const canSeeGuests = integrationLeader;
   const primary: NavItem[] = [];
   const secondary: NavItem[] = [];
@@ -127,6 +146,13 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
 
 export function isNavigationActive(item: NavItem, pathname: string, tab: string | null) {
   const [path, query] = item.href.split("?");
-  if (query && !item.matches) return pathname === path && (tab || "ecosystem") === new URLSearchParams(query).get("tab");
+  if (query && !item.matches) {
+    const targetTab = new URLSearchParams(query).get("tab");
+    if (path === "/dashboard/cellules") {
+      const normalizedTab = tab === "report" ? "reports" : (tab || "overview");
+      return pathname === path && normalizedTab === targetTab;
+    }
+    return pathname === path && (tab || "ecosystem") === targetTab;
+  }
   return (item.matches || [path]).some(route => pathname === route || (route !== "/dashboard" && pathname.startsWith(`${route}/`)));
 }

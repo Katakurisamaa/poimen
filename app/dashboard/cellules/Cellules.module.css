@@ -1761,3 +1761,201 @@
   .attendanceSummary { gap: 8px; }
   .attendanceSummary > div { padding: 10px; gap: 8px; }
 }
+
+/* ─── Architecture Tiroirs (Cuisine propre, symétrique à l’Intégration) ─── */
+.headerTitleRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.headerCount {
+  color: var(--cell-muted);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pageHeaderCompact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-bottom: 16px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--cell-line);
+}
+.pageHeaderCompact h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--cell-text);
+}
+
+.workbench {
+  padding: clamp(18px, 2.8vw, 26px);
+  border: 1px solid var(--cell-line);
+  border-radius: 16px;
+  background: var(--cell-panel);
+}
+.workbench h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--cell-text);
+}
+.workbenchList {
+  display: grid;
+}
+.workbenchRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 8px;
+  border: 0;
+  border-top: 1px solid var(--cell-line);
+  background: transparent;
+  color: var(--cell-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--cell-ease);
+}
+.workbenchRow:last-child {
+  border-bottom: 1px solid var(--cell-line);
+}
+.workbenchRow:hover,
+.workbenchRow:focus-visible {
+  background: var(--cell-field);
+}
+.workbenchIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--cell-selected);
+  color: var(--cell-gold);
+}
+.workbenchText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.workbenchText strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--cell-text);
+}
+.workbenchText small {
+  font-size: 13px;
+  color: var(--cell-muted);
+}
+.workbenchCount {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--cell-gold);
+}
+.workbenchArrow {
+  color: var(--cell-gold);
+  flex-shrink: 0;
+}
+
+.drawerPills {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  border: 1px solid var(--cell-line);
+  border-radius: 12px;
+  background: var(--cell-panel);
+}
+.drawerPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cell-muted);
+  font: 650 13.5px/1.2 var(--font-body), sans-serif;
+  cursor: pointer;
+  transition: background-color 150ms var(--cell-ease), color 150ms var(--cell-ease);
+}
+.drawerPill:hover {
+  background: var(--cell-field);
+  color: var(--cell-text);
+}
+.drawerPillActive {
+  background: var(--cell-accent-bg);
+  color: var(--cell-accent-ink);
+  border-color: var(--cell-accent-bg);
+}
+.drawerPillActive:hover {
+  background: var(--cell-accent-bg);
+  color: var(--cell-accent-ink);
+}
+.drawerPillCount {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--cell-field);
+  color: var(--cell-text);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.drawerPillActive .drawerPillCount {
+  background: color-mix(in srgb, var(--cell-accent-ink) 20%, transparent);
+  color: var(--cell-accent-ink);
+}
+
+.cellInnerTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--cell-line);
+}
+.cellInnerTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 13px;
+  border: 1px solid var(--cell-line);
+  border-radius: 999px;
+  background: var(--cell-panel);
+  color: var(--cell-muted);
+  font: 600 13px/1.2 var(--font-body), sans-serif;
+  cursor: pointer;
+  transition: background-color 150ms var(--cell-ease), color 150ms var(--cell-ease), border-color 150ms var(--cell-ease);
+}
+.cellInnerTab:hover {
+  color: var(--cell-text);
+  border-color: var(--cell-line-strong);
+}
+.cellInnerTabActive {
+  background: var(--cell-selected);
+  color: var(--cell-gold);
+  border-color: color-mix(in srgb, var(--cell-gold) 40%, var(--cell-line));
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .drawerPills { width: 100%; }
+  .drawerPill { flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
+}

@@ -5,16 +5,14 @@ import { useSearchParams } from "next/navigation";
 import {
   Archive,
   ArchiveRestore,
-  ArrowLeft,
+  ArrowRight,
   BarChart3,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronRight,
-  Clock,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   EyeOff,
   FileImage,
@@ -77,7 +75,6 @@ import {
   computeCellHealth,
   computeMemberRecentAttendance,
   computeMembersToContact,
-  computeRollingAttendanceRate,
   currentCellThursday,
   dateLabel,
   daysSince,
@@ -102,7 +99,7 @@ import CellulesMonthlyReport from "@/components/cellules/CellulesMonthlyReport";
 import CellulesAttendanceReport from "@/components/cellules/CellulesAttendanceReport";
 import styles from "@/app/dashboard/cellules/Cellules.module.css";
 
-type MainTab = "overview" | "cells" | "requests" | "attendance";
+type MainTab = "overview" | "cells" | "requests" | "attendance" | "reports";
 type Row = CellRow;
 type CellAttendanceStatus = "present" | "absent" | "excused" | "not_reported";
 type CellForm = {
@@ -133,12 +130,18 @@ const EMPTY_CELL: CellForm = {
   hostName: "",
 };
 
-const VALID_TABS: MainTab[] = ["overview", "cells", "requests", "attendance"];
+const VALID_TABS: MainTab[] = ["overview", "cells", "requests", "attendance", "reports"];
+
+function normalizeUrlTab(raw: string | null): MainTab | null {
+  if (!raw) return null;
+  if (raw === "report") return "reports";
+  return VALID_TABS.includes(raw as MainTab) ? (raw as MainTab) : null;
+}
 
 export default function CellulesWorkspace({ previewPayload }: { previewPayload?: Row } = {}) {
   const { notify } = useFeedback();
   const searchParams = useSearchParams();
-  const initialUrlTab = searchParams.get("tab");
+  const initialUrlTab = normalizeUrlTab(searchParams.get("tab"));
   const initialUrlCell = searchParams.get("cell") || "";
   const initialUrlMeeting = searchParams.get("meeting") || "";
 
@@ -146,11 +149,14 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const [churchId, setChurchId] = useState(previewPayload ? "preview-church" : "");
   const [payload, setPayload] = useState<Row | null>(previewPayload ?? null);
   const [loading, setLoading] = useState(!previewPayload);
-  const [chosenTab, setTab] = useState<MainTab | null>(() => (initialUrlTab && VALID_TABS.includes(initialUrlTab as MainTab) ? (initialUrlTab as MainTab) : null));
-  const tab = chosenTab ?? (payload?.role === "pilote" || payload?.role === "copilote" ? "attendance" : "overview");
-  const [reportOpen, setReportOpen] = useState(initialUrlTab === "report");
+  const [chosenTab, setTab] = useState<MainTab | null>(initialUrlTab);
+  const tab: MainTab = chosenTab ?? "overview";
   const [cellId, setCellId] = useState<string>(() => initialUrlCell || String(previewPayload?.cells?.[0]?.id || ""));
-  const [overviewDisplay, setOverviewDisplay] = useState<"cards" | "map">("cards");
+  const [cellsSubTab, setCellsSubTab] = useState<"list" | "map" | "archived">("list");
+  const [cellDetailTab, setCellDetailTab] = useState<"members" | "staff" | "info">("members");
+  const [requestsSubTab, setRequestsSubTab] = useState<"pending" | "resolved">("pending");
+  const [attendanceSubTab, setAttendanceSubTab] = useState<"sheet" | "absences">("sheet");
+  const [reportsSubTab, setReportsSubTab] = useState<"attendance" | "monthly">("attendance");
 
   // Cell dialogs
   const [cellDialog, setCellDialog] = useState(false);
@@ -161,7 +167,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
   // Cells list filters
   const [cellSearch, setCellSearch] = useState("");
-  const [cellFilter, setCellFilter] = useState<"all" | "no_pilot" | "archived">("all");
+  const [cellFilter, setCellFilter] = useState<"all" | "no_pilot">("all");
 
   // Staff dialogs
   const [staffDialog, setStaffDialog] = useState(false);
@@ -237,19 +243,14 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
   const [saving, setSaving] = useState(false);
 
-  // React to URL query parameters (e.g. deep link from NotificationCenter)
+  // React to URL query parameters (e.g. sidebar drawer click or deep link from NotificationCenter)
   const currentQuery = searchParams.toString();
   if (currentQuery !== trackedQuery) {
     setTrackedQuery(currentQuery);
-    const urlTab = searchParams.get("tab");
+    const urlTab = normalizeUrlTab(searchParams.get("tab"));
     const urlCell = searchParams.get("cell");
     const urlMeeting = searchParams.get("meeting");
-    if (urlTab === "report") {
-      setReportOpen(true);
-    } else if (urlTab && VALID_TABS.includes(urlTab as MainTab)) {
-      setReportOpen(false);
-      setTab(urlTab as MainTab);
-    }
+    setTab(urlTab ?? "overview");
     if (urlCell) {
       setCellId(urlCell);
       setAttendanceFilterCell(urlCell);
@@ -258,7 +259,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     if (urlMeeting) setSelectedMeetingId(urlMeeting);
   }
 
-  const syncUrl = useCallback((nextTab: MainTab | "report", nextCellId?: string) => {
+  const syncUrl = useCallback((nextTab: MainTab, nextCellId?: string) => {
     if (typeof window === "undefined" || previewPayload) return;
     const params = new URLSearchParams(window.location.search);
     params.set("tab", nextTab);
@@ -269,7 +270,6 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   }, [previewPayload]);
 
   const changeTab = (nextTab: MainTab, nextCellId?: string) => {
-    setReportOpen(false);
     setTab(nextTab);
     if (nextCellId) {
       setCellId(nextCellId);
@@ -277,12 +277,9 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
       if (nextTab === "requests") setRequestFilterCell(nextCellId);
     }
     syncUrl(nextTab, nextCellId || cellId);
-  };
-
-  const openReport = () => {
-    setReportOpen(true);
-    syncUrl("report", cellId);
-    if (!memberSaves.current.size && !saving) void refresh(true);
+    if (nextTab === "reports" && !memberSaves.current.size && !saving) {
+      void refresh(true);
+    }
   };
 
   const applyWorkspaceResult = useCallback((result: Row) => {
@@ -436,16 +433,6 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const activeMembers = useMemo(() => members.filter(member => member.status === "active"), [members]);
   const membersToContact = useMemo(() => computeMembersToContact(activeMembers, meetings, attendance), [activeMembers, meetings, attendance]);
 
-  const thisMonth = localDateString().slice(0, 7);
-  const monthHeldMeetings = useMemo(
-    () => meetings.filter(m => m.held !== false && String(m.meeting_date).startsWith(thisMonth)),
-    [meetings, thisMonth],
-  );
-  const rollingAttendance = useMemo(
-    () => computeRollingAttendanceRate(meetings, attendance, { lastNHeld: 4 }),
-    [meetings, attendance],
-  );
-
   const upcomingThursday = nextThursdayDateString();
   const upcomingThursdayMeeting = activeCellMeetings.find(m => m.meeting_date === upcomingThursday);
   const upcomingThursdayPointedCount = useMemo(() => {
@@ -458,7 +445,6 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
   // Filtered lists
   const filteredCellsList = useMemo(() => {
-    if (cellFilter === "archived") return archivedCells;
     const q = cellSearch.trim().toLocaleLowerCase("fr");
     return cells.filter(cell => {
       const h = healthByCell.get(cell.id);
@@ -466,7 +452,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
       if (cellFilter === "no_pilot") return !h?.hasPilot;
       return true;
     });
-  }, [cells, archivedCells, cellFilter, cellSearch, healthByCell]);
+  }, [cells, cellFilter, cellSearch, healthByCell]);
 
   const filteredActiveCellMembers = useMemo(() => {
     const q = memberSearch.trim().toLocaleLowerCase("fr");
@@ -592,7 +578,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     setSaving(false);
     if (!result.success) { notify(result.error || "Action impossible."); return; }
     notify(archived ? `Cellule « ${cell.name} » archivée.` : `Cellule « ${cell.name} » réactivée.`);
-    if (!archived) { setCellFilter("all"); setCellId(cell.id); }
+    if (!archived) { setCellsSubTab("list"); setCellFilter("all"); setCellId(cell.id); }
     await refresh();
   };
   const removeCell = async () => {
@@ -813,6 +799,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     setSelectedMeetingId("");
     setAttendanceNoteMemberId(null);
     setAttendanceStatusFilter("all");
+    setAttendanceSubTab("sheet");
     changeTab("attendance", id);
   };
 
@@ -1003,15 +990,8 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     return matchesSearch && (attendanceStatusFilter === "all" || status === attendanceStatusFilter);
   });
 
-  const tabs: { id: MainTab; label: string; count?: number }[] = [
-    { id: "overview", label: "Accueil" },
-    { id: "cells", label: isPilotWorkspace ? "Ma cellule" : "Cellules", count: isPilotWorkspace ? undefined : cells.length },
-    { id: "requests", label: "Demandes", count: pendingRequests.length },
-    { id: "attendance", label: isPilotWorkspace || isCopilotWorkspace ? "Pointage" : "Présences" },
-  ];
-
   if (loading && !payload) {
-    return <main className={styles.loading}><LoaderCircle className={styles.spin} size={24} />Chargement de vos cellules…</main>;
+    return <main className={styles.loading}><LoaderCircle className={styles.spin} size={24} />Chargement…</main>;
   }
   if (!churchId || !payload) {
     return (
@@ -1019,7 +999,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
         <div className={styles.empty}>
           <Users size={30} />
           <h1>Espace Cellules indisponible</h1>
-          <p>Vérifiez que votre compte est bien relié à une cellule de maison, puis reconnectez-vous.</p>
+          <p>Vérifiez que votre compte est relié à une cellule de maison.</p>
         </div>
       </main>
     );
@@ -1027,370 +1007,139 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
   const activeHealth = activeCell ? healthByCell.get(activeCell.id) : undefined;
   const otherCellsForTransfer = cells.filter(c => c.id !== editingMember?.cell_id);
+  const cellsWithoutPilotCount = cells.filter(c => !healthByCell.get(c.id)?.hasPilot).length;
 
-  if (reportOpen) {
-    return (
-      <main className={`${styles.page} ${isPilotWorkspace ? styles.pilotPage : ""}`}>
-        <header className={styles.pageHeader}>
-          <div>
-            <button type="button" className={styles.textButton} onClick={() => changeTab(tab)}>
-              <ArrowLeft size={16} /> Retour aux cellules
-            </button>
-            <h1>Statistiques des cellules</h1>
-            <p>Présences du jeudi, effectifs et arrivées par période.</p>
-          </div>
-          <button type="button" className={styles.secondaryButton} onClick={() => void refresh(true)}><RefreshCw size={16} /> Actualiser</button>
-        </header>
-        <CellulesAttendanceReport cells={cells} members={members} meetings={meetings} attendance={attendance} onOpenSheets={openAttendanceSheet} />
-        <details className={styles.reportDisclosure}>
-          <summary>Demandes et bilan mensuel détaillé</summary>
-          <CellulesMonthlyReport
-          churchName={payload.churchName || "Église"}
-          cells={cells}
-          members={members}
-          meetings={meetings}
-          attendance={attendance}
-          month={reportMonth}
-          onMonthChange={setReportMonth}
-          onOpenCell={id => changeTab("cells", id)}
-          onNotify={notify}
-          />
-        </details>
-      </main>
-    );
-  }
+  const pageTitleByTab: Record<MainTab, string> = {
+    overview: isPilotWorkspace ? (activeCell?.name || "Ma cellule") : "Cellules de maison",
+    cells: isPilotWorkspace ? (activeCell?.name || "Ma cellule") : "Cellules",
+    requests: "Demandes",
+    attendance: isPilotWorkspace || isCopilotWorkspace ? "Pointage" : "Présences",
+    reports: "Rapports",
+  };
+  const pageCountByTab: Partial<Record<MainTab, string>> = {
+    cells: isPilotWorkspace
+      ? `${activeCellActiveMembers.length} membre${activeCellActiveMembers.length > 1 ? "s" : ""}`
+      : `${cells.length} cellule${cells.length > 1 ? "s" : ""}`,
+    requests: `${pendingRequests.length} en attente`,
+  };
 
   return (
     <main className={`${styles.page} ${isPilotWorkspace ? styles.pilotPage : ""}`}>
-      <header className={styles.pageHeader}>
-        <div>
-          <span className={styles.eyebrow}>{payload.churchName} · {isPilotWorkspace ? "Ma cellule" : "Cellules de maison"}</span>
-          <h1>{isPilotWorkspace ? `${activeCell?.name || "Ma cellule"}` : "Cellules de maison"}</h1>
-          <p>
-            {isPilotWorkspace
-              ? `${pilotFirstName ? `Bonjour ${pilotFirstName}. ` : ""}Gérez simplement vos membres, vos demandes et l’appel du jeudi.`
-              : isResponsable
-                ? "Consultez vos cellules, répondez aux besoins et suivez les présences du jeudi."
-                : "Retrouvez vos membres, les nouvelles demandes et l’appel du jeudi."}
-          </p>
+      <header className={styles.pageHeaderCompact}>
+        <div className={styles.headerTitleRow}>
+          <h1>{pageTitleByTab[tab]}</h1>
+          {pageCountByTab[tab] && <span className={styles.headerCount}>{pageCountByTab[tab]}</span>}
         </div>
         <div className={styles.headerActions}>
-          <button type="button" className={styles.secondaryButton} onClick={openReport}>
-            <BarChart3 size={17} /> Statistiques
-          </button>
-          {!isPilotWorkspace && (
+          {tab === "cells" && !isPilotWorkspace && (
             <button type="button" className={styles.secondaryButton} onClick={() => void generalQr()}>
-              <QrCode size={17} /> QR d’inscription
+              <QrCode size={16} /> QR d’inscription
             </button>
           )}
-          {isResponsable && (
+          {(tab === "overview" || tab === "cells") && isResponsable && (
             <button type="button" className={styles.primaryButton} onClick={showCreateCell}>
-              <Plus size={18} /> Nouvelle cellule
+              <Plus size={17} /> Nouvelle cellule
+            </button>
+          )}
+          {tab === "overview" && (isPilotWorkspace || isCopilotWorkspace) && activeCell && (
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => openAttendanceSheet(activeCell.id, upcomingThursday)}
+            >
+              <Check size={17} /> {upcomingThursdayMeeting ? "Continuer l’appel" : "Faire l’appel"}
+            </button>
+          )}
+          {tab === "reports" && (
+            <button type="button" className={styles.secondaryButton} onClick={() => void refresh(true)}>
+              <RefreshCw size={16} /> Actualiser
             </button>
           )}
         </div>
       </header>
 
-      {/* Hero chaleureux et évident pour le Pilote / Copilote */}
-      {tab === "overview" && (isPilotWorkspace || isCopilotWorkspace) && activeCell && (
-        <section className={styles.pilotHero}>
-          <div className={styles.pilotHeroCopy}>
-            <span className={styles.pilotHeroLabel}><CalendarDays size={16} /> Prochaine rencontre</span>
-            <h2>Jeudi {dateLabel(upcomingThursday)} à 19 h</h2>
-            <p>{activeCell.name}</p>
-            <div className={styles.pilotHeroMeta}>
-              <span><MapPin size={15} /> {[activeCell.meeting_area, activeCell.city].filter(Boolean).join(", ") || "Lieu à préciser"}</span>
-              <span><Users size={15} /> {activeCellActiveMembers.length} membre{activeCellActiveMembers.length > 1 ? "s" : ""}</span>
-              <span className={upcomingThursdayMeeting ? styles.heroStatusReady : styles.heroStatusTodo}>
-                {upcomingThursdayMeeting
-                  ? upcomingThursdayMeeting.held === false
-                    ? "Pas de rencontre ce jeudi"
-                    : `Appel en cours · ${upcomingThursdayPointedCount} sur ${activeCellActiveMembers.length}`
-                  : "Prêt à faire l’appel"}
-              </span>
-            </div>
-          </div>
-          <div className={styles.pilotHeroActions}>
-            <button
-              type="button"
-              className={styles.greenButton}
-              onClick={() => openAttendanceSheet(activeCell.id, upcomingThursday)}
-            >
-              <Check size={18} /> {upcomingThursdayMeeting ? "Continuer l’appel" : "Faire l’appel de jeudi"}
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={() => changeTab("requests", activeCell.id)}>
-              Voir les demandes <span className={styles.pilotBadgeCount}>{pendingRequests.length}</span>
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={() => void cellQr(activeCell)}>
-              <QrCode size={16} /> Inviter (QR code)
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* 4 onglets clairs (4 colonnes desktop · 2×2 symétrique mobile) */}
-      <nav className={styles.tabs} aria-label="Rubriques des cellules">
-        {tabs.map(item => (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={tab === item.id ? "page" : undefined}
-            className={tab === item.id ? styles.tabActive : ""}
-            onClick={() => changeTab(item.id)}
-          >
-            {item.label}
-            {item.count !== undefined && <span>{item.count}</span>}
-          </button>
-        ))}
-      </nav>
-
-      {/* ══════════════════ 1. ACCUEIL ══════════════════ */}
+      {/* ══════════════════ 1. ACCUEIL (Plan de travail minimal) ══════════════════ */}
       {tab === "overview" && (
         <section className={styles.content}>
-          <div className={styles.statGrid}>
-            <div className={styles.statCard}>
-              <span>{isResponsable ? "Cellules actives" : "Rencontres ce mois"}</span>
-              <strong>
-                {isResponsable
-                  ? cells.length
-                  : monthHeldMeetings.filter(m => (isPilotWorkspace ? m.cell_id === activeCell?.id : true)).length}
-              </strong>
-              <small>
-                {isResponsable
-                  ? archivedCells.length ? `${archivedCells.length} archivée${archivedCells.length > 1 ? "s" : ""}` : "Dans votre église"
-                  : "Jeudis enregistrés"}
-              </small>
-            </div>
-            <div className={styles.statCard}>
-              <span>Membres</span>
-              <strong>{activeMembers.length}</strong>
-              <small>Intégrés dans {isPilotWorkspace ? "votre cellule" : "les cellules"}</small>
-            </div>
-            <div className={`${styles.statCard} ${pendingRequests.length ? styles.statAlert : ""}`}>
-              <span>Demandes en attente</span>
-              <strong>{pendingRequests.length}</strong>
-              <small>
-                {overduePendingCount > 0
-                  ? `${overduePendingCount} depuis plus de 3 jours`
-                  : pendingRequests.length ? "À confirmer" : "Tout est à jour"}
-              </small>
-            </div>
-            <div className={styles.statCard}>
-              <span>Présence récente</span>
-              <strong>{rollingAttendance.meetingCount > 0 ? `${rollingAttendance.rate}%` : "—"}</strong>
-              <small>
-                {rollingAttendance.meetingCount > 0
-                  ? `Sur les ${rollingAttendance.meetingCount} dernière${rollingAttendance.meetingCount > 1 ? "s" : ""} rencontre${rollingAttendance.meetingCount > 1 ? "s" : ""}`
-                  : "Pas encore de pointage"}
-              </small>
+          <div className={styles.workbench}>
+            <h2>Aujourd’hui</h2>
+            <div className={styles.workbenchList}>
+              <button
+                type="button"
+                className={styles.workbenchRow}
+                onClick={() => {
+                  const targetCellId = activeCell?.id || cells[0]?.id;
+                  if (targetCellId) openAttendanceSheet(targetCellId, upcomingThursday);
+                  else changeTab("attendance");
+                }}
+              >
+                <span className={styles.workbenchIcon}><CalendarDays size={19} aria-hidden="true" /></span>
+                <span className={styles.workbenchText}>
+                  <strong>Appel du jeudi {dateLabel(upcomingThursday)}</strong>
+                  {(isPilotWorkspace || isCopilotWorkspace) && activeCell && (
+                    <small>
+                      {upcomingThursdayMeeting
+                        ? upcomingThursdayMeeting.held === false
+                          ? "Pas de rencontre"
+                          : `${upcomingThursdayPointedCount} / ${activeCellActiveMembers.length} pointé${upcomingThursdayPointedCount > 1 ? "s" : ""}`
+                        : "Prêt à pointer"}
+                    </small>
+                  )}
+                </span>
+                <ArrowRight size={17} className={styles.workbenchArrow} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className={styles.workbenchRow}
+                onClick={() => { setRequestsSubTab("pending"); changeTab("requests"); }}
+              >
+                <span className={styles.workbenchIcon}><Users size={19} aria-hidden="true" /></span>
+                <span className={styles.workbenchText}>
+                  <strong>Demandes en attente</strong>
+                  {overduePendingCount > 0 && <small>{overduePendingCount} depuis plus de 3 jours</small>}
+                </span>
+                <span className={styles.workbenchCount}>{pendingRequests.length}</span>
+                <ArrowRight size={17} className={styles.workbenchArrow} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className={styles.workbenchRow}
+                onClick={() => { setAttendanceSubTab("absences"); changeTab("attendance"); }}
+              >
+                <span className={styles.workbenchIcon}><Phone size={19} aria-hidden="true" /></span>
+                <span className={styles.workbenchText}>
+                  <strong>Absents à relancer</strong>
+                  {membersToContact.length > 0 && <small>Absents à 2 des 3 dernières rencontres</small>}
+                </span>
+                <span className={styles.workbenchCount}>{membersToContact.length}</span>
+                <ArrowRight size={17} className={styles.workbenchArrow} aria-hidden="true" />
+              </button>
+
+              {isResponsable && (
+                <button
+                  type="button"
+                  className={styles.workbenchRow}
+                  onClick={() => {
+                    const firstNoPilot = cells.find(c => !healthByCell.get(c.id)?.hasPilot);
+                    setCellsSubTab("list");
+                    setCellFilter(cellsWithoutPilotCount > 0 ? "no_pilot" : "all");
+                    setCellDetailTab(firstNoPilot ? "staff" : "members");
+                    changeTab("cells", firstNoPilot?.id);
+                  }}
+                >
+                  <span className={styles.workbenchIcon}><MapPin size={19} aria-hidden="true" /></span>
+                  <span className={styles.workbenchText}>
+                    <strong>{cellsWithoutPilotCount > 0 ? "Cellules sans pilote" : "Cellules actives"}</strong>
+                    {cellsWithoutPilotCount === 0 && <small>{activeMembers.length} membre{activeMembers.length > 1 ? "s" : ""}</small>}
+                  </span>
+                  <span className={styles.workbenchCount}>{cellsWithoutPilotCount > 0 ? cellsWithoutPilotCount : cells.length}</span>
+                  <ArrowRight size={17} className={styles.workbenchArrow} aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
-
-          {!isPilotWorkspace && (
-            <>
-              <div className={styles.sectionHeader}>
-                <div>
-                  <span className={styles.eyebrow}>Votre église</span>
-                  <h2>{isResponsable ? "Vos cellules" : "Mes cellules"}</h2>
-                </div>
-                <div className={styles.sectionHeaderRight}>
-                  {cells.length > 0 && (
-                    <div className={styles.viewToggle} role="group" aria-label="Mode d’affichage">
-                      <button
-                        type="button"
-                        aria-pressed={overviewDisplay === "cards"}
-                        className={overviewDisplay === "cards" ? styles.viewToggleActive : ""}
-                        onClick={() => setOverviewDisplay("cards")}
-                      >
-                        <LayoutGrid size={15} /> Liste
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={overviewDisplay === "map"}
-                        className={overviewDisplay === "map" ? styles.viewToggleActive : ""}
-                        onClick={() => setOverviewDisplay("map")}
-                      >
-                        <MapIcon size={15} /> Carte
-                      </button>
-                    </div>
-                  )}
-                  <button type="button" className={styles.textButton} onClick={() => changeTab("cells")}>
-                    Tout gérer <ExternalLink size={15} />
-                  </button>
-                </div>
-              </div>
-
-              {cells.length === 0 ? (
-                <div className={styles.emptyCard}>
-                  <Users size={28} />
-                  <strong>Aucune cellule pour le moment</strong>
-                  <span>{isResponsable ? "Créez votre première cellule de maison pour commencer." : "Aucune cellule ne vous a encore été confiée."}</span>
-                  {isResponsable && (
-                    <button className={styles.primaryButton} type="button" onClick={showCreateCell}>
-                      <Plus size={17} /> Créer une cellule
-                    </button>
-                  )}
-                </div>
-              ) : overviewDisplay === "map" ? (
-                <CellulesMap
-                  mode="dashboard"
-                  cells={cells.map(c => {
-                    const h = healthByCell.get(c.id);
-                    return {
-                      id: c.id,
-                      name: c.name,
-                      city: c.city,
-                      meeting_area: c.meeting_area,
-                      latitude: c.latitude,
-                      longitude: c.longitude,
-                      activeCount: h?.activeCount ?? 0,
-                      capacity: h?.capacity ?? DEFAULT_CELL_CAPACITY,
-                      pendingCount: h?.pendingCount ?? 0,
-                      hasPilot: h?.hasPilot ?? false,
-                    };
-                  })}
-                  onSelectCell={id => changeTab("cells", id)}
-                />
-              ) : (
-                <div className={styles.cellGrid}>
-                  {cells.map(cell => (
-                    <CellCard
-                      key={cell.id}
-                      cell={cell}
-                      health={healthByCell.get(cell.id)!}
-                      staff={staff.filter(person => person.cell_id === cell.id)}
-                      onOpen={() => changeTab("cells", cell.id)}
-                      onQr={() => void cellQr(cell)}
-                    />
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-
-          {pendingRequests.length > 0 && (
-            <div className={styles.followupBlock}>
-              <div className={styles.followupHeader}>
-                <div>
-                  <span className={styles.eyebrow}>Nouvelles personnes</span>
-                  <h2>Souhaitent rejoindre une cellule</h2>
-                </div>
-                <button type="button" className={styles.textButton} onClick={() => changeTab("requests")}>
-                  Tout voir ({pendingRequests.length})
-                </button>
-              </div>
-              {pendingRequests.slice(0, 4).map(member => {
-                const cell = cellById.get(member.cell_id);
-                const overdue = (hoursSince(member.requested_at || member.created_at) ?? 0) >= OVERDUE_REQUEST_HOURS;
-                const ageDays = daysSince(member.requested_at || member.created_at) ?? 0;
-                const waUrl = member.phone
-                  ? buildCellWhatsAppUrl(
-                    member.phone,
-                    buildWelcomeRequestWhatsAppMessage({
-                      firstName: member.first_name,
-                      cellName: cell?.name || "notre cellule",
-                      nextThursday: upcomingThursday,
-                      pilotFirstName: pilotFirstName || undefined,
-                    }),
-                  )
-                  : "";
-                return (
-                  <div className={styles.followupRow} key={member.id}>
-                    <span className={styles.avatar}>{initials(member.first_name, member.last_name)}</span>
-                    <div className={styles.followupInfo}>
-                      <strong>
-                        {member.first_name} {member.last_name}
-                        {overdue && <span className={styles.overdueChip}><Clock size={12} /> Il y a {ageDays} jours</span>}
-                      </strong>
-                      <small>{cell?.name} · {dateLabel(member.requested_at?.slice(0, 10))}</small>
-                    </div>
-                    <div className={styles.followupRowActions}>
-                      {waUrl && (
-                        <a href={waUrl} target="_blank" rel="noreferrer" className={styles.waPill}>
-                          <MessageCircle size={15} /> WhatsApp
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.actionPill}
-                        onClick={() => { setRequestFilterCell(member.cell_id); changeTab("requests", member.cell_id); }}
-                      >
-                        Répondre
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {membersToContact.length > 0 && (
-            <div className={`${styles.followupBlock} ${styles.absenceBlock}`}>
-              <span className={styles.eyebrow}>Accompagnement</span>
-              <h2>Prendre des nouvelles</h2>
-              <p className={styles.followupSubtitle}>Membres absents lors de 2 des 3 dernières rencontres.</p>
-              {membersToContact.slice(0, 6).map(item => {
-                const { member, absencesCount, followedUpRecently, lastFollowupAt, lastFollowupNote } = item;
-                const cell = cellById.get(member.cell_id);
-                const waUrl = member.phone
-                  ? buildCellWhatsAppUrl(
-                    member.phone,
-                    buildAbsenceCheckInWhatsAppMessage({ firstName: member.first_name, cellName: cell?.name || "la cellule" }),
-                  )
-                  : "";
-                const noteOpen = followupMemberId === member.id;
-                return (
-                  <div className={styles.absenceRowWrap} key={member.id}>
-                    <div className={styles.followupRow}>
-                      <span className={styles.avatar}>{initials(member.first_name, member.last_name)}</span>
-                      <div className={styles.followupInfo}>
-                        <strong>
-                          {member.first_name} {member.last_name}
-                          <span className={styles.overdueChip}>Absent(e) {absencesCount} fois</span>
-                          {followedUpRecently && <span className={styles.followedUpBadge}><Check size={12} /> Contacté le {dateLabel(lastFollowupAt || "")}</span>}
-                        </strong>
-                        <small>{cell?.name}{lastFollowupNote ? ` · ${lastFollowupNote}` : ""}</small>
-                      </div>
-                      <div className={styles.followupRowActions}>
-                        {member.phone && (
-                          <a href={`tel:${member.phone}`} className={styles.actionPill}>
-                            <Phone size={15} /> Appeler
-                          </a>
-                        )}
-                        {waUrl && (
-                          <a href={waUrl} target="_blank" rel="noreferrer" className={styles.waPill}>
-                            <MessageCircle size={15} /> WhatsApp
-                          </a>
-                        )}
-                        {canOperateCell(member.cell_id) && (
-                          <button
-                            type="button"
-                            className={styles.actionPill}
-                            onClick={() => { setFollowupMemberId(noteOpen ? null : member.id); setFollowupNote(""); }}
-                          >
-                            {noteOpen ? "Fermer" : "J’ai appelé"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {noteOpen && (
-                      <div className={styles.inlineFollowupForm}>
-                        <input
-                          value={followupNote}
-                          onChange={e => setFollowupNote(e.target.value)}
-                          placeholder="Une courte note (ex. En voyage, revient jeudi prochain)"
-                          maxLength={400}
-                        />
-                        <button type="button" className={styles.primaryButton} disabled={saving} onClick={() => void submitFollowup(member)}>
-                          <Check size={16} /> Enregistrer
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </section>
       )}
 
@@ -1398,50 +1147,59 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
       {tab === "cells" && (
         <section className={styles.content}>
           {!isPilotWorkspace && (
-            <div className={styles.sectionHeader}>
-              <div>
-                <span className={styles.eyebrow}>Cellules de maison</span>
-                <h2>{cells.length} cellule{cells.length > 1 ? "s" : ""}</h2>
-              </div>
-            </div>
+            <nav className={styles.drawerPills} aria-label="Vues des cellules">
+              <button
+                type="button"
+                className={`${styles.drawerPill} ${cellsSubTab === "list" ? styles.drawerPillActive : ""}`}
+                aria-current={cellsSubTab === "list" ? "true" : undefined}
+                onClick={() => setCellsSubTab("list")}
+              >
+                <LayoutGrid size={15} aria-hidden="true" /> Liste <span className={styles.drawerPillCount}>{cells.length}</span>
+              </button>
+              {cells.length > 0 && (
+                <button
+                  type="button"
+                  className={`${styles.drawerPill} ${cellsSubTab === "map" ? styles.drawerPillActive : ""}`}
+                  aria-current={cellsSubTab === "map" ? "true" : undefined}
+                  onClick={() => setCellsSubTab("map")}
+                >
+                  <MapIcon size={15} aria-hidden="true" /> Carte
+                </button>
+              )}
+              {isResponsable && archivedCells.length > 0 && (
+                <button
+                  type="button"
+                  className={`${styles.drawerPill} ${cellsSubTab === "archived" ? styles.drawerPillActive : ""}`}
+                  aria-current={cellsSubTab === "archived" ? "true" : undefined}
+                  onClick={() => setCellsSubTab("archived")}
+                >
+                  <Archive size={15} aria-hidden="true" /> Archivées <span className={styles.drawerPillCount}>{archivedCells.length}</span>
+                </button>
+              )}
+            </nav>
           )}
 
-          {/* Barre de recherche uniquement si utile (> 4 cellules ou présence d'archives) */}
-          {!isPilotWorkspace && (cells.length > 4 || archivedCells.length > 0) && (
-            <div className={styles.filterBar}>
-              {cells.length > 4 && (
-                <label className={styles.searchField}>
-                  <Search size={17} />
-                  <input
-                    value={cellSearch}
-                    onChange={e => setCellSearch(e.target.value)}
-                    placeholder="Chercher une cellule ou une commune…"
-                  />
-                </label>
-              )}
-              {isResponsable && (
-                <div className={styles.filterChips}>
-                  {[
-                    { id: "all", label: `Actives (${cells.length})` },
-                    { id: "no_pilot", label: "Sans pilote" },
-                    ...(archivedCells.length > 0 ? [{ id: "archived", label: `Archivées (${archivedCells.length})` }] : []),
-                  ].map(chip => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      aria-pressed={cellFilter === chip.id}
-                      className={cellFilter === chip.id ? styles.filterChipActive : ""}
-                      onClick={() => setCellFilter(chip.id as typeof cellFilter)}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {cellFilter === "archived" ? (
+          {!isPilotWorkspace && cellsSubTab === "map" ? (
+            <CellulesMap
+              mode="dashboard"
+              cells={cells.map(c => {
+                const h = healthByCell.get(c.id);
+                return {
+                  id: c.id,
+                  name: c.name,
+                  city: c.city,
+                  meeting_area: c.meeting_area,
+                  latitude: c.latitude,
+                  longitude: c.longitude,
+                  activeCount: h?.activeCount ?? 0,
+                  capacity: h?.capacity ?? DEFAULT_CELL_CAPACITY,
+                  pendingCount: h?.pendingCount ?? 0,
+                  hasPilot: h?.hasPilot ?? false,
+                };
+              })}
+              onSelectCell={id => { setCellsSubTab("list"); setCellId(id); syncUrl("cells", id); }}
+            />
+          ) : !isPilotWorkspace && cellsSubTab === "archived" ? (
             archivedCells.length === 0 ? (
               <div className={styles.emptyCard}><strong>Aucune cellule archivée.</strong></div>
             ) : (
@@ -1465,361 +1223,421 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                 ))}
               </div>
             )
-          ) : cells.length === 0 ? (
-            <div className={styles.emptyCard}><strong>Aucune cellule à afficher.</strong></div>
           ) : (
-            <div className={`${styles.cellWorkspace} ${isPilotWorkspace ? styles.pilotCellWorkspace : ""}`}>
-              {/* Sélecteur propre sur mobile/tablette */}
-              {!isPilotWorkspace && filteredCellsList.length > 1 && (
-                <div className={styles.mobileCellPicker}>
-                  <div className={styles.pickerField}>
-                    Choisir une cellule
-                    <CustomSelect
-                      ariaLabel="Choisir une cellule"
-                      searchable={filteredCellsList.length > 6}
-                      value={activeCell?.id || ""}
-                      options={filteredCellsList.map(c => ({
-                        value: c.id,
-                        label: c.name,
-                        sublabel: `${c.city || "Commune"} · ${healthByCell.get(c.id)?.activeCount ?? 0} membres`,
-                      }))}
-                      onChange={id => { setCellId(id); syncUrl("cells", id); }}
-                    />
-                  </div>
+            <>
+              {!isPilotWorkspace && (cells.length > 4 || cellsWithoutPilotCount > 0) && (
+                <div className={styles.filterBar}>
+                  {cells.length > 4 && (
+                    <label className={styles.searchField}>
+                      <Search size={17} />
+                      <input
+                        value={cellSearch}
+                        onChange={e => setCellSearch(e.target.value)}
+                        placeholder="Cellule ou commune…"
+                      />
+                    </label>
+                  )}
+                  {isResponsable && cellsWithoutPilotCount > 0 && (
+                    <div className={styles.filterChips}>
+                      <button
+                        type="button"
+                        aria-pressed={cellFilter === "all"}
+                        className={cellFilter === "all" ? styles.filterChipActive : ""}
+                        onClick={() => setCellFilter("all")}
+                      >
+                        Toutes ({cells.length})
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={cellFilter === "no_pilot"}
+                        className={cellFilter === "no_pilot" ? styles.filterChipActive : ""}
+                        onClick={() => setCellFilter("no_pilot")}
+                      >
+                        Sans pilote ({cellsWithoutPilotCount})
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Liste latérale sur grand écran */}
-              <div className={styles.cellList}>
-                {filteredCellsList.length === 0 ? (
-                  <p className={styles.muted}>Aucune cellule trouvée.</p>
-                ) : filteredCellsList.map(cell => {
-                  const h = healthByCell.get(cell.id);
-                  return (
-                    <button
-                      type="button"
-                      key={cell.id}
-                      className={`${styles.cellListItem} ${activeCell?.id === cell.id ? styles.cellSelected : ""}`}
-                      onClick={() => { setCellId(cell.id); syncUrl("cells", cell.id); }}
-                    >
-                      <span className={styles.cellIcon}><Users size={18} /></span>
-                      <span>
-                        <strong>{cell.name}</strong>
-                        <small>{cell.city} · {h?.activeCount ?? 0} membre{(h?.activeCount ?? 0) > 1 ? "s" : ""}</small>
-                      </span>
+              {cells.length === 0 ? (
+                <div className={styles.emptyCard}>
+                  <strong>Aucune cellule</strong>
+                  {isResponsable && (
+                    <button className={styles.primaryButton} type="button" onClick={showCreateCell}>
+                      <Plus size={17} /> Créer une cellule
                     </button>
-                  );
-                })}
-              </div>
-
-              {activeCell && (
-                <div className={`${styles.cellDetail} ${isPilotWorkspace || isActiveCellPilot ? styles.personalCellDetail : ""}`}>
-                  {(isPilotWorkspace || isActiveCellPilot) && (
-                    <div className={styles.personalCellRibbon}>
-                      <span>Votre cellule</span>
-                      <strong>{activeCellActiveMembers.length} membre{activeCellActiveMembers.length > 1 ? "s" : ""}</strong>
-                    </div>
                   )}
-
-                  <div className={styles.detailTop}>
-                    <div>
-                      <h2>{activeCell.name}</h2>
-                      {activeCell.description && <p>{activeCell.description}</p>}
-                    </div>
-                    <div className={styles.detailButtons}>
-                      {hasCellTeam(activeCell.id) && (
-                        <button type="button" className={styles.secondaryButton} onClick={() => void cellQr(activeCell)}>
-                          <QrCode size={17} /> QR code
-                        </button>
-                      )}
-                      {isResponsable && (
-                        <button type="button" className={styles.secondaryButton} onClick={() => showEditCell(activeCell)}>
-                          <Pencil size={16} /> Modifier
-                        </button>
-                      )}
-                      {(isResponsable || hasCellTeam(activeCell.id)) && (
-                        <details className={styles.moreMenu}>
-                          <summary aria-label="Plus d’actions"><MoreHorizontal size={18} /> Plus</summary>
-                          <div className={styles.moreMenuList}>
-                            {hasCellTeam(activeCell.id) && (
-                              <button
-                                type="button"
-                                onClick={() => void copyText(`${window.location.origin}/cellules/${activeCell.public_code}`, "Lien d’inscription copié.")}
-                              >
-                                <Copy size={16} /> Copier le lien d’inscription
-                              </button>
-                            )}
-                            {isResponsable && (
-                              <>
-                                <button type="button" disabled={saving} onClick={() => void toggleArchiveCell(activeCell, true)}>
-                                  <Archive size={16} /> Archiver la cellule
-                                </button>
-                                <button type="button" className={styles.moreMenuDanger} onClick={() => setDeleteTarget(activeCell)}>
-                                  <Trash2 size={16} /> Supprimer définitivement
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </details>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className={styles.locationLine}>
-                    <span><MapPin size={17} /> {[activeCell.meeting_area, activeCell.city].filter(Boolean).join(", ") || "Lieu à préciser"}</span>
-                    <span><CalendarDays size={17} /> Chaque jeudi à 19 h</span>
-                    {activeCell.host_name && <span><Users size={16} /> Accueillie chez {activeCell.host_name}</span>}
-                    {activeHealth?.readyToMultiply && (
-                      <span className={styles.multiplyPill}><Sprout size={16} /> Grande cellule · prête à essaimer</span>
-                    )}
-                  </div>
-
-                  {activeCell.meeting_address && (
-                    <div className={styles.privateAddressBar}>
-                      <div>
-                        <span className={styles.eyebrow}>Adresse privée · visible uniquement par l’équipe</span>
-                        <strong>{activeCell.meeting_address}</strong>
-                      </div>
-                      <div className={styles.privateAddressActions}>
-                        <button
-                          type="button"
-                          className={styles.actionPill}
-                          onClick={() => void copyText(activeCell.meeting_address, "Adresse copiée.")}
-                        >
-                          <Copy size={15} /> Copier
-                        </button>
-                        <a
-                          className={styles.actionPill}
-                          href={buildGoogleMapsUrl(activeCell.meeting_address, activeCell.meeting_area, activeCell.city, activeCell.latitude, activeCell.longitude)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Navigation size={15} /> Itinéraire
-                        </a>
+                </div>
+              ) : (
+                <div className={`${styles.cellWorkspace} ${isPilotWorkspace ? styles.pilotCellWorkspace : ""}`}>
+                  {!isPilotWorkspace && filteredCellsList.length > 1 && (
+                    <div className={styles.mobileCellPicker}>
+                      <div className={styles.pickerField}>
+                        Cellule
+                        <CustomSelect
+                          ariaLabel="Choisir une cellule"
+                          searchable={filteredCellsList.length > 6}
+                          value={activeCell?.id || ""}
+                          options={filteredCellsList.map(c => ({
+                            value: c.id,
+                            label: c.name,
+                            sublabel: `${c.city || "Commune"} · ${healthByCell.get(c.id)?.activeCount ?? 0} membres`,
+                          }))}
+                          onChange={id => { setCellId(id); syncUrl("cells", id); }}
+                        />
                       </div>
                     </div>
                   )}
 
-                  {/* Équipe de la cellule */}
-                  <div className={styles.detailSection}>
-                    <div className={styles.memberSectionHeading}>
-                      <div>
-                        <span className={styles.eyebrow}>Responsables</span>
-                        <h3>Équipe de la cellule</h3>
-                      </div>
-                    </div>
-
-                    <div className={styles.staffList}>
-                      {activeCellStaff.map(person => {
-                        const canManageThisStaff = isResponsable || (isActiveCellPilot && person.role === "copilote");
-                        const nameParts = String(person.profiles?.display_name || "").trim().split(/\s+/);
-                        return (
-                          <div key={person.id} className={styles.staffRow}>
-                            <div className={styles.staffIdentity}>
-                              <span className={styles.avatar}>{initials(nameParts[0] || "", nameParts[1] || "")}</span>
-                              <div>
-                                <strong>{person.profiles?.display_name || "Compte"}</strong>
-                                <small>{person.role === "pilote" ? "Pilote de la cellule" : "Copilote"}{person.profiles?.email ? ` · ${person.profiles.email}` : ""}</small>
-                              </div>
-                            </div>
-                            {canManageThisStaff && (
-                              <div className={styles.staffRowActions}>
-                                <button
-                                  type="button"
-                                  className={styles.actionPill}
-                                  onClick={() => {
-                                    setResetPasswordTarget(person);
-                                    setResetPasswordValue(generateSecureCellPassword(14));
-                                    setShowResetPassword(true);
-                                  }}
-                                >
-                                  <KeyRound size={15} /> Mot de passe
-                                </button>
-                                <button type="button" className={styles.dangerPill} onClick={() => setRemoveStaffTarget(person)}>
-                                  <UserMinus size={15} /> Retirer
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {!hasActivePilot(activeCell.id) && (
-                        <span className={styles.unassigned}>Aucun pilote nommé pour le moment</span>
-                      )}
-                    </div>
-
-                    <div className={styles.staffAddBar}>
-                      {isResponsable && (
-                        <button type="button" className={styles.secondaryButton} onClick={() => openStaff("pilote")}>
-                          <Users size={16} /> {hasActivePilot(activeCell.id) ? "Changer le pilote" : "Nommer un pilote"}
-                        </button>
-                      )}
-                      {(isResponsable || isActiveCellPilot) && (
-                        <button type="button" className={styles.secondaryButton} onClick={() => openStaff("copilote")}>
-                          <Plus size={16} /> Ajouter un copilote
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Membres de la cellule */}
-                  <div className={styles.detailSection}>
-                    <div className={styles.memberSectionHeading}>
-                      <div>
-                        <span className={styles.eyebrow}>Membres</span>
-                        <h3>{activeCellActiveMembers.length} membre{activeCellActiveMembers.length > 1 ? "s" : ""}</h3>
-                      </div>
-                      <div className={styles.memberHeaderControls}>
-                        {canOperateActiveCell && (
-                          <button type="button" className={styles.primaryButton} onClick={() => setMemberDialog(true)}>
-                            <Plus size={17} /> Ajouter une personne
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {activeCellActiveMembers.length > 5 && (
-                      <div className={styles.filterBar}>
-                        <label className={styles.searchField}>
-                          <Search size={17} />
-                          <input
-                            value={memberSearch}
-                            onChange={e => setMemberSearch(e.target.value)}
-                            placeholder="Chercher un membre par nom ou téléphone…"
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    {activeCellActiveMembers.length === 0 ? (
-                      <p className={styles.muted}>Aucun membre confirmé pour le moment.</p>
-                    ) : filteredActiveCellMembers.length === 0 ? (
-                      <p className={styles.muted}>Aucun membre trouvé pour « {memberSearch} ».</p>
-                    ) : (
-                      <div className={styles.memberGrid}>
-                        {filteredActiveCellMembers.map(member => {
-                          const recent = computeMemberRecentAttendance(member.id, activeCellMeetings, attendanceFor, 5);
-                          const waChatUrl = member.phone ? buildCellWhatsAppUrl(member.phone, `Bonjour ${member.first_name},`) : "";
-                          const waAddressUrl = member.phone
-                            ? buildCellWhatsAppUrl(
-                              member.phone,
-                              buildAddressShareWhatsAppMessage({
-                                firstName: member.first_name,
-                                cellName: activeCell.name,
-                                address: activeCell.meeting_address,
-                                meetingArea: activeCell.meeting_area,
-                                city: activeCell.city,
-                                nextThursday: upcomingThursday,
-                              }),
-                            )
-                            : "";
-                          return (
-                            <details className={styles.memberCard} key={member.id}>
-                              <summary>
-                                <span className={styles.avatar}>{initials(member.first_name, member.last_name)}</span>
-                                <span className={styles.memberText}>
-                                  <strong>{member.first_name} {member.last_name}</strong>
-                                  <small>{member.phone || member.email || "Contact non renseigné"}</small>
-                                </span>
-                                {recent.dots.length > 0 && (
-                                  <span className={styles.memberDots} title={recent.rate !== null ? `Présence récente : ${recent.rate}%` : "Derniers jeudis"}>
-                                    {recent.dots.map((dot: MemberAttendanceDot) => (
-                                      <i
-                                        key={dot.meetingId}
-                                        className={styles[`dot_${dot.status}`]}
-                                        title={`${dateLabel(dot.meetingDate)} : ${CELL_ATTENDANCE_LABELS[dot.status]}`}
-                                      />
-                                    ))}
-                                  </span>
-                                )}
-                                <ChevronDown size={17} style={{ color: "var(--cell-muted)", flexShrink: 0 }} />
-                              </summary>
-                              <div className={styles.memberPrivate}>
-                                <div className={styles.memberActionRow}>
-                                  {member.phone && (
-                                    <a href={`tel:${member.phone}`} className={styles.actionPill}>
-                                      <Phone size={15} /> Appeler
-                                    </a>
-                                  )}
-                                  {waChatUrl && (
-                                    <a href={waChatUrl} target="_blank" rel="noreferrer" className={styles.waPill}>
-                                      <MessageCircle size={15} /> WhatsApp
-                                    </a>
-                                  )}
-                                  {waAddressUrl && (activeCell.meeting_address || activeCell.meeting_area) && (
-                                    <a href={waAddressUrl} target="_blank" rel="noreferrer" className={styles.actionPill}>
-                                      <Navigation size={15} /> Envoyer l’adresse
-                                    </a>
-                                  )}
-                                  {canOperateActiveCell && (
-                                    <button type="button" className={styles.actionPill} onClick={() => openEditMember(member)}>
-                                      <Pencil size={15} /> Modifier
-                                    </button>
-                                  )}
-                                </div>
-                                <div className={styles.memberMetaLine}>
-                                  {member.email && <span>Email : {member.email}</span>}
-                                  {member.joined_at && <span>· Arrivé(e) le {dateLabel(member.joined_at)}</span>}
-                                </div>
-                                {member.comments && <p>{member.comments}</p>}
-                              </div>
-                            </details>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Dernières rencontres */}
-                  <div className={styles.detailSection}>
-                    <div className={styles.memberSectionHeading}>
-                      <div>
-                        <span className={styles.eyebrow}>Rencontres</span>
-                        <h3>Derniers jeudis</h3>
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.textButton}
-                        onClick={() => {
-                          setAttendanceFilterCell(activeCell.id);
-                          changeTab("attendance", activeCell.id);
-                        }}
-                      >
-                        {canOperateActiveCell ? "Faire l’appel" : "Voir toutes les présences"}
-                      </button>
-                    </div>
-                    {activeCellMeetings.slice(0, 5).map(meeting => {
-                      const rows = attendance.filter(row => row.meeting_id === meeting.id);
-                      const present = rows.filter(row => row.status === "present").length;
-                      const visitors = Number(meeting.visitor_count) || 0;
+                  <div className={styles.cellList}>
+                    {filteredCellsList.length === 0 ? (
+                      <p className={styles.muted}>Aucune cellule trouvée.</p>
+                    ) : filteredCellsList.map(cell => {
+                      const h = healthByCell.get(cell.id);
                       return (
                         <button
                           type="button"
-                          className={styles.meetingRowButton}
-                          key={meeting.id}
-                          onClick={() => {
-                            setAttendanceFilterCell(activeCell.id);
-                            setSelectedMeetingId(meeting.id);
-                            setMeetingDate(meeting.meeting_date);
-                            changeTab("attendance", activeCell.id);
-                          }}
+                          key={cell.id}
+                          className={`${styles.cellListItem} ${activeCell?.id === cell.id ? styles.cellSelected : ""}`}
+                          onClick={() => { setCellId(cell.id); syncUrl("cells", cell.id); }}
                         >
-                          <span>{dateLabel(meeting.meeting_date)}</span>
-                          <strong>{meeting.title}</strong>
-                          <small className={meeting.held === false ? styles.meetingCancelledTag : ""}>
-                            {meeting.held === false
-                              ? "Pas de rencontre"
-                              : `${present} présent${present > 1 ? "s" : ""}${visitors > 0 ? ` + ${visitors} visiteur${visitors > 1 ? "s" : ""}` : ""}`}
-                          </small>
-                          <ChevronRight size={17} />
+                          <span className={styles.cellIcon}><Users size={18} /></span>
+                          <span>
+                            <strong>{cell.name}</strong>
+                            <small>{cell.city} · {h?.activeCount ?? 0} membre{(h?.activeCount ?? 0) > 1 ? "s" : ""}</small>
+                          </span>
                         </button>
                       );
                     })}
-                    {activeCellMeetings.length === 0 && <p className={styles.muted}>Aucune rencontre enregistrée pour le moment.</p>}
                   </div>
+
+                  {activeCell && (
+                    <div className={`${styles.cellDetail} ${isPilotWorkspace || isActiveCellPilot ? styles.personalCellDetail : ""}`}>
+                      <div className={styles.detailTop}>
+                        <div>
+                          <h2>{activeCell.name}</h2>
+                          <small className={styles.muted}>{[activeCell.meeting_area, activeCell.city].filter(Boolean).join(", ")}</small>
+                        </div>
+                        <div className={styles.detailButtons}>
+                          {hasCellTeam(activeCell.id) && (
+                            <button type="button" className={styles.secondaryButton} onClick={() => void cellQr(activeCell)}>
+                              <QrCode size={16} /> QR
+                            </button>
+                          )}
+                          {(isResponsable || hasCellTeam(activeCell.id)) && (
+                            <details className={styles.moreMenu}>
+                              <summary aria-label="Outils de la cellule"><MoreHorizontal size={18} /> Outils</summary>
+                              <div className={styles.moreMenuList}>
+                                {isResponsable && (
+                                  <button type="button" onClick={() => showEditCell(activeCell)}>
+                                    <Pencil size={16} /> Modifier la cellule
+                                  </button>
+                                )}
+                                {hasCellTeam(activeCell.id) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void copyText(`${window.location.origin}/cellules/${activeCell.public_code}`, "Lien d’inscription copié.")}
+                                  >
+                                    <Copy size={16} /> Copier le lien d’inscription
+                                  </button>
+                                )}
+                                {isResponsable && (
+                                  <>
+                                    <button type="button" disabled={saving} onClick={() => void toggleArchiveCell(activeCell, true)}>
+                                      <Archive size={16} /> Archiver
+                                    </button>
+                                    <button type="button" className={styles.moreMenuDanger} onClick={() => setDeleteTarget(activeCell)}>
+                                      <Trash2 size={16} /> Supprimer
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </details>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 3 tiroirs internes propres : Membres · Équipe · Infos & Jeudis */}
+                      <nav className={styles.cellInnerTabs} aria-label="Compartiments de la cellule">
+                        <button
+                          type="button"
+                          className={`${styles.cellInnerTab} ${cellDetailTab === "members" ? styles.cellInnerTabActive : ""}`}
+                          aria-current={cellDetailTab === "members" ? "true" : undefined}
+                          onClick={() => setCellDetailTab("members")}
+                        >
+                          Membres ({activeCellActiveMembers.length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.cellInnerTab} ${cellDetailTab === "staff" ? styles.cellInnerTabActive : ""}`}
+                          aria-current={cellDetailTab === "staff" ? "true" : undefined}
+                          onClick={() => setCellDetailTab("staff")}
+                        >
+                          Équipe ({activeCellStaff.length})
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.cellInnerTab} ${cellDetailTab === "info" ? styles.cellInnerTabActive : ""}`}
+                          aria-current={cellDetailTab === "info" ? "true" : undefined}
+                          onClick={() => setCellDetailTab("info")}
+                        >
+                          Infos & Jeudis
+                        </button>
+                      </nav>
+
+                      {/* Tiroir 1 : Membres */}
+                      {cellDetailTab === "members" && (
+                        <div className={styles.detailSection}>
+                          <div className={styles.memberSectionHeading}>
+                            <h3>{activeCellActiveMembers.length} membre{activeCellActiveMembers.length > 1 ? "s" : ""}</h3>
+                            {canOperateActiveCell && (
+                              <button type="button" className={styles.primaryButton} onClick={() => setMemberDialog(true)}>
+                                <Plus size={16} /> Ajouter un membre
+                              </button>
+                            )}
+                          </div>
+
+                          {activeCellActiveMembers.length > 5 && (
+                            <div className={styles.filterBar}>
+                              <label className={styles.searchField}>
+                                <Search size={17} />
+                                <input
+                                  value={memberSearch}
+                                  onChange={e => setMemberSearch(e.target.value)}
+                                  placeholder="Nom ou téléphone…"
+                                />
+                              </label>
+                            </div>
+                          )}
+
+                          {activeCellActiveMembers.length === 0 ? (
+                            <p className={styles.muted}>Aucun membre confirmé.</p>
+                          ) : filteredActiveCellMembers.length === 0 ? (
+                            <p className={styles.muted}>Aucun résultat pour « {memberSearch} ».</p>
+                          ) : (
+                            <div className={styles.memberGrid}>
+                              {filteredActiveCellMembers.map(member => {
+                                const recent = computeMemberRecentAttendance(member.id, activeCellMeetings, attendanceFor, 5);
+                                const waChatUrl = member.phone ? buildCellWhatsAppUrl(member.phone, `Bonjour ${member.first_name},`) : "";
+                                const waAddressUrl = member.phone
+                                  ? buildCellWhatsAppUrl(
+                                    member.phone,
+                                    buildAddressShareWhatsAppMessage({
+                                      firstName: member.first_name,
+                                      cellName: activeCell.name,
+                                      address: activeCell.meeting_address,
+                                      meetingArea: activeCell.meeting_area,
+                                      city: activeCell.city,
+                                      nextThursday: upcomingThursday,
+                                    }),
+                                  )
+                                  : "";
+                                return (
+                                  <details className={styles.memberCard} key={member.id}>
+                                    <summary>
+                                      <span className={styles.avatar}>{initials(member.first_name, member.last_name)}</span>
+                                      <span className={styles.memberText}>
+                                        <strong>{member.first_name} {member.last_name}</strong>
+                                        {(member.phone || member.email) && <small>{member.phone || member.email}</small>}
+                                      </span>
+                                      {recent.dots.length > 0 && (
+                                        <span className={styles.memberDots} title={recent.rate !== null ? `Présence récente : ${recent.rate}%` : "Derniers jeudis"}>
+                                          {recent.dots.map((dot: MemberAttendanceDot) => (
+                                            <i
+                                              key={dot.meetingId}
+                                              className={styles[`dot_${dot.status}`]}
+                                              title={`${dateLabel(dot.meetingDate)} : ${CELL_ATTENDANCE_LABELS[dot.status]}`}
+                                            />
+                                          ))}
+                                        </span>
+                                      )}
+                                      <ChevronDown size={17} style={{ color: "var(--cell-muted)", flexShrink: 0 }} />
+                                    </summary>
+                                    <div className={styles.memberPrivate}>
+                                      <div className={styles.memberActionRow}>
+                                        {member.phone && (
+                                          <a href={`tel:${member.phone}`} className={styles.actionPill}>
+                                            <Phone size={15} /> Appeler
+                                          </a>
+                                        )}
+                                        {waChatUrl && (
+                                          <a href={waChatUrl} target="_blank" rel="noreferrer" className={styles.waPill}>
+                                            <MessageCircle size={15} /> WhatsApp
+                                          </a>
+                                        )}
+                                        {waAddressUrl && (activeCell.meeting_address || activeCell.meeting_area) && (
+                                          <a href={waAddressUrl} target="_blank" rel="noreferrer" className={styles.actionPill}>
+                                            <Navigation size={15} /> Envoyer l’adresse
+                                          </a>
+                                        )}
+                                        {canOperateActiveCell && (
+                                          <button type="button" className={styles.actionPill} onClick={() => openEditMember(member)}>
+                                            <Pencil size={15} /> Modifier
+                                          </button>
+                                        )}
+                                      </div>
+                                      {(member.email || member.joined_at) && (
+                                        <div className={styles.memberMetaLine}>
+                                          {member.email && <span>{member.email}</span>}
+                                          {member.joined_at && <span>· Arrivé(e) le {dateLabel(member.joined_at)}</span>}
+                                        </div>
+                                      )}
+                                      {member.comments && <p>{member.comments}</p>}
+                                    </div>
+                                  </details>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Tiroir 2 : Équipe */}
+                      {cellDetailTab === "staff" && (
+                        <div className={styles.detailSection}>
+                          <div className={styles.staffList}>
+                            {activeCellStaff.map(person => {
+                              const canManageThisStaff = isResponsable || (isActiveCellPilot && person.role === "copilote");
+                              const nameParts = String(person.profiles?.display_name || "").trim().split(/\s+/);
+                              return (
+                                <div key={person.id} className={styles.staffRow}>
+                                  <div className={styles.staffIdentity}>
+                                    <span className={styles.avatar}>{initials(nameParts[0] || "", nameParts[1] || "")}</span>
+                                    <div>
+                                      <strong>{person.profiles?.display_name || "Compte"}</strong>
+                                      <small>{person.role === "pilote" ? "Pilote" : "Copilote"}{person.profiles?.email ? ` · ${person.profiles.email}` : ""}</small>
+                                    </div>
+                                  </div>
+                                  {canManageThisStaff && (
+                                    <div className={styles.staffRowActions}>
+                                      <button
+                                        type="button"
+                                        className={styles.actionPill}
+                                        onClick={() => {
+                                          setResetPasswordTarget(person);
+                                          setResetPasswordValue(generateSecureCellPassword(14));
+                                          setShowResetPassword(true);
+                                        }}
+                                      >
+                                        <KeyRound size={15} /> Mot de passe
+                                      </button>
+                                      <button type="button" className={styles.dangerPill} onClick={() => setRemoveStaffTarget(person)}>
+                                        <UserMinus size={15} /> Retirer
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            {!hasActivePilot(activeCell.id) && (
+                              <span className={styles.unassigned}>Aucun pilote nommé</span>
+                            )}
+                          </div>
+
+                          <div className={styles.staffAddBar}>
+                            {isResponsable && (
+                              <button type="button" className={styles.secondaryButton} onClick={() => openStaff("pilote")}>
+                                <Users size={16} /> {hasActivePilot(activeCell.id) ? "Changer le pilote" : "Nommer un pilote"}
+                              </button>
+                            )}
+                            {(isResponsable || isActiveCellPilot) && (
+                              <button type="button" className={styles.secondaryButton} onClick={() => openStaff("copilote")}>
+                                <Plus size={16} /> Ajouter un copilote
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Tiroir 3 : Infos & Jeudis */}
+                      {cellDetailTab === "info" && (
+                        <>
+                          {activeCell.description && <p className={styles.muted} style={{ margin: 0 }}>{activeCell.description}</p>}
+
+                          <div className={styles.locationLine}>
+                            <span><MapPin size={16} /> {[activeCell.meeting_area, activeCell.city].filter(Boolean).join(", ") || "Lieu à préciser"}</span>
+                            <span><CalendarDays size={16} /> Jeudi · 19 h</span>
+                            {activeCell.host_name && <span><Users size={16} /> Chez {activeCell.host_name}</span>}
+                            {activeHealth?.readyToMultiply && (
+                              <span className={styles.multiplyPill}><Sprout size={15} /> Prête à essaimer</span>
+                            )}
+                          </div>
+
+                          {activeCell.meeting_address && (
+                            <div className={styles.privateAddressBar}>
+                              <div>
+                                <span className={styles.eyebrow}>Adresse privée</span>
+                                <strong>{activeCell.meeting_address}</strong>
+                              </div>
+                              <div className={styles.privateAddressActions}>
+                                <button
+                                  type="button"
+                                  className={styles.actionPill}
+                                  onClick={() => void copyText(activeCell.meeting_address, "Adresse copiée.")}
+                                >
+                                  <Copy size={15} /> Copier
+                                </button>
+                                <a
+                                  className={styles.actionPill}
+                                  href={buildGoogleMapsUrl(activeCell.meeting_address, activeCell.meeting_area, activeCell.city, activeCell.latitude, activeCell.longitude)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  <Navigation size={15} /> Itinéraire
+                                </a>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className={styles.detailSection}>
+                            <div className={styles.memberSectionHeading}>
+                              <h3>Derniers jeudis</h3>
+                              <button
+                                type="button"
+                                className={styles.textButton}
+                                onClick={() => openAttendanceSheet(activeCell.id, upcomingThursday)}
+                              >
+                                {canOperateActiveCell ? "Faire l’appel" : "Voir les présences"}
+                              </button>
+                            </div>
+                            {activeCellMeetings.slice(0, 6).map(meeting => {
+                              const rows = attendance.filter(row => row.meeting_id === meeting.id);
+                              const present = rows.filter(row => row.status === "present").length;
+                              const visitors = Number(meeting.visitor_count) || 0;
+                              return (
+                                <button
+                                  type="button"
+                                  className={styles.meetingRowButton}
+                                  key={meeting.id}
+                                  onClick={() => {
+                                    setAttendanceFilterCell(activeCell.id);
+                                    setSelectedMeetingId(meeting.id);
+                                    setMeetingDate(meeting.meeting_date);
+                                    setAttendanceSubTab("sheet");
+                                    changeTab("attendance", activeCell.id);
+                                  }}
+                                >
+                                  <span>{dateLabel(meeting.meeting_date)}</span>
+                                  <strong>{meeting.title}</strong>
+                                  <small className={meeting.held === false ? styles.meetingCancelledTag : ""}>
+                                    {meeting.held === false
+                                      ? "Pas de rencontre"
+                                      : `${present} présent${present > 1 ? "s" : ""}${visitors > 0 ? ` + ${visitors} vis.` : ""}`}
+                                  </small>
+                                  <ChevronRight size={17} />
+                                </button>
+                              );
+                            })}
+                            {activeCellMeetings.length === 0 && <p className={styles.muted}>Aucune rencontre enregistrée.</p>}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </>
           )}
         </section>
       )}
@@ -1827,26 +1645,35 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
       {/* ══════════════════ 3. DEMANDES ══════════════════ */}
       {tab === "requests" && (
         <section className={styles.content}>
-          <div className={styles.sectionHeader}>
-            <div>
-              <span className={styles.eyebrow}>Nouvelles personnes</span>
-              <h2>Demandes à traiter</h2>
-            </div>
-            <span className={styles.counter}>{pendingRequests.length} en attente</span>
-          </div>
+          <nav className={styles.drawerPills} aria-label="Vues des demandes">
+            <button
+              type="button"
+              className={`${styles.drawerPill} ${requestsSubTab === "pending" ? styles.drawerPillActive : ""}`}
+              aria-current={requestsSubTab === "pending" ? "true" : undefined}
+              onClick={() => setRequestsSubTab("pending")}
+            >
+              En attente <span className={styles.drawerPillCount}>{pendingRequests.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.drawerPill} ${requestsSubTab === "resolved" ? styles.drawerPillActive : ""}`}
+              aria-current={requestsSubTab === "resolved" ? "true" : undefined}
+              onClick={() => setRequestsSubTab("resolved")}
+            >
+              Traitées <span className={styles.drawerPillCount}>{resolvedRequests.length}</span>
+            </button>
+          </nav>
 
-          {(cells.length > 1 || pendingRequests.length > 3) && (
+          {(cells.length > 1 || pendingRequests.length > 3 || filteredResolvedRequests.length > 3) && (
             <div className={styles.filterBar}>
-              {pendingRequests.length > 3 && (
-                <label className={styles.searchField}>
-                  <Search size={17} />
-                  <input
-                    value={requestSearch}
-                    onChange={e => setRequestSearch(e.target.value)}
-                    placeholder="Chercher une personne…"
-                  />
-                </label>
-              )}
+              <label className={styles.searchField}>
+                <Search size={17} />
+                <input
+                  value={requestSearch}
+                  onChange={e => setRequestSearch(e.target.value)}
+                  placeholder="Nom ou téléphone…"
+                />
+              </label>
               {cells.length > 1 && (
                 <div className={styles.requestCellSelect}>
                   <CustomSelect
@@ -1863,96 +1690,169 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
             </div>
           )}
 
-          {filteredPendingRequests.length === 0 ? (
+          {requestsSubTab === "pending" ? (
+            filteredPendingRequests.length === 0 ? (
+              <div className={styles.emptyCard}>
+                <strong>Aucune demande en attente</strong>
+              </div>
+            ) : (
+              <div className={styles.requestList}>
+                {filteredPendingRequests.map(member => (
+                  <RequestCard
+                    key={member.id}
+                    member={member}
+                    cell={cellById.get(member.cell_id)}
+                    otherCells={cells.filter(c => c.id !== member.cell_id)}
+                    pilotFirstName={pilotFirstName}
+                    nextThursday={upcomingThursday}
+                    otherOpen={openOtherDecisionId === member.id}
+                    onToggleOther={() => setOpenOtherDecisionId(cur => (cur === member.id ? null : member.id))}
+                    otherValue={requestOutcomes[member.id] || { status: "not_joined", reason: "", targetCellId: "" }}
+                    onOtherChange={val => setRequestOutcomes(cur => ({ ...cur, [member.id]: val }))}
+                    onAccept={() => void recordDecision(member, "active")}
+                    onMarkContacting={() => void recordDecision(member, "contacting")}
+                    onSaveOther={() => {
+                      const choice = requestOutcomes[member.id] || { status: "not_joined", reason: "", targetCellId: "" };
+                      void recordDecision(member, choice.status as any, choice.reason, choice.targetCellId);
+                    }}
+                    canEdit={canOperateCell(member.cell_id)}
+                    saving={saving}
+                  />
+                ))}
+              </div>
+            )
+          ) : filteredResolvedRequests.length === 0 ? (
             <div className={styles.emptyCard}>
-              <strong>Tout est à jour !</strong>
-              <span>Les prochaines personnes souhaitant rejoindre une cellule apparaîtront ici.</span>
+              <strong>Aucune demande traitée</strong>
             </div>
           ) : (
-            <div className={styles.requestList}>
-              {filteredPendingRequests.map(member => (
-                <RequestCard
-                  key={member.id}
-                  member={member}
-                  cell={cellById.get(member.cell_id)}
-                  otherCells={cells.filter(c => c.id !== member.cell_id)}
-                  pilotFirstName={pilotFirstName}
-                  nextThursday={upcomingThursday}
-                  otherOpen={openOtherDecisionId === member.id}
-                  onToggleOther={() => setOpenOtherDecisionId(cur => (cur === member.id ? null : member.id))}
-                  otherValue={requestOutcomes[member.id] || { status: "not_joined", reason: "", targetCellId: "" }}
-                  onOtherChange={val => setRequestOutcomes(cur => ({ ...cur, [member.id]: val }))}
-                  onAccept={() => void recordDecision(member, "active")}
-                  onMarkContacting={() => void recordDecision(member, "contacting")}
-                  onSaveOther={() => {
-                    const choice = requestOutcomes[member.id] || { status: "not_joined", reason: "", targetCellId: "" };
-                    void recordDecision(member, choice.status as any, choice.reason, choice.targetCellId);
-                  }}
-                  canEdit={canOperateCell(member.cell_id)}
-                  saving={saving}
-                />
-              ))}
+            <div className={styles.historyList}>
+              {filteredResolvedRequests.slice(0, 60).map(member => {
+                const transferredDest = member.transferred_to_cell_id ? cellById.get(member.transferred_to_cell_id)?.name : null;
+                return (
+                  <div className={styles.historyRow} key={member.id}>
+                    <div>
+                      <strong>{member.first_name} {member.last_name}</strong>
+                      <small>
+                        {cellById.get(member.cell_id)?.name}
+                        {transferredDest ? ` → ${transferredDest}` : ""} · {dateLabel(member.reviewed_at?.slice(0, 10) || member.requested_at?.slice(0, 10))}
+                      </small>
+                    </div>
+                    <span className={`${styles.statusPill} ${member.status === "inactive" ? styles.statusInactive : styles.statusPending}`}>
+                      {CELL_STATUS_LABELS[member.status]}
+                    </span>
+                    {canOperateCell(member.cell_id) && (
+                      <button
+                        type="button"
+                        className={styles.actionPill}
+                        disabled={saving}
+                        onClick={() => void recordDecision(member, "pending")}
+                      >
+                        <RotateCcw size={14} /> Réouvrir
+                      </button>
+                    )}
+                    {member.status_reason && <p>Motif : {member.status_reason}</p>}
+                  </div>
+                );
+              })}
             </div>
           )}
-
-          {filteredResolvedRequests.length > 0 && (
-            <details className={styles.historyDetails}>
-              <summary>
-                <span>Historique des demandes traitées ({filteredResolvedRequests.length})</span>
-                <ChevronDown size={18} />
-              </summary>
-              <div className={styles.historyList}>
-                {filteredResolvedRequests.slice(0, 40).map(member => {
-                  const transferredDest = member.transferred_to_cell_id ? cellById.get(member.transferred_to_cell_id)?.name : null;
-                  return (
-                    <div className={styles.historyRow} key={member.id}>
-                      <div>
-                        <strong>{member.first_name} {member.last_name}</strong>
-                        <small>
-                          {cellById.get(member.cell_id)?.name}
-                          {transferredDest ? ` → ${transferredDest}` : ""} · {dateLabel(member.reviewed_at?.slice(0, 10) || member.requested_at?.slice(0, 10))}
-                        </small>
-                      </div>
-                      <span className={`${styles.statusPill} ${member.status === "inactive" ? styles.statusInactive : styles.statusPending}`}>
-                        {CELL_STATUS_LABELS[member.status]}
-                      </span>
-                      {canOperateCell(member.cell_id) && (
-                        <button
-                          type="button"
-                          className={styles.actionPill}
-                          disabled={saving}
-                          onClick={() => void recordDecision(member, "pending")}
-                        >
-                          <RotateCcw size={14} /> Réouvrir
-                        </button>
-                      )}
-                      {member.status_reason && <p>Motif : {member.status_reason}</p>}
-                    </div>
-                  );
-                })}
-              </div>
-            </details>
-          )}
-
-          <div className={styles.processNote}>
-            <strong>Comment ça marche :</strong>
-            {isResponsable && !cells.some(c => canOperateCell(c.id))
-              ? "Les pilotes confirment ici les nouvelles arrivées de leur cellule. Vous suivez l’avancement de toutes les demandes."
-              : "Appelez ou écrivez à la personne, puis cliquez sur « Accepter dans la cellule » dès qu’elle vous rejoint."}
-          </div>
         </section>
       )}
 
       {/* ══════════════════ 4. PRÉSENCES / POINTAGE ══════════════════ */}
       {tab === "attendance" && (
         <section className={styles.content}>
-          <div className={styles.sectionHeader}>
-            <div>
-              <h2>Pointage du jeudi</h2>
-              <p className={styles.muted}>Chaque jeudi à 19 h</p>
-            </div>
-          </div>
+          <nav className={styles.drawerPills} aria-label="Vues des présences">
+            <button
+              type="button"
+              className={`${styles.drawerPill} ${attendanceSubTab === "sheet" ? styles.drawerPillActive : ""}`}
+              aria-current={attendanceSubTab === "sheet" ? "true" : undefined}
+              onClick={() => setAttendanceSubTab("sheet")}
+            >
+              <CalendarDays size={15} aria-hidden="true" /> Pointage du jeudi
+            </button>
+            <button
+              type="button"
+              className={`${styles.drawerPill} ${attendanceSubTab === "absences" ? styles.drawerPillActive : ""}`}
+              aria-current={attendanceSubTab === "absences" ? "true" : undefined}
+              onClick={() => setAttendanceSubTab("absences")}
+            >
+              <Phone size={15} aria-hidden="true" /> À relancer <span className={styles.drawerPillCount}>{membersToContact.length}</span>
+            </button>
+          </nav>
 
+          {attendanceSubTab === "absences" ? (
+            membersToContact.length === 0 ? (
+              <div className={styles.emptyCard}>
+                <strong>Aucun membre à relancer</strong>
+              </div>
+            ) : (
+              <div className={`${styles.followupBlock} ${styles.absenceBlock}`}>
+                {membersToContact.map(item => {
+                  const { member, absencesCount, followedUpRecently, lastFollowupAt, lastFollowupNote } = item;
+                  const cell = cellById.get(member.cell_id);
+                  const waUrl = member.phone
+                    ? buildCellWhatsAppUrl(
+                      member.phone,
+                      buildAbsenceCheckInWhatsAppMessage({ firstName: member.first_name, cellName: cell?.name || "la cellule" }),
+                    )
+                    : "";
+                  const noteOpen = followupMemberId === member.id;
+                  return (
+                    <div className={styles.absenceRowWrap} key={member.id}>
+                      <div className={styles.followupRow}>
+                        <span className={styles.avatar}>{initials(member.first_name, member.last_name)}</span>
+                        <div className={styles.followupInfo}>
+                          <strong>
+                            {member.first_name} {member.last_name}
+                            <span className={styles.overdueChip}>Absent(e) {absencesCount} fois</span>
+                            {followedUpRecently && <span className={styles.followedUpBadge}><Check size={12} /> Contacté le {dateLabel(lastFollowupAt || "")}</span>}
+                          </strong>
+                          <small>{cell?.name}{lastFollowupNote ? ` · ${lastFollowupNote}` : ""}</small>
+                        </div>
+                        <div className={styles.followupRowActions}>
+                          {member.phone && (
+                            <a href={`tel:${member.phone}`} className={styles.actionPill}>
+                              <Phone size={15} /> Appeler
+                            </a>
+                          )}
+                          {waUrl && (
+                            <a href={waUrl} target="_blank" rel="noreferrer" className={styles.waPill}>
+                              <MessageCircle size={15} /> WhatsApp
+                            </a>
+                          )}
+                          {canOperateCell(member.cell_id) && (
+                            <button
+                              type="button"
+                              className={styles.actionPill}
+                              onClick={() => { setFollowupMemberId(noteOpen ? null : member.id); setFollowupNote(""); }}
+                            >
+                              {noteOpen ? "Fermer" : "J’ai appelé"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {noteOpen && (
+                        <div className={styles.inlineFollowupForm}>
+                          <input
+                            value={followupNote}
+                            onChange={e => setFollowupNote(e.target.value)}
+                            placeholder="Courte note (ex. En voyage, revient jeudi prochain)"
+                            maxLength={400}
+                          />
+                          <button type="button" className={styles.primaryButton} disabled={saving} onClick={() => void submitFollowup(member)}>
+                            <Check size={16} /> Enregistrer
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            <>
           <div className={styles.attendanceControls}>
             {cells.length > 1 && (
               <div className={styles.pickerField}>
@@ -1969,7 +1869,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
             {attendanceCell && <button type="button" className={styles.dateTrigger} aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}>
               <CalendarDays size={21} />
-              <span><small>Changer de jeudi</small><strong>{dateLabel(attendanceDay)}</strong></span>
+              <span><small>Date</small><strong>{dateLabel(attendanceDay)}</strong></span>
             </button>}
             {isResponsable && !canEditAttendance && (
               <span className={styles.readOnlyNotice}>Consultation seule</span>
@@ -2143,10 +2043,6 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
 
                   </div>
 
-                  {canEditAttendance && !selectedMeeting && attendanceCellMembers.length > 0 && (
-                    <p className={styles.attendanceHint}>Cochez les personnes présentes. La feuille s’enregistre dès la première saisie.</p>
-                  )}
-
                   {attendanceCellMembers.length === 0 ? (
                     <p className={styles.muted}>Aucun membre actif dans cette cellule.</p>
                   ) : filteredAttendanceMembers.length === 0 ? (
@@ -2185,7 +2081,54 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
               )}
             </div>
           )}
-          <p className={styles.privacyHint}>Les notes restent privées entre l’équipe de la cellule et le responsable.</p>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* ══════════════════ 5. RAPPORTS ══════════════════ */}
+      {tab === "reports" && (
+        <section className={styles.content}>
+          <nav className={styles.drawerPills} aria-label="Vues des rapports">
+            <button
+              type="button"
+              className={`${styles.drawerPill} ${reportsSubTab === "attendance" ? styles.drawerPillActive : ""}`}
+              aria-current={reportsSubTab === "attendance" ? "true" : undefined}
+              onClick={() => setReportsSubTab("attendance")}
+            >
+              <BarChart3 size={15} aria-hidden="true" /> Présences & Taux
+            </button>
+            <button
+              type="button"
+              className={`${styles.drawerPill} ${reportsSubTab === "monthly" ? styles.drawerPillActive : ""}`}
+              aria-current={reportsSubTab === "monthly" ? "true" : undefined}
+              onClick={() => setReportsSubTab("monthly")}
+            >
+              <CalendarDays size={15} aria-hidden="true" /> Bilan mensuel
+            </button>
+          </nav>
+
+          {reportsSubTab === "attendance" ? (
+            <CellulesAttendanceReport
+              cells={cells}
+              members={members}
+              meetings={meetings}
+              attendance={attendance}
+              onOpenSheets={openAttendanceSheet}
+            />
+          ) : (
+            <CellulesMonthlyReport
+              churchName={payload.churchName || "Église"}
+              cells={cells}
+              members={members}
+              meetings={meetings}
+              attendance={attendance}
+              month={reportMonth}
+              onMonthChange={setReportMonth}
+              onOpenCell={id => { setCellsSubTab("list"); changeTab("cells", id); }}
+              onNotify={notify}
+            />
+          )}
         </section>
       )}
 
@@ -2540,71 +2483,6 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
         </Dialog>
       )}
     </main>
-  );
-}
-
-function CellCard({
-  cell,
-  health,
-  staff,
-  onOpen,
-  onQr,
-}: {
-  cell: Row;
-  health: CellHealthSummary;
-  staff: Row[];
-  onOpen: () => void;
-  onQr: () => void;
-}) {
-  const pilot = staff.find(person => person.role === "pilote");
-  const primaryNotice = !health.hasPilot
-    ? { text: "Aucun pilote nommé", tone: "warn" as const }
-    : health.overduePendingCount > 0
-      ? { text: `${health.overduePendingCount} demande${health.overduePendingCount > 1 ? "s" : ""} attend${health.overduePendingCount > 1 ? "ent" : ""} depuis +3 jours`, tone: "warn" as const }
-      : health.readyToMultiply
-        ? { text: "Grande cellule · prête à essaimer", tone: "success" as const }
-        : null;
-
-  return (
-    <article className={styles.cellCard}>
-      <div className={styles.cellCardTop}>
-        <span className={styles.cellIcon}><Users size={20} /></span>
-        <span className={`${styles.statusPill} ${health.rollingMeetingCount > 0 ? styles.statusActive : styles.statusInactive}`}>
-          {health.rollingMeetingCount > 0 ? `${health.rollingRate}% présents` : "Active"}
-        </span>
-      </div>
-      <h3>{cell.name}</h3>
-      <p className={styles.cellLocation}>
-        <MapPin size={15} />
-        {[cell.meeting_area, cell.city].filter(Boolean).join(", ") || "Lieu à préciser"}
-      </p>
-
-      <div className={styles.cellMetrics}>
-        <span><strong>{health.activeCount}</strong> membre{health.activeCount > 1 ? "s" : ""}</span>
-        <span><strong>{health.pendingCount}</strong> demande{health.pendingCount > 1 ? "s" : ""}</span>
-      </div>
-
-      {pilot && (
-        <div className={styles.cellPilot}>
-          Pilote : {pilot.profiles?.display_name || "Compte"}
-        </div>
-      )}
-
-      {primaryNotice && (
-        <div className={`${styles.cellAlertBanner} ${primaryNotice.tone === "warn" ? styles.cellAlertWarn : styles.cellAlertSuccess}`}>
-          {primaryNotice.text}
-        </div>
-      )}
-
-      <div className={styles.cellActions}>
-        <button type="button" className={styles.secondaryButton} onClick={onOpen}>Ouvrir</button>
-        {health.hasTeam && (
-          <button type="button" className={styles.secondaryButton} aria-label={`QR code de ${cell.name}`} onClick={onQr}>
-            <QrCode size={17} /> QR
-          </button>
-        )}
-      </div>
-    </article>
   );
 }
 
