@@ -166,41 +166,158 @@
   .panelFooter { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .notices { right: 16px; }
 }
-/* Workspace components use the same surfaces and motion as the legacy views. */
+/* ═══ Céladon & Porcelaine — Matte Outer Rail + Gliding Porcelain Pill ═══ */
 .rail {
   --cream: var(--brand-ink);
   --ux-muted: var(--brand-muted);
-  --ux-line: #ffffff26;
-  --gold: #f7abb9;
-  --brand-mark: #f7abb9;
-  background: var(--brand-field);
+  --ux-line: var(--border);
+  --gold: var(--accent);
+  --brand-mark: var(--accent);
+  background: transparent;
+  border-right: 0;
   color: var(--cream);
+  padding: 24px 12px 18px 14px;
 }
-.railContext { padding: 14px 12px; margin: 20px 2px 6px; border-block: 1px solid var(--ux-line); }
-.rail .avatar { background: #3b222d; color: var(--cream); }
-.rail :is(.navLink, .iconButton):hover { background: #ffffff12; color: var(--cream); }
+.railContext {
+  padding: 12px 12px;
+  margin: 16px 2px 10px;
+  border-block: 1px solid var(--ux-line);
+}
+.railNav {
+  position: relative;
+}
+.navGlide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 12px;
+  background: var(--rail-selected);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px -2px rgba(14, 42, 38, 0.10);
+  pointer-events: none;
+  z-index: 0;
+}
+.navGlide[data-ready="true"] {
+  transition:
+    transform 230ms var(--ease-ui),
+    height 230ms var(--ease-ui),
+    opacity 150ms ease;
+}
+.rail .avatar {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  font-weight: 700;
+}
 .navCaption { font-size: 12px; letter-spacing: .015em; }
-.navLink { font-size: 14px; }
-.rail .navLink.selected { background: var(--rail-selected); border-color: #ffffff30; }
-.topbar { background: var(--surface-solid); }
+.navLink {
+  position: relative;
+  z-index: 1;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 10px 13px;
+  margin-bottom: 4px;
+}
+.rail .navLink.selected {
+  background: var(--rail-selected);
+  border-color: var(--border);
+  color: var(--accent);
+  box-shadow: 0 2px 10px -2px rgba(14, 42, 38, 0.09);
+}
+.railNav[data-glide-active="true"] .navLink.selected {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.rail .navLink.selected svg { color: var(--accent); }
+.navCountBadge {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--orange-bg);
+  color: var(--orange);
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+}
+.mobileCountBadge {
+  position: absolute;
+  top: 4px;
+  right: 22%;
+  background: var(--orange);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.topbar {
+  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-light);
+}
 .navLink, .iconButton, .primary, .secondary, .peopleNavigation a, .bottomNav > a, .bottomNav > button {
-  transition: background-color var(--ui-quick) ease, border-color var(--ui-quick) ease, color var(--ui-quick) ease;
+  transition:
+    background-color var(--ui-quick) ease,
+    border-color var(--ui-quick) ease,
+    color var(--ui-quick) ease,
+    transform 140ms var(--ease-ui);
 }
 .navLink.selected { background: var(--tint); }
-.primary:hover:not(:disabled) { background: var(--action-hover); filter: none; }
-.primary:active, .secondary:active { filter: brightness(.94); }
+@media (hover: hover) and (pointer: fine) {
+  .rail :is(.navLink:not(.selected), .iconButton):hover {
+    background: color-mix(in srgb, var(--surface-solid) 60%, transparent);
+    color: var(--cream);
+  }
+  .rail .railProfileLink:hover {
+    background: color-mix(in srgb, var(--surface-solid) 65%, transparent);
+  }
+  .primary:hover:not(:disabled) { background: var(--action-hover); filter: none; }
+}
+.navLink:active, .iconButton:active, .primary:active, .secondary:active, .bottomNav > a:active, .bottomNav > button:active {
+  transform: scale(0.97);
+}
 .dialog, .menuDialog, .personPanel { box-shadow: var(--shadow-dialog); overscroll-behavior: contain; }
-.dialog[open], .menuDialog[open], .notice { animation: surfaceEnter var(--ui-overlay) var(--ease-ui) both; }
-.personPanel[open] { animation: panelEnter var(--ui-overlay) var(--ease-ui) both; }
-.dialog::backdrop, .menuDialog::backdrop, .personPanel::backdrop { background: var(--overlay); backdrop-filter: none; animation: backdropEnter var(--ui-quick) ease; }
-.contextIcon { background: var(--gold-glow); border-color: transparent; }
-.roleBadge { background: var(--bg); border-radius: 999px; }
+.dialog[open], .menuDialog[open] { animation: surfaceEnter var(--ui-overlay) var(--ease-ui) both; }
+.notice {
+  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-dialog);
+  animation: toastEnter 260ms var(--ease-ui) both;
+}
+.personPanel[open] { animation: panelEnter 300ms var(--ease-drawer) both; }
+.dialog::backdrop, .menuDialog::backdrop, .personPanel::backdrop {
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: backdropEnter var(--ui-quick) ease;
+}
+.contextIcon { background: var(--tint); color: var(--accent); border-color: transparent; }
+.roleBadge { background: var(--surface-soft); border-radius: 999px; }
 @media (min-width: 1025px) {
   .rail { padding-top: 26px; }
-  .topbar { min-height: 70px; }
+  .topbar { min-height: 68px; }
 }
 @media (max-width: 1024px) {
-  .bottomNav { background: var(--surface-solid); }
+  .topbar { padding-top: max(9px, env(safe-area-inset-top)); }
+  .bottomNav {
+    background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
   .railAccount .iconButton { width: 44px; }
 }
 @media (max-width: 600px) {
@@ -208,7 +325,8 @@
   .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .actions > button { width: 100%; }
 }
-@keyframes surfaceEnter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes panelEnter { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@keyframes surfaceEnter { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes toastEnter { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes panelEnter { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes backdropEnter { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ui, .ui *, .ui::backdrop { animation: none !important; transition: none !important; } }

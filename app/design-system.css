@@ -1,17 +1,38 @@
-/* Poimén themes and shared interaction tokens. Legacy --gold and --cream
-   names remain aliases for the accent and ink used by existing modules. */
+/* Poimén — Céladon & Porcelaine theme system + shared motion tokens.
+   Legacy --gold and --cream names remain aliases for accent and ink. */
 :root {
-  --brand-field: #291920;
-  --brand-ink: #faf2f5;
-  --brand-muted: #dfc9d0;
-  --brand-mark: #8e1f3a;
-  --rail-selected: #442633;
-  --radius: 14px;
-  --radius-sm: 10px;
-  --radius-xs: 7px;
+  --brand-field: #e4ece9;
+  --brand-ink: #122422;
+  --brand-muted: #556d69;
+  --brand-mark: #0e6257;
+  --rail-selected: #ffffff;
+  --radius: 16px;
+  --radius-sm: 11px;
+  --radius-xs: 8px;
   --ui-quick: 150ms;
-  --ui-overlay: 210ms;
-  --ease-ui: cubic-bezier(.16, 1, .3, 1);
+  --ui-overlay: 240ms;
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Mobile-native platform floor (tap highlight, overscroll, zero iOS input zoom) */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+html[data-theme] body :is(button, a, [role="button"]) {
+  touch-action: manipulation;
+}
+html[data-theme] body :is(button, [role="button"]) {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (pointer: coarse) {
+  html[data-theme] body :is(input, textarea, select) {
+    font-size: 16px;
+  }
 }
 
 html[data-theme] {
@@ -20,82 +41,103 @@ html[data-theme] {
 }
 
 :root, html[data-theme="light"], html[data-theme="light"] body {
-  --bg: #f6f5f6;
-  --bg-deep: #ece8ea;
-  --surface: #fbfafb;
+  --bg-frame: #e4ece9;
+  --bg-mesh:
+    radial-gradient(920px 560px at 0% 0%, rgba(16, 118, 104, 0.11), transparent 60%),
+    radial-gradient(760px 520px at 100% 100%, rgba(201, 134, 108, 0.11), transparent 62%),
+    linear-gradient(145deg, #e2ece8 0%, #eaf0ee 52%, #eeece6 100%);
+  --bg: #f4f8f6;
+  --bg-deep: #e7efec;
+  --surface: #f8fbfa;
   --surface-solid: #ffffff;
-  --surface-soft: #f1ecee;
+  --surface-soft: #f0f5f3;
   --card: var(--surface-solid);
-  --card-hover: #faf5f7;
-  --border: #e0d8dc;
-  --border-light: #ebe4e7;
-  --control-border: #b5a5ad;
+  --card-hover: #f5faf8;
+  --border: #d5e0dd;
+  --border-light: #e5eeeb;
+  --control-border: #9eb4af;
   --card-border: var(--border);
-  --cream: #21171b;
-  --cream-dim: #46383e;
-  --muted: #615258;
-  --accent: #8e1f3a;
+  --cream: #122422;
+  --cream-dim: #3d5451;
+  --muted: #5d7470;
+  --accent: #0e6257;
   --gold: var(--accent);
   --gold-light: var(--accent);
-  --gold-glow: #8e1f3a12;
-  --gold-glow-strong: #8e1f3a24;
-  --tint: #f8e5ea;
-  --green: #236647;
-  --green-bg: #e5f2eb;
-  --red: #b91c1c;
-  --red-bg: #feeceb;
-  --orange: #825014;
-  --orange-bg: #f8ebd7;
-  --sky: #28597a;
-  --sky-bg: #e6f0f6;
-  --violet: #614178;
-  --violet-bg: #f1eaf6;
-  --action-bg: #8e1f3a;
-  --action-hover: #73182e;
+  --gold-glow: rgba(14, 98, 87, 0.09);
+  --gold-glow-strong: rgba(14, 98, 87, 0.17);
+  --tint: #e2f2ee;
+  --green: #0e6b53;
+  --green-bg: #e3f4ee;
+  --red: #b82d32;
+  --red-bg: #fdeceb;
+  --orange: #b84f35;
+  --orange-bg: #fdece7;
+  --sky: #1f5c7a;
+  --sky-bg: #e5f1f7;
+  --violet: #57447a;
+  --violet-bg: #efeaf7;
+  --action-bg: #0e6257;
+  --action-hover: #0a4d44;
   --action-ink: #ffffff;
-  --shadow-soft: 0 2px 6px #2919200a;
-  --shadow-dialog: 0 24px 70px #2919202e;
-  --overlay: #21141975;
+  --brand-field: #e4ece9;
+  --brand-ink: #122422;
+  --brand-muted: #556d69;
+  --brand-mark: #0e6257;
+  --rail-selected: #ffffff;
+  --shadow-soft: 0 1px 2px rgba(14, 42, 38, 0.04), 0 8px 24px -10px rgba(14, 42, 38, 0.07);
+  --shadow-sheet: 0 1px 2px rgba(14, 42, 38, 0.04), 0 14px 36px -14px rgba(14, 42, 38, 0.10);
+  --shadow-dialog: 0 22px 56px -10px rgba(10, 32, 29, 0.20);
+  --overlay: rgba(14, 34, 30, 0.22);
 }
 
 html[data-theme="dark"], html[data-theme="dark"] body {
-  --bg: #1b1417;
-  --bg-deep: #130e10;
-  --surface: #231a1e;
-  --surface-solid: #261c21;
-  --surface-soft: #32252b;
+  --bg-frame: #0c1314;
+  --bg-mesh:
+    radial-gradient(920px 560px at 0% 0%, rgba(28, 138, 122, 0.16), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, rgba(196, 98, 72, 0.11), transparent 62%),
+    linear-gradient(145deg, #0d1516 0%, #0a1011 100%);
+  --bg: #0f1719;
+  --bg-deep: #0b1112;
+  --surface: #121c1e;
+  --surface-solid: #141e20;
+  --surface-soft: #1c292c;
   --card: var(--surface-solid);
-  --card-hover: #382930;
-  --border: #4a3840;
-  --border-light: #3d2e35;
-  --control-border: #7d6470;
+  --card-hover: #213034;
+  --border: #283a3e;
+  --border-light: #1f2f32;
+  --control-border: #4d676c;
   --card-border: var(--border);
-  --cream: #f8eff1;
-  --cream-dim: #e2d2d7;
-  --muted: #c7b3b9;
-  --accent: #f7abb9;
+  --cream: #edf5f4;
+  --cream-dim: #b6cbc8;
+  --muted: #839c98;
+  --accent: #6cd0be;
   --gold: var(--accent);
   --gold-light: var(--accent);
-  --gold-glow: #f7abb918;
-  --gold-glow-strong: #f7abb92c;
-  --tint: #43242d;
-  --green: #9ad6b6;
-  --green-bg: #21392d;
-  --red: #ff9b9b;
-  --red-bg: #451d20;
-  --orange: #f0c390;
-  --orange-bg: #403022;
-  --sky: #a3d0eb;
-  --sky-bg: #263a4a;
-  --violet: #d8b8f0;
-  --violet-bg: #3b2b49;
-  --action-bg: #f7abb9;
-  --action-hover: #ffc0cc;
-  --action-ink: #42111d;
-  --brand-mark: #f7abb9;
-  --shadow-soft: 0 2px 6px #0f0a0c85;
-  --shadow-dialog: 0 26px 72px #0b0709a8;
-  --overlay: #100a0cb8;
+  --gold-glow: rgba(108, 208, 190, 0.13);
+  --gold-glow-strong: rgba(108, 208, 190, 0.22);
+  --tint: #173532;
+  --green: #6cd0be;
+  --green-bg: #14332d;
+  --red: #f28287;
+  --red-bg: #3d1b1e;
+  --orange: #f0987e;
+  --orange-bg: #38221c;
+  --sky: #8bc8e6;
+  --sky-bg: #1a303d;
+  --violet: #c5b3e8;
+  --violet-bg: #2b243b;
+  --action-bg: #6cd0be;
+  --action-hover: #86dec9;
+  --action-ink: #08231f;
+  --brand-field: #0c1314;
+  --brand-ink: #edf5f4;
+  --brand-muted: #839c98;
+  --brand-mark: #6cd0be;
+  --rail-selected: #141e20;
+  --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 28px -12px rgba(0, 0, 0, 0.50);
+  --shadow-sheet: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 44px -14px rgba(0, 0, 0, 0.56);
+  --shadow-dialog: 0 26px 64px rgba(0, 0, 0, 0.64);
+  --overlay: rgba(6, 12, 13, 0.58);
 }
 
 
@@ -113,7 +155,9 @@ html[data-theme] body {
   --orange-glow: color-mix(in srgb, var(--orange) 12%, transparent);
   --sky-glow: color-mix(in srgb, var(--sky) 12%, transparent);
   --violet-glow: color-mix(in srgb, var(--violet) 12%, transparent);
-  background: var(--bg) !important;
+  background-color: var(--bg-frame) !important;
+  background-image: var(--bg-mesh) !important;
+  background-attachment: fixed !important;
   color: var(--cream) !important;
   caret-color: var(--accent);
   line-height: 1.5;
@@ -245,13 +289,17 @@ html[data-theme] body .btn {
   min-height: 44px;
   gap: 8px;
   padding: 10px 18px;
-  border-radius: 10px !important;
+  border-radius: 11px !important;
   font-size: 14px;
   font-weight: 650;
   line-height: 1.4;
   justify-content: center;
   text-shadow: none;
-  transition: background-color var(--ui-quick) ease, border-color var(--ui-quick) ease, color var(--ui-quick) ease;
+  transition:
+    background-color var(--ui-quick) ease,
+    border-color var(--ui-quick) ease,
+    color var(--ui-quick) ease,
+    transform 140ms var(--ease-ui);
 }
 html[data-theme] body .btn-primary,
 html[data-theme] body .modal-overlay :is(.custom-modal, .arch-card) .btn-primary {
@@ -352,7 +400,7 @@ html[data-theme] body .theme-toggle__label { min-width: 4em; text-align: center;
   html[data-theme] body .btn-primary:not(:disabled):hover * { -webkit-text-fill-color: currentColor !important; }
   html[data-theme] body :is(.btn-ghost, .btn-outline, .btn-subtle):not(:disabled):hover { background: var(--card-hover) !important; border-color: var(--muted) !important; }
 }
-html[data-theme] body .btn:not(:disabled):active { filter: brightness(.94); }
+html[data-theme] body .btn:not(:disabled):active { transform: scale(0.97); }
 @media (hover: none) {
   html[data-theme] body :is(.btn, .glass, .arch-card, .member-card-item):hover { transform: none; }
 }
@@ -365,7 +413,7 @@ html[data-theme] body .btn:not(:disabled):active { filter: brightness(.94); }
   html[data-theme] body .custom-modal :is(input, select, textarea) { font-size: 16px !important; }
   html[data-theme] body :is(.btn-icon, .member-action-btn) { min-width: 44px; min-height: 44px; }
 }
-@keyframes ui-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ui-enter { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 @keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto !important; }
@@ -509,7 +557,7 @@ html[data-theme] body .people-screen > .invite-view-switcher:not(.integration-wo
   border: 1px solid transparent !important;
   background: transparent !important;
   cursor: pointer !important;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: background-color 180ms var(--ease-ui), border-color 180ms var(--ease-ui), color 180ms var(--ease-ui), transform 160ms var(--ease-ui) !important;
   user-select: none !important;
   white-space: nowrap !important;
 }
@@ -524,7 +572,7 @@ html[data-theme] body .people-screen .invite-view-icon {
   border: 1px solid color-mix(in srgb, var(--gold) 20%, transparent) !important;
   color: var(--gold) !important;
   flex-shrink: 0 !important;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: background-color 180ms var(--ease-ui), border-color 180ms var(--ease-ui), color 180ms var(--ease-ui), transform 160ms var(--ease-ui) !important;
 }
 html[data-theme] body .people-screen .invite-view-copy {
   display: flex !important;
@@ -589,7 +637,7 @@ html[data-theme] body .invite-view-count-badge {
   line-height: 1 !important;
   letter-spacing: -0.01em !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), color 160ms var(--ease-ui) !important;
 }
 html[data-theme] body .invite-view-count-badge.gold,
 html[data-theme] body .invite-view-count-badge:not(.warning):not(.danger):not(.neutral) {
@@ -836,8 +884,8 @@ html[data-theme] body .people-screen .soul-card {
   border-radius: 16px !important;
   background: var(--surface-solid) !important;
   border: 1px solid var(--border) !important;
-  box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.04) !important;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: var(--shadow-soft) !important;
+  transition: border-color 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui), background-color 180ms var(--ease-ui) !important;
   overflow: hidden !important;
 }
 
@@ -938,7 +986,7 @@ html[data-theme] body .people-screen .affectation-btn-more {
   background: transparent !important;
   border: 0 !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition: background-color 150ms ease, color 150ms ease !important;
   flex-shrink: 0 !important;
 }
 html[data-theme] body .people-screen .affectation-btn-more:hover {
@@ -1013,7 +1061,7 @@ html[data-theme] body .people-screen .affectation-expand-btn {
   border: 1px solid var(--border) !important;
   color: var(--gold) !important;
   cursor: pointer !important;
-  transition: all 0.18s ease !important;
+  transition: background-color 160ms var(--ease-ui), border-color 160ms var(--ease-ui), transform 160ms var(--ease-ui) !important;
   padding: 0 !important;
   margin: 0 !important;
   flex-shrink: 0 !important;

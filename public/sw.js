@@ -1,5 +1,5 @@
 // Cache branding only: application code must match the current Next.js build.
-const CACHE_NAME = 'poimen-v2';
+const CACHE_NAME = 'poimen-v3';
 const PRECACHE_ASSETS = [
   '/brand/icon-192.png', '/brand/icon-512.png', '/brand/poimen-symbol.svg',
   '/brand/poimen-dark.svg', '/brand/poimen-light.svg', '/favicon.ico',

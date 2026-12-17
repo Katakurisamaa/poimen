@@ -1,14 +1,26 @@
-/* Shared rhythm for the authenticated workspace. */
+/* Shared rhythm for the Céladon & Porcelaine inset porcelain workspace. */
 .experience-shell .main-area { transition: none; }
 
 @media (min-width: 1025px) {
   .experience-shell:has(> aside[aria-label="Navigation principale"]) > .main-area {
-    margin-left: 260px;
-    width: calc(100% - 260px);
+    margin: 12px 14px 12px 260px;
+    width: calc(100% - 274px);
+    min-height: calc(100dvh - 24px);
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow-sheet);
+    overflow: clip;
+  }
+
+  /* Center the fixed ThemeToggle cleanly inside the inset porcelain topbar */
+  body:has(.experience-shell > aside[aria-label="Navigation principale"]) .theme-toggle {
+    top: 24px;
+    right: 28px;
   }
 }
 
-.experience-shell .page-content { padding: 32px 36px 48px; }
+.experience-shell .page-content { padding: 28px 34px 48px; }
 .experience-shell :is(h2, h3, h4) { text-shadow: none; }
 .experience-shell :is(.glass, .stat-card) { box-shadow: var(--shadow-soft) !important; border-radius: var(--radius) !important; }
 .experience-shell .btn { min-height: 44px; border-radius: 10px !important; font-size: 14px; }
@@ -56,7 +68,7 @@
   }
 }
 
-/* ─── Member Cards (Bergerie & Disciples) — Grenat Royal & Craie ─── */
+/* ─── Member Cards (Bergerie & Disciples) — Céladon & Porcelaine ─── */
 .member-card-item {
   display: flex;
   flex-direction: column;

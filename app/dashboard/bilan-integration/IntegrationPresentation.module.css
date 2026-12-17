@@ -1,25 +1,25 @@
 .presentation {
-  --deck-bg: #f6f5f6;
+  --deck-bg: #eef4f2;
   --deck-paper: #ffffff;
-  --deck-soft: #f1ecee;
-  --deck-line: #e0d8dc;
-  --deck-line-strong: #b5a5ad;
-  --deck-ink: #21171b;
-  --deck-muted: #615258;
-  --deck-accent: #8e1f3a;
-  --deck-accent-hover: #73182e;
+  --deck-soft: #f0f5f3;
+  --deck-line: #d5e0dd;
+  --deck-line-strong: #9eb4af;
+  --deck-ink: #122422;
+  --deck-muted: #5d7470;
+  --deck-accent: #0e6257;
+  --deck-accent-hover: #0a4d44;
   --deck-on-accent: #ffffff;
-  --deck-accent-soft: #f8e5ea;
-  --deck-teal: #236647;
-  --deck-teal-soft: #e5f2eb;
-  --deck-warn: #825014;
-  --deck-warn-soft: #f8ebd7;
-  --deck-brand: #291920;
-  --deck-brand-elevated: #3a232d;
-  --deck-on-brand: #faf2f5;
-  --deck-brand-muted: #dfc9d0;
-  --deck-mark: #edcc91;
-  --deck-shadow: 0 2px 8px #2919200c;
+  --deck-accent-soft: #e2f2ee;
+  --deck-teal: #0e6b53;
+  --deck-teal-soft: #e3f4ee;
+  --deck-warn: #b84f35;
+  --deck-warn-soft: #fdece7;
+  --deck-brand: #0e2421;
+  --deck-brand-elevated: #163733;
+  --deck-on-brand: #edf5f4;
+  --deck-brand-muted: #b6cbc8;
+  --deck-mark: #6cd0be;
+  --deck-shadow: 0 2px 10px rgba(14, 42, 38, 0.06);
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -58,31 +58,31 @@
 }
 
 .presentation[data-presentation-theme="dark"] {
-  --deck-bg: #1b1417;
-  --deck-paper: #261c21;
-  --deck-soft: #32252b;
-  --deck-line: #4a3840;
-  --deck-line-strong: #7d6470;
-  --deck-ink: #f8eff1;
-  --deck-muted: #c7b3b9;
-  --deck-accent: #f7abb9;
-  --deck-accent-hover: #ffc0cc;
-  --deck-on-accent: #42111d;
-  --deck-accent-soft: #43242d;
-  --deck-teal: #9ad6b6;
-  --deck-teal-soft: #21392d;
-  --deck-warn: #f0c390;
-  --deck-warn-soft: #403022;
-  --deck-brand: #261920;
-  --deck-brand-elevated: #36232c;
-  --deck-on-brand: #faf2f5;
-  --deck-brand-muted: #dfc9d0;
-  --deck-mark: #edcc91;
-  --deck-shadow: 0 2px 8px #0b070970;
+  --deck-bg: #0c1314;
+  --deck-paper: #141e20;
+  --deck-soft: #1c292c;
+  --deck-line: #283a3e;
+  --deck-line-strong: #4d676c;
+  --deck-ink: #edf5f4;
+  --deck-muted: #839c98;
+  --deck-accent: #6cd0be;
+  --deck-accent-hover: #86dec9;
+  --deck-on-accent: #08231f;
+  --deck-accent-soft: #173532;
+  --deck-teal: #6cd0be;
+  --deck-teal-soft: #14332d;
+  --deck-warn: #f0987e;
+  --deck-warn-soft: #38221c;
+  --deck-brand: #0e2120;
+  --deck-brand-elevated: #163330;
+  --deck-on-brand: #edf5f4;
+  --deck-brand-muted: #b6cbc8;
+  --deck-mark: #6cd0be;
+  --deck-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
-.presentation::backdrop { background: #140d10; }
+.presentation::backdrop { background: #0a1011; }
 .presentation *, .presentation *::before, .presentation *::after { box-sizing: border-box; }
 .presentation :where(h1, h2, h3, p, dl, dd) { margin: 0; }
 .presentation h1, .presentation h2, .presentation h3, .presentation strong { color: inherit; }
@@ -923,7 +923,7 @@
   z-index: -1;
   inset: 0;
   content: "";
-  background: linear-gradient(0deg, #29192099, transparent 42%), linear-gradient(90deg, #291920f6 0%, #291920e0 38%, #29192080 68%, #2919202e 100%);
+  background: linear-gradient(0deg, rgba(14, 36, 33, 0.62), transparent 42%), linear-gradient(90deg, rgba(14, 36, 33, 0.96) 0%, rgba(14, 36, 33, 0.88) 38%, rgba(14, 36, 33, 0.50) 68%, rgba(14, 36, 33, 0.18) 100%);
 }
 .closingBackground {
   position: absolute;
@@ -961,7 +961,7 @@
   padding: 10px 14px;
   border: 1px solid #ffffff30;
   border-radius: 10px;
-  background: #291920d9;
+  background: rgba(14, 36, 33, 0.86);
   color: var(--deck-on-brand);
   font-size: 13px;
   line-height: 1.45;
@@ -1248,7 +1248,7 @@
   .loyaltyPanel { flex-direction: column; text-align: center; padding: 22px; }
   .actionPanel dl { grid-template-columns: 1fr; gap: 16px; }
   .closing { min-height: 520px; align-items: flex-start; padding: 28px 20px 88px; border-radius: 16px; }
-  .closing::after { background: linear-gradient(180deg, #291920ec, #291920bf 62%, #29192099); }
+  .closing::after { background: linear-gradient(180deg, rgba(14, 36, 33, 0.93), rgba(14, 36, 33, 0.75) 62%, rgba(14, 36, 33, 0.60)); }
   .closingPhotoCaption { right: 16px; left: 16px; bottom: 16px; max-width: none; }
   .controls { min-height: 70px; gap: 12px; padding: 10px 16px; }
   .slideInfo > div > strong { max-width: 150px; }

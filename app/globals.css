@@ -1,55 +1,55 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════
-   POIMÉN — Grenat Royal & Craie Base Tokens
+   POIMÉN — Céladon & Porcelaine Base Tokens
    ═══════════════════════════════════════════ */
 
 :root {
-  --bg: #f6f5f6;
-  --bg-deep: #ece8ea;
-  --surface: #fbfafb;
+  --bg: #f4f8f6;
+  --bg-deep: #e7efec;
+  --surface: #f8fbfa;
   --surface-solid: #ffffff;
-  --surface-soft: #f1ecee;
+  --surface-soft: #f0f5f3;
   --card: #ffffff;
-  --card-hover: #faf5f7;
-  --card-border: #e0d8dc;
-  --border: #e0d8dc;
-  --border-light: #ebe4e7;
-  --control-border: #b5a5ad;
+  --card-hover: #f5faf8;
+  --card-border: #d5e0dd;
+  --border: #d5e0dd;
+  --border-light: #e5eeeb;
+  --control-border: #9eb4af;
 
-  --accent: #8e1f3a;
+  --accent: #0e6257;
   --gold: var(--accent);
   --gold-light: var(--accent);
-  --gold-glow: #8e1f3a12;
-  --gold-glow-strong: #8e1f3a24;
-  --tint: #f8e5ea;
+  --gold-glow: rgba(14, 98, 87, 0.09);
+  --gold-glow-strong: rgba(14, 98, 87, 0.17);
+  --tint: #e2f2ee;
 
-  --green: #236647;
-  --green-bg: #e5f2eb;
+  --green: #0e6b53;
+  --green-bg: #e3f4ee;
   --green-glow: color-mix(in srgb, var(--green) 12%, transparent);
-  --orange: #825014;
-  --orange-bg: #f8ebd7;
+  --orange: #b84f35;
+  --orange-bg: #fdece7;
   --orange-glow: color-mix(in srgb, var(--orange) 12%, transparent);
-  --red: #b91c1c;
-  --red-bg: #feeceb;
+  --red: #b82d32;
+  --red-bg: #fdeceb;
   --red-glow: color-mix(in srgb, var(--red) 12%, transparent);
-  --sky: #28597a;
-  --sky-bg: #e6f0f6;
+  --sky: #1f5c7a;
+  --sky-bg: #e5f1f7;
   --sky-glow: color-mix(in srgb, var(--sky) 12%, transparent);
-  --violet: #614178;
-  --violet-bg: #f1eaf6;
+  --violet: #57447a;
+  --violet-bg: #efeaf7;
   --violet-glow: color-mix(in srgb, var(--violet) 12%, transparent);
 
-  --cream: #21171b;
-  --cream-dim: #46383e;
-  --muted: #615258;
-  --action-bg: #8e1f3a;
-  --action-hover: #73182e;
+  --cream: #122422;
+  --cream-dim: #3d5451;
+  --muted: #5d7470;
+  --action-bg: #0e6257;
+  --action-hover: #0a4d44;
   --action-ink: #ffffff;
 
-  --radius: 14px;
-  --radius-sm: 10px;
-  --radius-xs: 7px;
+  --radius: 16px;
+  --radius-sm: 11px;
+  --radius-xs: 8px;
   --blur: 0px;
 }
 
@@ -144,9 +144,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px !important;
     padding: 6px !important;
-    border-radius: 18px !important;
-    background: rgba(8, 4, 18, 0.64) !important;
-    border-color: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+    border-radius: 14px !important;
+    background: var(--surface-soft) !important;
+    border-color: var(--border) !important;
   }
 
   .evang-scope-option {
@@ -155,16 +155,14 @@
     white-space: normal;
     text-align: center;
     line-height: 1.15;
-    border-radius: 14px !important;
+    border-radius: 10px !important;
     padding: 9px 10px !important;
   }
 
   .evang-filter-panel {
     padding: 10px !important;
-    border-radius: 20px;
-    background:
-      linear-gradient(180deg, rgba(255,255,255,0.032), rgba(255,255,255,0.01)),
-      rgba(8, 4, 18, 0.58) !important;
+    border-radius: 16px;
+    background: var(--surface-solid) !important;
   }
 
   .evang-filter-row {
@@ -214,12 +212,10 @@
   }
 
   .evang-report-card {
-    border-radius: 22px !important;
-    background:
-      linear-gradient(180deg, rgba(255,255,255,0.036), rgba(255,255,255,0.01)),
-      rgba(10, 5, 24, 0.70) !important;
-    border: 1px solid color-mix(in srgb, var(--accent) 13%, transparent) !important;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+    border-radius: 16px !important;
+    background: var(--surface-solid) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow-soft);
   }
 
   .evang-list-header {
@@ -3854,43 +3850,43 @@ body::after,
 body[data-theme="dark"],
 body.dark {
   color-scheme: dark;
-  --bg: #1b1417;
-  --bg-deep: #130e10;
-  --surface: #231a1e;
-  --surface-solid: #261c21;
-  --surface-soft: #32252b;
+  --bg: #0f1719;
+  --bg-deep: #0b1112;
+  --surface: #121c1e;
+  --surface-solid: #141e20;
+  --surface-soft: #1c292c;
   --card: var(--surface-solid);
-  --card-hover: #382930;
-  --border: #4a3840;
-  --border-light: #3d2e35;
-  --control-border: #7d6470;
+  --card-hover: #213034;
+  --border: #283a3e;
+  --border-light: #1f2f32;
+  --control-border: #4d676c;
   --card-border: var(--border);
-  --cream: #f8eff1;
-  --cream-dim: #e2d2d7;
-  --muted: #c7b3b9;
-  --accent: #f7abb9;
+  --cream: #edf5f4;
+  --cream-dim: #b6cbc8;
+  --muted: #839c98;
+  --accent: #6cd0be;
   --gold: var(--accent);
   --gold-light: var(--accent);
-  --gold-glow: #f7abb918;
-  --gold-glow-strong: #f7abb92c;
-  --tint: #43242d;
-  --green: #9ad6b6;
-  --green-bg: #21392d;
-  --red: #ff9b9b;
-  --red-bg: #451d20;
-  --orange: #f0c390;
-  --orange-bg: #403022;
-  --sky: #a3d0eb;
-  --sky-bg: #263a4a;
-  --violet: #d8b8f0;
-  --violet-bg: #3b2b49;
-  --action-bg: #f7abb9;
-  --action-hover: #ffc0cc;
-  --action-ink: #42111d;
-  --brand-mark: #edcc91;
-  --shadow-soft: 0 2px 6px #0f0a0c85;
-  --shadow-dialog: 0 26px 72px #0b0709a8;
-  --overlay: #100a0cb8;
+  --gold-glow: rgba(108, 208, 190, 0.13);
+  --gold-glow-strong: rgba(108, 208, 190, 0.22);
+  --tint: #173532;
+  --green: #6cd0be;
+  --green-bg: #14332d;
+  --red: #f28287;
+  --red-bg: #3d1b1e;
+  --orange: #f0987e;
+  --orange-bg: #38221c;
+  --sky: #8bc8e6;
+  --sky-bg: #1a303d;
+  --violet: #c5b3e8;
+  --violet-bg: #2b243b;
+  --action-bg: #6cd0be;
+  --action-hover: #86dec9;
+  --action-ink: #08231f;
+  --brand-mark: #6cd0be;
+  --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 28px -12px rgba(0, 0, 0, 0.50);
+  --shadow-dialog: 0 26px 64px rgba(0, 0, 0, 0.64);
+  --overlay: rgba(6, 12, 13, 0.58);
 }
 
 ::-webkit-scrollbar-track { background: var(--bg) !important; }
@@ -3908,9 +3904,9 @@ body.dark {
 }
 
 .sidebar {
-  background: var(--brand-field, #291920) !important;
+  background: var(--brand-field, #e4ece9) !important;
   border-right: 1px solid var(--border) !important;
-  color: var(--brand-ink, #faf2f5) !important;
+  color: var(--brand-ink, #122422) !important;
 }
 
 .nav-item {

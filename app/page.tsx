@@ -7,7 +7,7 @@ import { useState, useEffect, useRef } from "react";
 import { ArrowRight, ArrowUpRight, Church, Loader2, Lock, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import { supabase, clearLocalSession } from "@/lib/supabase";
 import styles from "./Access.module.css";
 
 type ChurchOption = {
@@ -38,11 +38,21 @@ export default function LandingPage() {
   async function fetchChurches() {
     setDirectoryStatus("loading");
     try {
-      const { data, error: loadError } = await supabase.from("churches").select("*").order("name");
+      let { data, error: loadError } = await supabase.from("churches").select("*").order("name");
+      if (loadError) {
+        // A stale/expired Supabase JWT cookie in the browser can make PostgREST return 401
+        // even on publicly readable tables. Clear the broken local session and retry once.
+        console.warn("[LandingPage] Retrying churches load after clearing stale local session:", loadError.message);
+        await clearLocalSession();
+        const retry = await supabase.from("churches").select("*").order("name");
+        data = retry.data;
+        loadError = retry.error;
+      }
       if (loadError) throw loadError;
       setChurches(data ?? []);
       setDirectoryStatus("ready");
-    } catch {
+    } catch (err) {
+      console.error("[LandingPage] Failed to load churches:", err);
       setDirectoryStatus("error");
     }
   }

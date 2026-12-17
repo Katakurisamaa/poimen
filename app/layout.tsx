@@ -27,9 +27,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f5f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1417" },
+    { media: "(prefers-color-scheme: light)", color: "#e4ece9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c1314" },
   ],
 };
 
@@ -58,7 +60,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var s=localStorage.getItem("poimen_theme");var t=(s==="dark"||s==="light")?s:"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;document.documentElement.classList.toggle("dark",t==="dark");document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=t;document.body.style.colorScheme=t;document.body.classList.toggle("dark",t==="dark");});}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme="light";document.body.style.colorScheme="light";});}`,
+            __html: `try{var v=localStorage.getItem("poimen_theme_v");if(v!=="celadon-1"){localStorage.setItem("poimen_theme","light");localStorage.setItem("poimen_theme_v","celadon-1");}var s=localStorage.getItem("poimen_theme");var t=(s==="dark"||s==="light")?s:"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;document.documentElement.classList.toggle("dark",t==="dark");document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=t;document.body.style.colorScheme=t;document.body.classList.toggle("dark",t==="dark");});}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme="light";document.body.style.colorScheme="light";});}`,
           }}
         />
       </head>

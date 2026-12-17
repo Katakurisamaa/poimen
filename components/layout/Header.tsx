@@ -104,8 +104,7 @@ export default function Header({ onMenuClick }: { bergerieName?: string; onMenuC
     <dialog ref={ref} className={`${styles.dialog} ${styles.ui}`} aria-labelledby="space-title" onCancel={event => { event.preventDefault(); setOpen(false); }}>
       <div className={styles.sectionHeading}>
         <div>
-          <span className={styles.kicker}>VOUS TRAVAILLEZ DANS</span>
-          <h2 id="space-title" style={{ marginTop: 4, marginBottom: 2 }}>{title}</h2>
+          <h2 id="space-title" style={{ marginBottom: 4 }}>{title}</h2>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>
             {workspace.churchName} · {roleLabel(workspace.role)}
           </p>

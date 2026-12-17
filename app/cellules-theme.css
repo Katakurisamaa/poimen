@@ -1,6 +1,6 @@
-/* House Cells share the Poimén themes and carry a dedicated success action. */
+/* House Cells share the Céladon & Porcelaine theme tokens. */
 :root {
-  --cell-canvas: var(--bg);
+  --cell-canvas: transparent;
   --cell-panel: var(--surface-solid);
   --cell-field: var(--surface-soft);
   --cell-selected: var(--tint);
@@ -12,7 +12,7 @@
   --cell-accent-hover: var(--action-hover);
   --cell-accent-ink: var(--action-ink);
   --cell-green: var(--green);
-  --cell-green-hover: #20533e;
+  --cell-green-hover: #0a4d44;
   --cell-green-bg: var(--green-bg);
   --cell-green-ink: #ffffff;
   --cell-red: var(--red);
@@ -28,6 +28,6 @@
 }
 
 html[data-theme="dark"] {
-  --cell-green-hover: #c1e7ce;
-  --cell-green-ink: #182b21;
+  --cell-green-hover: #86dec9;
+  --cell-green-ink: #08231f;
 }

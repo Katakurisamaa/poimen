@@ -7,6 +7,13 @@ import { transitionTheme } from "@/lib/theme-transition";
 type ThemeMode = "light" | "dark";
 
 const STORAGE_KEY = "poimen_theme";
+const THEME_VERSION_KEY = "poimen_theme_v";
+const THEME_VERSION = "celadon-1";
+
+const THEME_BAR_COLORS: Record<ThemeMode, string> = {
+  light: "#e4ece9",
+  dark: "#0c1314",
+};
 
 function applyTheme(theme: ThemeMode) {
   document.documentElement.dataset.theme = theme;
@@ -15,6 +22,15 @@ function applyTheme(theme: ThemeMode) {
   document.body.dataset.theme = theme;
   document.body.style.colorScheme = theme;
   document.body.classList.toggle("dark", theme === "dark");
+  const color = THEME_BAR_COLORS[theme];
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-poimen-theme="true"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.setAttribute("data-poimen-theme", "true");
+    document.head.appendChild(meta);
+  }
+  meta.content = color;
 }
 
 export default function ThemeToggle() {
@@ -48,6 +64,10 @@ export default function ThemeToggle() {
   useEffect(() => {
     let saved: string | null = null;
     try {
+      if (localStorage.getItem(THEME_VERSION_KEY) !== THEME_VERSION) {
+        localStorage.setItem(STORAGE_KEY, "light");
+        localStorage.setItem(THEME_VERSION_KEY, THEME_VERSION);
+      }
       saved = localStorage.getItem(STORAGE_KEY);
     } catch {
       // localStorage may be disabled

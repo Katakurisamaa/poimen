@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, CalendarDays, Church, FileText, Globe, House, ListChecks, LogOut, MoreHorizontal, ShieldCheck, UserRound, Users, Video, X } from "lucide-react";
@@ -25,6 +25,9 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [glide, setGlide] = useState<{ top: number; height: number; visible: boolean }>({ top: 0, height: 0, visible: false });
+  const [glideReady, setGlideReady] = useState(false);
   const open = moreOpen || !!mobileOpen;
   const close = () => { setMoreOpen(false); if (mobileOpen) onToggleMobile?.(); };
   useEffect(() => {
@@ -45,8 +48,43 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
     return () => window.removeEventListener("poimen:uncontacted-count", handler);
   }, []);
 
+  const currentTab = params.get("tab");
+  const measureGlide = useCallback(() => {
+    const navEl = navRef.current;
+    if (!navEl) return;
+    const activeEl = navEl.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!activeEl) {
+      setGlide(prev => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const nextTop = activeEl.offsetTop;
+    const nextHeight = activeEl.offsetHeight;
+    setGlide(prev =>
+      prev.visible && prev.top === nextTop && prev.height === nextHeight
+        ? prev
+        : { top: nextTop, height: nextHeight, visible: true }
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    measureGlide();
+  }, [measureGlide, pathname, currentTab, primary.length, secondary.length, workspace.active]);
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setGlideReady(true));
+    });
+    window.addEventListener("resize", measureGlide);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      window.removeEventListener("resize", measureGlide);
+    };
+  }, [measureGlide]);
+
   if (!workspace.active) return null;
-  const active = (item: NavItem) => isNavigationActive(item, pathname, params.get("tab"));
+  const active = (item: NavItem) => isNavigationActive(item, pathname, currentTab);
   const links = (items: NavItem[], detailed = false) => items.map(item => {
     const Icon = ICONS[item.icon];
     const isAffectation = item.href === "/dashboard/affectation";
@@ -55,17 +93,7 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
       <span>
         {item.label}
         {isAffectation && uncontactedCount > 0 && (
-          <span style={{
-            marginLeft: 8,
-            padding: "1px 7px",
-            borderRadius: 999,
-            background: "#DC2626",
-            color: "#FFFFFF",
-            fontSize: 10,
-            fontWeight: 800,
-            display: "inline-block",
-            boxShadow: "0 2px 6px rgba(220, 38, 38, 0.4)"
-          }}>
+          <span className={styles.navCountBadge}>
             {uncontactedCount}
           </span>
         )}
@@ -90,7 +118,17 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
     <aside className={`${styles.rail} ${styles.ui}`} aria-label="Navigation principale">
       <Link className={styles.brandLink} href={primary[0]?.href || "/dashboard/affectation"} aria-label="Poimén — accueil de votre espace"><PoimenLogo decorative /></Link>
       <div className={styles.railContext}><Church size={17} /><span>{workspace.churchName}</span></div>
-      <nav>
+      <nav ref={navRef} className={styles.railNav} data-glide-active={glide.visible ? "true" : "false"}>
+        <span
+          className={styles.navGlide}
+          data-ready={glideReady ? "true" : "false"}
+          aria-hidden="true"
+          style={{
+            opacity: glide.visible ? 1 : 0,
+            transform: `translateY(${glide.top}px)`,
+            height: `${glide.height}px`,
+          }}
+        />
         {links(primary)}
         {secondary.length > 0 && <><hr className={styles.navDivider} />{links(secondary)}</>}
       </nav>
@@ -110,23 +148,7 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
           <Link key={item.href} href={item.href} className={active(item) && !open ? styles.selected : ""} aria-current={active(item) ? "page" : undefined} style={{ position: "relative" }}>
             <Icon size={21} />
             {isAffectation && uncontactedCount > 0 && (
-              <span style={{
-                position: "absolute",
-                top: 4,
-                right: "22%",
-                background: "#DC2626",
-                color: "#FFFFFF",
-                fontSize: 9,
-                fontWeight: 800,
-                borderRadius: 999,
-                minWidth: 16,
-                height: 16,
-                padding: "0 4px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 2px 6px rgba(220, 38, 38, 0.6)"
-              }}>
+              <span className={styles.mobileCountBadge}>
                 {uncontactedCount}
               </span>
             )}

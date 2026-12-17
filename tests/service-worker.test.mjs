@@ -34,13 +34,13 @@ test('activation deletes obsolete Poimen caches and preserves unrelated caches',
   const deleted = [];
   let claimed = false;
   const handlers = worker({
-    caches: { keys: async () => ['poimen-v1', 'poimen-v2', 'other-app'], delete: async key => deleted.push(key) },
+    caches: { keys: async () => ['poimen-v1', 'poimen-v2', 'poimen-v3', 'other-app'], delete: async key => deleted.push(key) },
     self: { clients: { claim: async () => { claimed = true; } } },
   });
   let done;
   handlers.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(deleted, ['poimen-v1']);
+  assert.deepEqual(deleted, ['poimen-v1', 'poimen-v2']);
   assert.equal(claimed, true);
 });
 

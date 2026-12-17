@@ -12,7 +12,6 @@ function Confirmation({ message, title, confirmLabel, tone, finish }: { message:
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
   return <dialog className={`${styles.dialog} ${styles.ui}`} ref={ref} aria-labelledby="confirmation-title" onCancel={event => { event.preventDefault(); finish(false); }}>
-    <span className={styles.kicker}>CONFIRMATION</span>
     <h2 id="confirmation-title">{title}</h2>
     <p>{message}</p>
     <div className={styles.actions}>

@@ -19,19 +19,34 @@ export default function PwaRegister() {
         return;
       }
       // Enregistrement différé après le chargement complet pour ne pas bloquer le rendu
+      let registration: ServiceWorkerRegistration | null = null;
       const register = () => {
         navigator.serviceWorker
           .register("/sw.js", { scope: "/", updateViaCache: "none" })
+          .then((reg) => {
+            registration = reg;
+            return reg.update();
+          })
           .catch((err) => {
             console.warn("[PWA] Échec de l'enregistrement du Service Worker:", err);
           });
       };
+      const onVisibilityChange = () => {
+        if (document.visibilityState === "visible") {
+          void registration?.update().catch(() => {});
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange);
 
       if (document.readyState === "complete") {
         register();
+        return () => document.removeEventListener("visibilitychange", onVisibilityChange);
       } else {
         window.addEventListener("load", register);
-        return () => window.removeEventListener("load", register);
+        return () => {
+          window.removeEventListener("load", register);
+          document.removeEventListener("visibilitychange", onVisibilityChange);
+        };
       }
     }
   }, []);

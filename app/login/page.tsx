@@ -4,7 +4,7 @@ import PoimenLogo from "@/components/brand/PoimenLogo";
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, MapPin, ShieldCheck, Users, UserRoundCheck } from "lucide-react";
-import { supabase, getSafeUser } from "@/lib/supabase";
+import { supabase, getSafeUser, clearLocalSession } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { adminSignUp, authenticateFamilyLeader } from "@/app/actions/auth";
 import { contextLabel, contextToUserInfo, inferContextType, type UserContextRecord } from "@/lib/auth-contexts";
@@ -41,6 +41,8 @@ export default function LoginPage() {
         }
       } catch (e) {
         console.error("Error checking active session:", e);
+        await clearLocalSession().catch(() => {});
+        setLoading(false);
       }
     };
 

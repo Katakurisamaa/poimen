@@ -14,8 +14,8 @@
   width: min(1160px, 100%);
   min-width: 0;
   margin: 0 auto;
-  padding: clamp(20px, 3.2vw, 36px) clamp(14px, 3vw, 28px) 48px;
-  border-radius: 20px;
+  padding: 4px 0 40px;
+  border-radius: 0;
   background: var(--cell-canvas);
   color: var(--cell-text);
   overflow-wrap: break-word;
@@ -1489,20 +1489,45 @@
 .privacyHint { margin: 16px 2px 0; color: var(--cell-muted); font-size: 13px; line-height: 1.55; }
 .muted { color: var(--cell-muted); font-size: 15px; margin: 6px 0; }
 
-/* ─── Modales (Dialogs) ─── */
+/* ─── Tiroir inspecteur latéral (desktop) & Bottom Sheet (mobile) ─── */
+@keyframes inspectorSlideIn {
+  from { opacity: 0; transform: translateX(36px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes sheetSlideUp {
+  from { opacity: 0; transform: translateY(36px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes inspectorBackdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .dialog {
-  margin: auto;
-  width: min(620px, calc(100% - 24px));
-  max-height: calc(100dvh - 32px);
+  position: fixed;
+  inset: 14px 14px 14px auto;
+  margin: 0;
+  width: min(500px, calc(100vw - 28px));
+  max-width: none;
+  height: calc(100dvh - 28px);
+  max-height: none;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 26px;
-  border: 1px solid var(--cell-line-strong);
+  border: 1px solid var(--cell-line);
   border-radius: 20px;
   color: var(--cell-text);
   background: var(--cell-panel);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-dialog);
 }
-.dialog::backdrop { background: rgba(10, 14, 18, 0.68); backdrop-filter: blur(4px); }
+.dialog[open] {
+  animation: inspectorSlideIn 280ms var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1)) both;
+}
+.dialog::backdrop {
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: inspectorBackdrop 180ms ease both;
+}
 .dialogHeader {
   display: flex;
   align-items: center;
@@ -1702,8 +1727,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pageHeader, .pilotHero { animation: none; }
-  .primaryButton, .secondaryButton, .greenButton, .deleteButton, .cellCard, .actionPill, .waPill, .dangerPill { transition: none; }
+  .pageHeader, .pilotHero, .dialog[open], .dialog::backdrop { animation: none !important; }
+  .primaryButton, .secondaryButton, .greenButton, .deleteButton, .cellCard, .actionPill, .waPill, .dangerPill, .drawerPill, .cellInnerTab, .workbenchRow { transition: none !important; }
 }
 
 /* ─── Responsive Tablette (≤ 960px) ─── */
@@ -1750,7 +1775,17 @@
   .meetingRowButton small { grid-column: 2; grid-row: 1 / 3; }
   .inlineFollowupForm { padding-left: 0; }
   .requestQuickActions button { flex: 1 1 100%; }
-  .dialog { padding: 18px 16px; }
+  .dialog {
+    inset: auto 0 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 90dvh;
+    border-radius: 24px 24px 0 0;
+    padding: 20px 16px max(22px, env(safe-area-inset-bottom));
+  }
+  .dialog[open] {
+    animation: sheetSlideUp 280ms var(--ease-drawer, cubic-bezier(0.32, 0.72, 0, 1)) both;
+  }
   .dialogActions button { flex: 1 1 120px; }
 }
 
@@ -1824,12 +1859,11 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms var(--cell-ease);
+  transition: background-color 150ms var(--cell-ease), transform 140ms var(--cell-ease);
 }
 .workbenchRow:last-child {
   border-bottom: 1px solid var(--cell-line);
 }
-.workbenchRow:hover,
 .workbenchRow:focus-visible {
   background: var(--cell-field);
 }
@@ -1893,20 +1927,12 @@
   color: var(--cell-muted);
   font: 650 13.5px/1.2 var(--font-body), sans-serif;
   cursor: pointer;
-  transition: background-color 150ms var(--cell-ease), color 150ms var(--cell-ease);
-}
-.drawerPill:hover {
-  background: var(--cell-field);
-  color: var(--cell-text);
+  transition: background-color 150ms var(--cell-ease), color 150ms var(--cell-ease), transform 140ms var(--cell-ease);
 }
 .drawerPillActive {
   background: var(--cell-accent-bg);
   color: var(--cell-accent-ink);
   border-color: var(--cell-accent-bg);
-}
-.drawerPillActive:hover {
-  background: var(--cell-accent-bg);
-  color: var(--cell-accent-ink);
 }
 .drawerPillCount {
   min-width: 20px;
@@ -1942,11 +1968,7 @@
   color: var(--cell-muted);
   font: 600 13px/1.2 var(--font-body), sans-serif;
   cursor: pointer;
-  transition: background-color 150ms var(--cell-ease), color 150ms var(--cell-ease), border-color 150ms var(--cell-ease);
-}
-.cellInnerTab:hover {
-  color: var(--cell-text);
-  border-color: var(--cell-line-strong);
+  transition: background-color 150ms var(--cell-ease), color 150ms var(--cell-ease), border-color 150ms var(--cell-ease), transform 140ms var(--cell-ease);
 }
 .cellInnerTabActive {
   background: var(--cell-selected);
@@ -1955,7 +1977,19 @@
   font-weight: 700;
 }
 
+.workbenchRow:active,
+.drawerPill:active,
+.cellInnerTab:active {
+  transform: scale(0.985);
+}
+@media (hover: hover) and (pointer: fine) {
+  .workbenchRow:hover { background: var(--cell-field); }
+  .drawerPill:hover:not(.drawerPillActive) { background: var(--cell-field); color: var(--cell-text); }
+  .cellInnerTab:hover:not(.cellInnerTabActive) { color: var(--cell-text); border-color: var(--cell-line-strong); }
+}
+
 @media (max-width: 640px) {
+  .page { padding: 4px 0 28px; border-radius: 0; }
   .drawerPills { width: 100%; }
   .drawerPill { flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
 }
