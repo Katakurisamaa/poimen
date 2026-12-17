@@ -8,6 +8,7 @@ export type WorkspaceAccess = {
 };
 export type NavItem = {
   label: string;
+  shortLabel?: string;
   href: string;
   icon: "home" | "people" | "followup" | "calendar" | "report" | "team" | "outreach" | "profile" | "admin" | "church" | "book" | "video";
   description: string;
@@ -41,6 +42,7 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
   const isNoe = (access.familyName || "").toUpperCase().includes("NOÉ") || (access.familyName || "").toUpperCase().includes("NOE");
   const meditationItem: NavItem = {
     label: isNoe ? "Méditation" : "Méditation Noé",
+    shortLabel: "Méditation",
     href: "/dashboard/meditation",
     icon: "book",
     description: "Planning hebdomadaire de méditation — Famille de Noé",
@@ -48,9 +50,9 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
 
   if (admin) return {
     primary: [
-      { label: "Écosystème", href: "/dashboard/admin?tab=ecosystem", icon: "admin", description: "Vue d’ensemble de l’organisation" },
+      { label: "Écosystème", shortLabel: "Global", href: "/dashboard/admin?tab=ecosystem", icon: "admin", description: "Vue d’ensemble de l’organisation" },
       { label: "Églises", href: "/dashboard/admin?tab=churches", icon: "church", description: "Gérer les églises" },
-      { label: "Approbations", href: "/dashboard/admin?tab=approvals", icon: "followup", description: "Examiner les demandes" },
+      { label: "Approbations", shortLabel: "Demandes", href: "/dashboard/admin?tab=approvals", icon: "followup", description: "Examiner les demandes" },
     ],
     secondary: [
       { label: "Accès cellules", href: "/dashboard/admin/cellules-access", icon: "team", description: "Désigner les responsables des cellules" },
@@ -82,13 +84,14 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
   const canSeeGuests = integrationLeader;
   const primary: NavItem[] = [];
   const secondary: NavItem[] = [];
-  if (cellules) primary.push({ label: "Cellules de maison", href: "/dashboard/cellules", icon: "team", description: "Demandes, membres et présences" });
+  if (cellules) primary.push({ label: "Cellules de maison", shortLabel: "Cellules", href: "/dashboard/cellules", icon: "team", description: "Demandes, membres et présences" });
 
   // Strict 5-drawer partition for Intégration (zero duplicate routes across drawers)
   if (!access.hasFamily && (integration || counselor)) {
     primary.push({ label: "Accueil", href: "/dashboard", icon: "home", description: "Actions du jour" });
     primary.push({
       label: integrationLeader ? "Invités & Suivi" : "Mon suivi",
+      shortLabel: integrationLeader ? "Invités" : "Suivi",
       href: "/dashboard/affectation",
       icon: "followup",
       description: integrationLeader ? "Suivi, affectations et annuaire" : "Vos contacts et suivis",
@@ -97,6 +100,7 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
     if (integration) {
       primary.push({
         label: integrationLeader ? "Culte & Équipe" : "Culte",
+        shortLabel: "Culte",
         href: "/dashboard/planning-integration",
         icon: "calendar",
         description: integrationLeader ? "Planning, positions, équipe et visio" : "Planning, positions et visio",

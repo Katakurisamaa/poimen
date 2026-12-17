@@ -17,9 +17,10 @@ import {
 interface ReportingTemplateProps {
   data: FddReportingData;
   containerRef?: React.RefObject<HTMLDivElement | null>;
+  id?: string;
 }
 
-export default function ReportingTemplate({ data, containerRef }: ReportingTemplateProps) {
+export default function ReportingTemplate({ data, containerRef, id }: ReportingTemplateProps) {
   const metrics = computeReportingMetrics(data);
 
   const formatPct = (val: number) => {
@@ -49,8 +50,9 @@ export default function ReportingTemplate({ data, containerRef }: ReportingTempl
   return (
     <div
       ref={containerRef as any}
-      id="reporting-print-container"
+      id={id || "reporting-print-container"}
       className="reporting-print-document"
+      data-theme="light"
       style={{
         width: 820,
         backgroundColor: "#ffffff",

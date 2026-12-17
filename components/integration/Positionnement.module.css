@@ -866,10 +866,11 @@
   transform-origin: top left;
 }
 
-/* ── Print Document Container ── */
+/* ── Print Document Container (always crisp light paper, immune to dark mode) ── */
 .previewViewport :global(.positionnement-print-document) {
   background-color: #ffffff !important;
-  color: var(--cream) !important;
+  color: #0f172a !important;
+  -webkit-text-fill-color: currentColor;
 }
 
 /* ═════════════════════════════════════════════════════════════

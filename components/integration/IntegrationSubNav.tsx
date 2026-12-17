@@ -11,9 +11,9 @@ export type IntegrationDrawerGroup = "operations" | "reports";
 export default function IntegrationSubNav({ group }: { group?: IntegrationDrawerGroup }) {
   const pathname = usePathname();
   const workspace = useWorkspace();
-  const role = workspace.role.toLowerCase().trim();
-  const isLeader = ["integration_responsable", "integration_second"].includes(role);
-  const isIntegration = !workspace.hasFamily && (role.startsWith("integration_") || role === "conseiller" || workspace.isConseiller);
+  const role = workspace.role.toLowerCase().trim().replaceAll("_", " ");
+  const isLeader = ["integration responsable", "integration second", "super admin", "admin"].includes(role);
+  const isIntegration = !workspace.hasFamily && (role.startsWith("integration ") || role === "conseiller" || workspace.isConseiller);
 
   if (!isIntegration) return null;
 

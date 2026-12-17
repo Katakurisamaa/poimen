@@ -351,8 +351,8 @@ export default function CrCallCenterFddModal({
     notify("Génération du document PDF en cours…");
 
     try {
-      const isDark = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
-      const bgColor = isDark ? "#261c21" : "#ffffff";
+      // Export always uses self-contained light porcelain paper for consistent readability & printing
+      const bgColor = "#ffffff";
 
       if (typeof document !== "undefined" && (document as any).fonts?.ready) {
         await (document as any).fonts.ready;
@@ -364,6 +364,10 @@ export default function CrCallCenterFddModal({
         cacheBust: true,
         skipFonts: true,
         fontEmbedCSS: "",
+        style: {
+          opacity: "1",
+          visibility: "visible",
+        },
       });
 
       const pdf = new jsPDF({
@@ -382,10 +386,54 @@ export default function CrCallCenterFddModal({
       const pdfWidth = 210;
       const pdfHeight = 297;
       const margin = 8;
-      const contentWidth = pdfWidth - (margin * 2);
-      const imgHeight = (img.height * contentWidth) / img.width;
+      const availWidth = pdfWidth - margin * 2;
+      const availHeight = pdfHeight - margin * 2;
 
-      pdf.addImage(img, "PNG", margin, margin, contentWidth, Math.min(imgHeight, pdfHeight - (margin * 2)));
+      const printWidth = availWidth;
+      const printHeight = (img.height * printWidth) / img.width;
+
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(0, 0, pdfWidth, pdfHeight, "F");
+
+      if (printHeight <= availHeight) {
+        const topOffset = margin + (availHeight - printHeight) / 2;
+        pdf.addImage(dataUrl, "PNG", margin, topOffset, printWidth, printHeight, undefined, "NONE");
+      } else {
+        const scale = availHeight / printHeight;
+        if (scale >= 0.85) {
+          const scaledH = availHeight;
+          const scaledW = printWidth * scale;
+          const leftOffset = margin + (availWidth - scaledW) / 2;
+          pdf.addImage(dataUrl, "PNG", leftOffset, margin, scaledW, scaledH, undefined, "NONE");
+        } else {
+          // Precise canvas-based slicing for multi-page documents (no squashing or overlap)
+          const pageHeightPx = Math.floor((img.width * availHeight) / printWidth);
+          let renderedHeight = 0;
+          let pageIdx = 0;
+
+          while (renderedHeight < img.height) {
+            if (pageIdx > 0) {
+              pdf.addPage();
+              pdf.setFillColor(255, 255, 255);
+              pdf.rect(0, 0, pdfWidth, pdfHeight, "F");
+            }
+            const sliceHeightPx = Math.min(pageHeightPx, img.height - renderedHeight);
+            const sliceCanvas = document.createElement("canvas");
+            sliceCanvas.width = img.width;
+            sliceCanvas.height = sliceHeightPx;
+            const ctx = sliceCanvas.getContext("2d");
+            if (ctx) {
+              ctx.drawImage(img, 0, renderedHeight, img.width, sliceHeightPx, 0, 0, img.width, sliceHeightPx);
+              const sliceData = sliceCanvas.toDataURL("image/png");
+              const sliceMmHeight = (sliceHeightPx * printWidth) / img.width;
+              pdf.addImage(sliceData, "PNG", margin, margin, printWidth, sliceMmHeight, undefined, "NONE");
+            }
+            renderedHeight += sliceHeightPx;
+            pageIdx++;
+          }
+        }
+      }
+
       pdf.save(`CR_Call_Center_${family.replace(/\s+/g, "_")}_${selectedDate}.pdf`);
       notify("Document PDF généré avec succès.");
     } catch (err) {
@@ -664,18 +712,20 @@ export default function CrCallCenterFddModal({
           </main>
         </div>
 
-        {/* ── CANONICAL OFFSCREEN A4 EXPORT (Pure HTML without inputs, exactly matching CrCallCenterModal) ── */}
+        {/* ── CANONICAL OFFSCREEN A4 EXPORT (Pure HTML without inputs, porcelain light paper, immune to dark mode) ── */}
         <div
           style={{
             position: "fixed",
-            left: 0,
+            left: -9999,
             top: 0,
             width: 800,
             zIndex: -9999,
-            opacity: 0,
+            opacity: 1,
+            visibility: "visible",
             pointerEvents: "none",
             overflow: "visible",
           }}
+          data-theme="light"
           aria-hidden="true"
         >
           <article ref={exportSheetRef} className={`${styles.sheet} ${styles.exportSheet}`}>

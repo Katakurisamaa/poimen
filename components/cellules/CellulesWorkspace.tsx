@@ -487,7 +487,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
     try {
       setQrUrl(url);
       setQrMeta(meta);
-      setQrCode(await QRCode.toDataURL(url, { width: 420, margin: 2, color: { dark: "#191915", light: "#fffdf7" } }));
+      setQrCode(await QRCode.toDataURL(url, { width: 420, margin: 2, color: { dark: "#122422", light: "#ffffff" } }));
       setQrTitle(title);
     } catch { notify("Le QR code n’a pas pu être créé."); }
   };

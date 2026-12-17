@@ -144,19 +144,28 @@ function Navigation({ mobileOpen, onToggleMobile }: Props) {
       {primary.map(item => {
         const Icon = ICONS[item.icon];
         const isAffectation = item.href === "/dashboard/affectation";
+        const mobileLabel = item.shortLabel || item.label;
         return (
-          <Link key={item.href} href={item.href} className={active(item) && !open ? styles.selected : ""} aria-current={active(item) ? "page" : undefined} style={{ position: "relative" }}>
-            <Icon size={21} />
+          <Link
+            key={item.href}
+            href={item.href}
+            className={active(item) && !open ? styles.selected : ""}
+            aria-current={active(item) ? "page" : undefined}
+            aria-label={item.label}
+            title={item.label}
+            style={{ position: "relative" }}
+          >
+            <Icon size={20} aria-hidden="true" />
             {isAffectation && uncontactedCount > 0 && (
-              <span className={styles.mobileCountBadge}>
+              <span className={styles.mobileCountBadge} aria-label={`${uncontactedCount} à contacter`}>
                 {uncontactedCount}
               </span>
             )}
-            <span>{item.label}</span>
+            <span className={styles.bottomNavLabel}>{mobileLabel}</span>
           </Link>
         );
       })}
-      <button type="button" className={open || secondary.some(active) || (!hasProfileInNav && isProfileActive) ? styles.selected : ""} aria-label="Plus de rubriques" aria-haspopup="dialog" aria-expanded={open} onClick={() => setMoreOpen(true)}><MoreHorizontal size={22} /><span>Plus</span></button>
+      <button type="button" className={open || secondary.some(active) || (!hasProfileInNav && isProfileActive) ? styles.selected : ""} aria-label="Plus de rubriques" aria-haspopup="dialog" aria-expanded={open} onClick={() => setMoreOpen(true)}><MoreHorizontal size={20} aria-hidden="true" /><span className={styles.bottomNavLabel}>Plus</span></button>
     </nav>
     <dialog ref={dialogRef} className={`${styles.menuDialog} ${styles.ui}`} aria-labelledby="more-title" onCancel={event => { event.preventDefault(); close(); }}>
       <PoimenLogo />

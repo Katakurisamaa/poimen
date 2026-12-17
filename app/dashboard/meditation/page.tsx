@@ -447,6 +447,11 @@ export default function MeditationPage() {
       const availW = pdfWidth - margin * 2;
       const availH = pdfHeight - margin * 2;
 
+      // Match the PDF page backdrop to the poster's own chosen style (immune to app light/dark theme)
+      const isParchment = plan.theme_style === "parchment";
+      pdf.setFillColor(isParchment ? 250 : 7, isParchment ? 247 : 25, isParchment ? 240 : 42);
+      pdf.rect(0, 0, pdfWidth, pdfHeight, "F");
+
       const img = new (window as any).Image();
       img.src = dataUrl;
       await new Promise<void>((resolve, reject) => {

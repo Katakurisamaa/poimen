@@ -135,12 +135,15 @@ async function assertCanManageIntegrationTeam(churchId: string) {
     return { ok: true, user };
   }
 
+  const normalizeRole = (value?: string | null) => (value || "").toLowerCase().trim().replaceAll("_", " ");
+  const isLeaderRole = (value?: string | null) => ["integration responsable", "integration second"].includes(normalizeRole(value));
+
   // Contexts are authoritative, including revocations and demotions.
   const { data: memberships, error: membershipError } = await serverSupabase.from("user_contexts")
     .select("role, active").eq("user_id", user.id).eq("church_id", churchId).eq("context_type", "integration");
   if (membershipError) return { ok: false, error: "Vérification des droits impossible." };
   if (memberships?.length) {
-    return memberships.some(m => m.active && ["integration_responsable", "integration_second"].includes(m.role))
+    return memberships.some(m => m.active && isLeaderRole(m.role))
       ? { ok: true, user }
       : { ok: false, error: "Accès de gestion désactivé ou insuffisant." };
   }
@@ -152,23 +155,19 @@ async function assertCanManageIntegrationTeam(churchId: string) {
     .eq("active", true)
     .maybeSingle();
 
-  const role = profile?.role?.toLowerCase().trim();
-  if ((role === "integration_responsable" || role === "integration_second") && profile?.church_id === churchId) {
+  if (isLeaderRole(profile?.role) && profile?.church_id === churchId) {
     return { ok: true, user };
   }
 
-  const { data: context } = await serverSupabase
-    .from("user_contexts")
-    .select("role, church_id")
-    .eq("user_id", user.id)
-    .eq("church_id", churchId)
-    .eq("context_type", "integration")
-    .eq("active", true)
-    .in("role", ["integration_responsable", "integration_second"])
-    .maybeSingle();
-
-  if (context) {
-    return { ok: true, user };
+  if (cleanEmail) {
+    const { data: churchRow } = await serverSupabase
+      .from("churches")
+      .select("integration_email")
+      .eq("id", churchId)
+      .maybeSingle();
+    if (churchRow?.integration_email?.toLowerCase().trim() === cleanEmail) {
+      return { ok: true, user };
+    }
   }
 
   return { ok: false, error: "Non autorise. Gestion reservee aux responsables integration." };
@@ -188,11 +187,17 @@ async function assertCanReadIntegrationTeam(churchId: string) {
     return { ok: true, user };
   }
 
+  const normalizeRole = (value?: string | null) => (value || "").toLowerCase().trim().replaceAll("_", " ");
+  const isIntegrationMemberRole = (value?: string | null) => {
+    const r = normalizeRole(value);
+    return r === "integration responsable" || r === "integration second" || r === "integration conseiller" || r === "conseiller";
+  };
+
   const { data: memberships, error: membershipError } = await serverSupabase.from("user_contexts")
     .select("role, active").eq("user_id", user.id).eq("church_id", churchId).eq("context_type", "integration");
   if (membershipError) return { ok: false, error: "Vérification des droits impossible." };
   if (memberships?.length) {
-    return memberships.some(m => m.active && ["integration_responsable", "integration_second", "integration_conseiller"].includes(m.role))
+    return memberships.some(m => m.active && isIntegrationMemberRole(m.role))
       ? { ok: true, user }
       : { ok: false, error: "Accès désactivé." };
   }
@@ -204,22 +209,19 @@ async function assertCanReadIntegrationTeam(churchId: string) {
     .eq("active", true)
     .maybeSingle();
 
-  const role = profile?.role?.toLowerCase().trim();
-  if (role && (role.startsWith("integration_") || role === "conseiller") && profile?.church_id === churchId) {
+  if (isIntegrationMemberRole(profile?.role) && profile?.church_id === churchId) {
     return { ok: true, user };
   }
 
-  const { data: context } = await serverSupabase
-    .from("user_contexts")
-    .select("role, church_id")
-    .eq("user_id", user.id)
-    .eq("church_id", churchId)
-    .eq("context_type", "integration")
-    .eq("active", true)
-    .maybeSingle();
-
-  if (context) {
-    return { ok: true, user };
+  if (cleanEmail) {
+    const { data: churchRow } = await serverSupabase
+      .from("churches")
+      .select("integration_email")
+      .eq("id", churchId)
+      .maybeSingle();
+    if (churchRow?.integration_email?.toLowerCase().trim() === cleanEmail) {
+      return { ok: true, user };
+    }
   }
 
   return { ok: false, error: "Non autorise." };
@@ -329,7 +331,7 @@ export async function listIntegrationTeam(churchId: string) {
       id: context.user_id,
       contextId: context.id,
       email: context.email || profile?.email || "",
-      name: context.display_name || profile?.display_name || context.email,
+      name: (context.display_name || profile?.display_name || context.email || "Conseiller").trim(),
       phone: profile?.phone || (context.metadata as any)?.phone || "",
       role: context.role === "integration_responsable" ? "Responsable" : context.role === "integration_second" ? "Second" : "Conseiller",
       roleKey: context.role,

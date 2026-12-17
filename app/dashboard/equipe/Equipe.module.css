@@ -1,7 +1,8 @@
 .page { display: grid; gap: 20px; min-width: 0; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .state { display: flex; align-items: center; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-solid); color: var(--muted); font-size: 15px; flex-wrap: wrap; }
-.state [role="alert"] { color: var(--red); }
+.state [role="alert"] { color: var(--red); margin: 0; }
+.errorDetail { flex: 1 1 100%; font-size: 13px; color: var(--muted); margin: 0; }
 .workload { padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-solid); }
 .workload h2, .listTitle { color: var(--cream); font-size: 16px; }
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; margin-top: 10px; }
@@ -9,6 +10,35 @@
 .metrics dt { font-size: 14px; font-weight: 650; color: var(--cream); }
 .metrics dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
 .metrics .metricDetail { grid-column: 1/-1; color: var(--muted); font-size: 12px; font-weight: 400; }
+.tableWrap { overflow-x: auto; }
+.teamTable { width: 100%; border-collapse: collapse; min-width: 500px; }
+@media (max-width: 700px) {
+  .tableWrap { overflow: visible; }
+  .teamTable { display: block; width: 100%; min-width: 0; }
+  .teamTable thead {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .teamTable tbody { display: block; padding: 0 14px; }
+  .teamTable tbody tr {
+    display: block; margin: 12px 0; padding: 10px 14px;
+    border: 1px solid var(--border); border-radius: 14px;
+    background: var(--surface-solid);
+  }
+  .teamTable tbody td {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-width: 0; padding: 9px 0 !important; border-bottom: 1px solid var(--border);
+    font-size: 13px !important; text-align: right !important;
+  }
+  .teamTable tbody td::before {
+    content: attr(data-label); flex: 0 0 34%; color: var(--muted);
+    font-size: 12px; font-weight: 600;
+    text-align: left;
+  }
+  .teamTable tbody td:first-child { justify-content: flex-start; }
+  .teamTable tbody td:first-child > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .teamTable tbody td:last-child { justify-content: flex-end; border-bottom: 0; }
+}
 @media (max-width: 640px) {
   .page { gap: 16px; }
   .metrics { grid-template-columns: minmax(0, 1fr); }

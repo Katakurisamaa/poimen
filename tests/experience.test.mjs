@@ -199,3 +199,49 @@ test('fast check-in preserves mobile responsiveness without letter-wrapping name
   assert.match(css, /\.culteGroup\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*1fr\)/);
 });
 
+test('mobile footbar labels remain concise and dedicated across all workspaces', () => {
+  const cases = [
+    { role: 'super_admin', hasFamily: false, isSuperAdmin: true },
+    { role: 'integration_responsable', hasFamily: false },
+    { role: 'integration_second', hasFamily: false },
+    { role: 'integration_conseiller', hasFamily: false },
+    { role: 'responsable_cellules', hasFamily: false, isCellules: true },
+    { role: 'pilote_cellules', hasFamily: false, isCellules: true },
+    { role: 'berger', hasFamily: true, familyName: 'Famille de Noé' },
+  ];
+  for (const access of cases) {
+    const { primary } = getNavigation(access);
+    for (const item of primary) {
+      const mobileLabel = item.shortLabel || item.label;
+      assert.ok(mobileLabel.length <= 12, `mobile label "${mobileLabel}" too long for ${access.role}`);
+    }
+  }
+  const sidebarTsx = fs.readFileSync(new URL('../components/layout/Sidebar.tsx', import.meta.url), 'utf8');
+  assert.match(sidebarTsx, /styles\.bottomNavLabel/);
+});
+
+test('downloadable PDF/PNG documents stay isolated from app dark mode', () => {
+  const posCss = fs.readFileSync(new URL('../components/integration/Positionnement.module.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(posCss, /\.positionnement-print-document\)\s*\{[^}]*color:\s*var\(--cream\)/);
+
+  const crCss = fs.readFileSync(new URL('../components/experience/CrCallCenterModal.module.css', import.meta.url), 'utf8');
+  assert.match(crCss, /\.exportSheet[\s\S]*--cr-paper:\s*#ffffff/);
+  assert.match(crCss, /\.exportSheet[\s\S]*--cr-ink:\s*#122422/);
+
+  const crFddCss = fs.readFileSync(new URL('../components/experience/CrCallCenterFddModal.module.css', import.meta.url), 'utf8');
+  assert.match(crFddCss, /\.exportSheet[\s\S]*--cr-paper:\s*#ffffff/);
+
+  const crTsx = fs.readFileSync(new URL('../components/experience/CrCallCenterModal.tsx', import.meta.url), 'utf8');
+  assert.ok(!crTsx.includes('#261c21'));
+  const crFddTsx = fs.readFileSync(new URL('../components/experience/CrCallCenterFddModal.tsx', import.meta.url), 'utf8');
+  assert.ok(!crFddTsx.includes('#261c21'));
+
+  const globalsCss = fs.readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(globalsCss, /\.planning-print-document \*[\s\S]*-webkit-text-fill-color:\s*currentColor/);
+
+  const equipeTsx = fs.readFileSync(new URL('../app/dashboard/equipe/page.tsx', import.meta.url), 'utf8');
+  assert.match(equipeTsx, /getSafeSession/);
+  assert.match(equipeTsx, /refreshSession/);
+  assert.ok((equipeTsx.match(/<IntegrationSubNav/g) || []).length >= 3);
+});
+

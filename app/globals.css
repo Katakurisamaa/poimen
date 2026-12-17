@@ -4335,12 +4335,12 @@ body .modal-overlay :is(.custom-modal, .arch-card) :is(.label, .form-label) {
 }
 
 @media screen {
-  .page-content :not(#reporting-print-container *):not(#planning-export-container *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *)[style*="background: rgba(10,"],
-  .page-content :not(#reporting-print-container *):not(#planning-export-container *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *)[style*="background:rgba(10,"],
-  .page-content :not(#reporting-print-container *):not(#planning-export-container *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *)[style*="background: rgba(8,"],
-  .page-content :not(#reporting-print-container *):not(#planning-export-container *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *)[style*="background:rgba(8,"],
-  .page-content :not(#reporting-print-container *):not(#planning-export-container *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *)[style*="background: rgba(0, 0, 0"],
-  .page-content :not(#reporting-print-container *):not(#planning-export-container *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *)[style*="background:rgba(0,0,0"],
+  .page-content :not(#reporting-print-container *):not(#reporting-export-container *):not(.reporting-print-document *):not(#planning-export-container *):not(.planning-print-document *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *):not(#positionnement-export-container *):not(#positionnement-preview-container *):not(.positionnement-print-document *)[style*="background: rgba(10,"],
+  .page-content :not(#reporting-print-container *):not(#reporting-export-container *):not(.reporting-print-document *):not(#planning-export-container *):not(.planning-print-document *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *):not(#positionnement-export-container *):not(#positionnement-preview-container *):not(.positionnement-print-document *)[style*="background:rgba(10,"],
+  .page-content :not(#reporting-print-container *):not(#reporting-export-container *):not(.reporting-print-document *):not(#planning-export-container *):not(.planning-print-document *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *):not(#positionnement-export-container *):not(#positionnement-preview-container *):not(.positionnement-print-document *)[style*="background: rgba(8,"],
+  .page-content :not(#reporting-print-container *):not(#reporting-export-container *):not(.reporting-print-document *):not(#planning-export-container *):not(.planning-print-document *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *):not(#positionnement-export-container *):not(#positionnement-preview-container *):not(.positionnement-print-document *)[style*="background:rgba(8,"],
+  .page-content :not(#reporting-print-container *):not(#reporting-export-container *):not(.reporting-print-document *):not(#planning-export-container *):not(.planning-print-document *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *):not(#positionnement-export-container *):not(#positionnement-preview-container *):not(.positionnement-print-document *)[style*="background: rgba(0, 0, 0"],
+  .page-content :not(#reporting-print-container *):not(#reporting-export-container *):not(.reporting-print-document *):not(#planning-export-container *):not(.planning-print-document *):not(#meditation-poster-container *):not(#positionnement-integration-print-container *):not(#positionnement-export-container *):not(#positionnement-preview-container *):not(.positionnement-print-document *)[style*="background:rgba(0,0,0"],
   .page-content [style*="background: rgba(255,255,255,0.0"],
   .page-content [style*="background: rgba(255, 255, 255, 0.0"],
   .modal-overlay .custom-modal [style*="background: rgba(10,"],
@@ -4842,128 +4842,134 @@ body:not([data-theme="dark"]) .activity-period-picker .input-minimal {
    ========================================================================== */
 
 #reporting-print-container,
+#reporting-export-container,
 .reporting-print-document,
 html[data-theme="dark"] #reporting-print-container,
+html[data-theme="dark"] #reporting-export-container,
 body[data-theme="dark"] #reporting-print-container,
+body[data-theme="dark"] #reporting-export-container,
 body.dark #reporting-print-container,
+body.dark #reporting-export-container,
 html[data-theme="dark"] .reporting-print-document,
 body[data-theme="dark"] .reporting-print-document,
 body.dark .reporting-print-document {
-  background: radial-gradient(ellipse at 85% 0%, rgba(139,92,246,0.06) 0%, transparent 50%), radial-gradient(ellipse at 15% 0%, color-mix(in srgb, var(--accent) 4%, transparent) 0%, transparent 45%), #ffffff !important;
+  background: radial-gradient(ellipse at 85% 0%, rgba(139,92,246,0.06) 0%, transparent 50%), radial-gradient(ellipse at 15% 0%, rgba(14, 98, 87, 0.05) 0%, transparent 45%), #ffffff !important;
   background-color: #ffffff !important;
   color: #0f172a !important;
-  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.45) !important;
-  border: 1px solid rgba(221, 223, 224, 0.25) !important;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.22) !important;
+  border: 1px solid rgba(221, 223, 224, 0.35) !important;
+}
+
+.reporting-print-document * {
+  -webkit-text-fill-color: currentColor;
 }
 
 /* Header typography inside the report document */
-#reporting-print-container h1,
-#reporting-print-container .reporting-title-text,
-html[data-theme="dark"] #reporting-print-container h1,
-html[data-theme="dark"] #reporting-print-container .reporting-title-text,
-body[data-theme="dark"] #reporting-print-container h1,
-body[data-theme="dark"] #reporting-print-container .reporting-title-text {
+.reporting-print-document h1,
+.reporting-print-document .reporting-title-text,
+html[data-theme="dark"] .reporting-print-document h1,
+html[data-theme="dark"] .reporting-print-document .reporting-title-text,
+body[data-theme="dark"] .reporting-print-document h1,
+body[data-theme="dark"] .reporting-print-document .reporting-title-text {
   color: #0c0d22 !important;
   -webkit-text-fill-color: #0c0d22 !important;
   background: none !important;
   text-shadow: none !important;
 }
 
-#reporting-print-container .reporting-family-name,
-html[data-theme="dark"] #reporting-print-container .reporting-family-name,
-body[data-theme="dark"] #reporting-print-container .reporting-family-name {
+.reporting-print-document .reporting-family-name,
+html[data-theme="dark"] .reporting-print-document .reporting-family-name,
+body[data-theme="dark"] .reporting-print-document .reporting-family-name {
   color: #0c0d22 !important;
   -webkit-text-fill-color: #0c0d22 !important;
 }
 
-#reporting-print-container .reporting-berger-name,
-html[data-theme="dark"] #reporting-print-container .reporting-berger-name,
-body[data-theme="dark"] #reporting-print-container .reporting-berger-name {
+.reporting-print-document .reporting-berger-name,
+html[data-theme="dark"] .reporting-print-document .reporting-berger-name,
+body[data-theme="dark"] .reporting-print-document .reporting-berger-name {
   color: #334155 !important;
   -webkit-text-fill-color: #334155 !important;
 }
 
-#reporting-print-container .reporting-tagline,
-html[data-theme="dark"] #reporting-print-container .reporting-tagline,
-body[data-theme="dark"] #reporting-print-container .reporting-tagline {
-  color: #64748b !important;
-  -webkit-text-fill-color: #64748b !important;
+.reporting-print-document .reporting-tagline,
+html[data-theme="dark"] .reporting-print-document .reporting-tagline,
+body[data-theme="dark"] .reporting-print-document .reporting-tagline {
+  color: #0c1527 !important;
+  -webkit-text-fill-color: #0c1527 !important;
 }
 
 /* Card bodies & tables inside the print container */
-#reporting-print-container .reporting-card-white,
-html[data-theme="dark"] #reporting-print-container .reporting-card-white,
-body[data-theme="dark"] #reporting-print-container .reporting-card-white {
+.reporting-print-document .reporting-card-white,
+html[data-theme="dark"] .reporting-print-document .reporting-card-white,
+body[data-theme="dark"] .reporting-print-document .reporting-card-white {
   background-color: #ffffff !important;
   background: #ffffff !important;
 }
 
-#reporting-print-container .reporting-legend-text,
-html[data-theme="dark"] #reporting-print-container .reporting-legend-text,
-body[data-theme="dark"] #reporting-print-container .reporting-legend-text {
+.reporting-print-document .reporting-legend-text,
+html[data-theme="dark"] .reporting-print-document .reporting-legend-text,
+body[data-theme="dark"] .reporting-print-document .reporting-legend-text {
   color: #1e293b !important;
   -webkit-text-fill-color: #1e293b !important;
 }
 
-#reporting-print-container .reporting-gender-num,
-html[data-theme="dark"] #reporting-print-container .reporting-gender-num,
-body[data-theme="dark"] #reporting-print-container .reporting-gender-num {
+.reporting-print-document .reporting-gender-num,
+html[data-theme="dark"] .reporting-print-document .reporting-gender-num,
+body[data-theme="dark"] .reporting-print-document .reporting-gender-num {
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
 }
 
-#reporting-print-container .reporting-points-cles,
-html[data-theme="dark"] #reporting-print-container .reporting-points-cles,
-body[data-theme="dark"] #reporting-print-container .reporting-points-cles {
+.reporting-print-document .reporting-points-cles,
+html[data-theme="dark"] .reporting-print-document .reporting-points-cles,
+body[data-theme="dark"] .reporting-print-document .reporting-points-cles {
   background-color: #f8fafc !important;
   background: #f8fafc !important;
   color: #1e293b !important;
 }
 
-#reporting-print-container .reporting-points-cles span,
-html[data-theme="dark"] #reporting-print-container .reporting-points-cles span,
-body[data-theme="dark"] #reporting-print-container .reporting-points-cles span {
+.reporting-print-document .reporting-points-cles span,
+html[data-theme="dark"] .reporting-print-document .reporting-points-cles span,
+body[data-theme="dark"] .reporting-print-document .reporting-points-cles span {
   color: #1e293b !important;
   -webkit-text-fill-color: #1e293b !important;
 }
 
 /* Ensure all table cells and numbers remain pitch-dark and high-contrast in both light & dark mode */
-#reporting-print-container table td,
-#reporting-print-container table th,
 .reporting-print-document table td,
 .reporting-print-document table th,
-html[data-theme="dark"] #reporting-print-container table td,
-html[data-theme="dark"] #reporting-print-container table th,
-body[data-theme="dark"] #reporting-print-container table td,
-body[data-theme="dark"] #reporting-print-container table th,
-body.dark #reporting-print-container table td,
-body.dark #reporting-print-container table th {
+html[data-theme="dark"] .reporting-print-document table td,
+html[data-theme="dark"] .reporting-print-document table th,
+body[data-theme="dark"] .reporting-print-document table td,
+body[data-theme="dark"] .reporting-print-document table th,
+body.dark .reporting-print-document table td,
+body.dark .reporting-print-document table th {
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
 }
 
-#reporting-print-container table tr td:first-child,
-html[data-theme="dark"] #reporting-print-container table tr td:first-child,
-body[data-theme="dark"] #reporting-print-container table tr td:first-child {
+.reporting-print-document table tr td:first-child,
+html[data-theme="dark"] .reporting-print-document table tr td:first-child,
+body[data-theme="dark"] .reporting-print-document table tr td:first-child {
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
   font-weight: 600 !important;
 }
 
-#reporting-print-container table tr td:nth-child(2),
-html[data-theme="dark"] #reporting-print-container table tr td:nth-child(2),
-body[data-theme="dark"] #reporting-print-container table tr td:nth-child(2) {
+.reporting-print-document table tr td:nth-child(2),
+html[data-theme="dark"] .reporting-print-document table tr td:nth-child(2),
+body[data-theme="dark"] .reporting-print-document table tr td:nth-child(2) {
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
   font-weight: 800 !important;
 }
 
-#reporting-print-container table tr td:nth-child(3),
-html[data-theme="dark"] #reporting-print-container table tr td:nth-child(3),
-body[data-theme="dark"] #reporting-print-container table tr td:nth-child(3),
-#reporting-print-container table tr td:nth-child(4),
-html[data-theme="dark"] #reporting-print-container table tr td:nth-child(4),
-body[data-theme="dark"] #reporting-print-container table tr td:nth-child(4) {
+.reporting-print-document table tr td:nth-child(3),
+html[data-theme="dark"] .reporting-print-document table tr td:nth-child(3),
+body[data-theme="dark"] .reporting-print-document table tr td:nth-child(3),
+.reporting-print-document table tr td:nth-child(4),
+html[data-theme="dark"] .reporting-print-document table tr td:nth-child(4),
+body[data-theme="dark"] .reporting-print-document table tr td:nth-child(4) {
   color: #1e293b !important;
   -webkit-text-fill-color: #1e293b !important;
   font-weight: 700 !important;
@@ -4985,6 +4991,7 @@ body[data-theme="dark"] #reporting-print-container table tr td:nth-child(4) {
   box-sizing: border-box !important;
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
+  -webkit-text-fill-color: currentColor !important;
 }
 
 #planning-export-container,
@@ -5001,7 +5008,6 @@ body.dark #planning-preview-container,
 body.dark .planning-print-document {
   background-color: #ffffff !important;
   color: #0f172a !important;
-  -webkit-text-fill-color: #0f172a !important;
 }
 
 /* Document Title (h1) immunity against dark mode */
@@ -5021,7 +5027,6 @@ body.dark #planning-preview-container h1,
 body.dark .planning-print-document h1,
 body.dark .planning-doc-title {
   color: #0f172a !important;
-  -webkit-text-fill-color: #0f172a !important;
   background: none !important;
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;
   font-weight: 900 !important;
@@ -5032,13 +5037,11 @@ body.dark .planning-doc-title {
 .planning-kicker,
 html[data-theme="dark"] .planning-kicker {
   color: #475569 !important;
-  -webkit-text-fill-color: #475569 !important;
 }
 
 .planning-subtitle,
 html[data-theme="dark"] .planning-subtitle {
   color: #64748b !important;
-  -webkit-text-fill-color: #64748b !important;
 }
 
 /* Period month badge */
@@ -5053,14 +5056,12 @@ body.dark .planning-month-badge {
 html[data-theme="dark"] .planning-month-badge div,
 body.dark .planning-month-badge div {
   color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
 }
 
 .planning-month-badge-kicker,
 html[data-theme="dark"] .planning-month-badge-kicker,
 body.dark .planning-month-badge-kicker {
   color: #fbbf24 !important;
-  -webkit-text-fill-color: #fbbf24 !important;
 }
 
 html[data-theme] #planning-export-container table,
@@ -5076,7 +5077,6 @@ html[data-theme] #planning-integration-print-container td,
 html[data-theme] #planning-preview-container td,
 html[data-theme] .planning-print-document td {
   color: #0f172a !important;
-  -webkit-text-fill-color: #0f172a !important;
 }
 
 html[data-theme] #planning-export-container th,
@@ -5085,7 +5085,6 @@ html[data-theme] #planning-preview-container th,
 html[data-theme] .planning-print-document th {
   background-color: #0f172a !important;
   color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
 }
 
 html[data-theme] #planning-export-container thead div,
@@ -5093,7 +5092,6 @@ html[data-theme] #planning-integration-print-container thead div,
 html[data-theme] #planning-preview-container thead div,
 html[data-theme] .planning-print-document thead div {
   color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
 }
 
 html[data-theme] #planning-export-container thead div[style*="color: #fbbf24"],
@@ -5101,7 +5099,6 @@ html[data-theme] #planning-integration-print-container thead div[style*="color: 
 html[data-theme] #planning-preview-container thead div[style*="color: #fbbf24"],
 html[data-theme] .planning-print-document thead div[style*="color: #fbbf24"] {
   color: #fbbf24 !important;
-  -webkit-text-fill-color: #fbbf24 !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -5394,8 +5391,23 @@ html[data-theme="light"] #meditation-poster-container[data-poster-theme="obsidia
    POSITIONNEMENT INTEGRATION PRINT & PREVIEW DOCUMENT (LIGHT THEME INTEGRITY)
    ══════════════════════════════════════════════════════════════════════════ */
 #positionnement-integration-print-container,
+#positionnement-preview-container,
+#positionnement-export-container,
+.positionnement-print-document,
+.positionnement-print-document * {
+  box-sizing: border-box !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+#positionnement-integration-print-container,
+#positionnement-preview-container,
+#positionnement-export-container,
 .positionnement-print-document,
 html[data-theme="dark"] #positionnement-integration-print-container,
+html[data-theme="dark"] #positionnement-preview-container,
+html[data-theme="dark"] #positionnement-export-container,
 body[data-theme="dark"] #positionnement-integration-print-container,
 body.dark #positionnement-integration-print-container,
 html[data-theme="dark"] .positionnement-print-document,
@@ -5405,54 +5417,44 @@ body.dark .positionnement-print-document {
   color: #0f172a !important;
 }
 
-#positionnement-integration-print-container [data-seat-box="true"],
 .positionnement-print-document [data-seat-box="true"],
-html[data-theme="dark"] #positionnement-integration-print-container [data-seat-box="true"],
-body[data-theme="dark"] #positionnement-integration-print-container [data-seat-box="true"],
-body.dark #positionnement-integration-print-container [data-seat-box="true"] {
+html[data-theme="dark"] .positionnement-print-document [data-seat-box="true"] {
   background-color: #ffffff !important;
   border-color: #0f172a !important;
 }
 
-#positionnement-integration-print-container [data-seat-box-obs="true"],
 .positionnement-print-document [data-seat-box-obs="true"],
-html[data-theme="dark"] #positionnement-integration-print-container [data-seat-box-obs="true"] {
+html[data-theme="dark"] .positionnement-print-document [data-seat-box-obs="true"] {
   background-color: #fef08a !important;
   border-color: #ca8a04 !important;
 }
 
-#positionnement-integration-print-container [data-seat-code="true"],
 .positionnement-print-document [data-seat-code="true"],
-html[data-theme="dark"] #positionnement-integration-print-container [data-seat-code="true"] {
+html[data-theme="dark"] .positionnement-print-document [data-seat-code="true"] {
   color: #0f172a !important;
-  -webkit-text-fill-color: #0f172a !important;
 }
 
-#positionnement-integration-print-container [data-seat-name="true"],
 .positionnement-print-document [data-seat-name="true"],
-html[data-theme="dark"] #positionnement-integration-print-container [data-seat-name="true"] {
+html[data-theme="dark"] .positionnement-print-document [data-seat-name="true"] {
   color: #0f172a !important;
-  -webkit-text-fill-color: #0f172a !important;
 }
 
-#positionnement-integration-print-container [data-document-title="true"],
+.positionnement-print-document [data-seat-name-obs="true"],
+html[data-theme="dark"] .positionnement-print-document [data-seat-name-obs="true"] {
+  color: #854d0e !important;
+}
+
 .positionnement-print-document [data-document-title="true"],
-html[data-theme="dark"] #positionnement-integration-print-container [data-document-title="true"],
-body[data-theme="dark"] #positionnement-integration-print-container [data-document-title="true"],
-body.dark #positionnement-integration-print-container [data-document-title="true"],
 html[data-theme="dark"] .positionnement-print-document [data-document-title="true"],
 body[data-theme="dark"] .positionnement-print-document [data-document-title="true"] {
   color: #0f172a !important;
-  -webkit-text-fill-color: #0f172a !important;
   opacity: 1 !important;
 }
 
-#positionnement-integration-print-container [data-document-subtitle="true"],
 .positionnement-print-document [data-document-subtitle="true"],
-html[data-theme="dark"] #positionnement-integration-print-container [data-document-subtitle="true"],
-body[data-theme="dark"] #positionnement-integration-print-container [data-document-subtitle="true"] {
+html[data-theme="dark"] .positionnement-print-document [data-document-subtitle="true"],
+body[data-theme="dark"] .positionnement-print-document [data-document-subtitle="true"] {
   color: #b45309 !important;
-  -webkit-text-fill-color: #b45309 !important;
   opacity: 1 !important;
 }
 

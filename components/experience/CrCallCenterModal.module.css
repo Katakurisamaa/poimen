@@ -199,8 +199,8 @@
 @media print {
   @page { size: A4; margin: 0mm; }
   :global(html[data-theme]) .modal {
-    --cr-paper: #fff; --cr-ink: var(--cream); --cr-muted: var(--muted); --cr-line: var(--border);
-    --cr-accent: var(--accent); --cr-tint: var(--tint); --cr-soft: var(--surface-soft);
+    --cr-paper: #ffffff; --cr-ink: #122422; --cr-muted: #556d69; --cr-line: #d5e0dd;
+    --cr-accent: #0e6257; --cr-tint: #e2f2ee; --cr-soft: #f0f5f3;
     color-scheme: light;
   }
   .overlay, .modal, .workspace, .preview { display: block !important; position: static !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: white !important; box-shadow: none !important; backdrop-filter: none !important; }
@@ -221,8 +221,19 @@
   .reportFooter { margin-top: 16px; break-inside: avoid; font-size: 12px; }
 }
 
-/* ── Dedicated Export Sheet Styling (always canonical A4 width, never squished by mobile) ── */
-.exportSheet {
+/* ── Dedicated Export Sheet Styling (always canonical A4 width & crisp porcelain light paper in both themes) ── */
+.exportSheet,
+:global(html[data-theme="dark"]) .modal .exportSheet {
+  --cr-paper: #ffffff;
+  --cr-ink: #122422;
+  --cr-muted: #556d69;
+  --cr-line: #d5e0dd;
+  --cr-soft: #f0f5f3;
+  --cr-accent: #0e6257;
+  --cr-tint: #e2f2ee;
+  color-scheme: light;
+  background: #ffffff !important;
+  color: #122422 !important;
   width: 800px !important;
   max-width: 800px !important;
   min-width: 800px !important;

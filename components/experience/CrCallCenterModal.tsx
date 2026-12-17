@@ -67,8 +67,8 @@ export default function CrCallCenterModal({ isOpen, onClose, guests, churchName 
     notify("Génération du document PDF en cours…");
 
     try {
-      const isDark = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
-      const bgColor = isDark ? "#261c21" : "#ffffff";
+      // Export always uses self-contained light porcelain paper for consistent readability & printing
+      const bgColor = "#ffffff";
 
       if (typeof document !== "undefined" && (document as any).fonts?.ready) {
         await (document as any).fonts.ready;
@@ -80,6 +80,10 @@ export default function CrCallCenterModal({ isOpen, onClose, guests, churchName 
         cacheBust: true,
         skipFonts: true,
         fontEmbedCSS: "",
+        style: {
+          opacity: "1",
+          visibility: "visible",
+        },
       });
 
       const pdf = new jsPDF({
@@ -104,7 +108,7 @@ export default function CrCallCenterModal({ isOpen, onClose, guests, churchName 
       let printWidth = availWidth;
       let printHeight = (img.height * printWidth) / img.width;
 
-      const bgRgb = isDark ? [28, 39, 55] : [255, 255, 255];
+      const bgRgb = [255, 255, 255];
       pdf.setFillColor(bgRgb[0], bgRgb[1], bgRgb[2]);
       pdf.rect(0, 0, pdfWidth, pdfHeight, "F");
 
@@ -237,18 +241,20 @@ export default function CrCallCenterModal({ isOpen, onClose, guests, churchName 
             </main>
           </div>
 
-          {/* Offscreen canonical A4 export container: fixed 800px width, never distorted by mobile viewports */}
+          {/* Offscreen canonical A4 export container: fixed 800px width, porcelain light theme, never distorted */}
           <div
             style={{
               position: "fixed",
-              left: 0,
+              left: -9999,
               top: 0,
               width: 800,
               zIndex: -9999,
-              opacity: 0,
+              opacity: 1,
+              visibility: "visible",
               pointerEvents: "none",
               overflow: "visible",
             }}
+            data-theme="light"
             aria-hidden="true"
           >
             <article ref={exportSheetRef} className={`${styles.sheet} ${styles.exportSheet}`}>

@@ -1,11 +1,11 @@
 import { jsPDF } from "jspdf";
 import { NO_EXPORTED_MEMBERS, type ExportValue, type MemberExport } from "./bergerie-export";
 
-const INK = "#172230";
-const SLATE = "#334354";
-const GOLD = "#D6B15D";
-const RULE = "#D6DFE8";
-const STRIPE = "#F2F6FA";
+const INK = "#122422";
+const SLATE = "#3D5451";
+const ACCENT = "#0E6257";
+const RULE = "#D5E0DD";
+const STRIPE = "#F0F5F3";
 const MARGIN = 36;
 const BODY_SIZE = 12;
 const LINE_HEIGHT = 16;
@@ -21,7 +21,7 @@ function pdfText(value: Exclude<ExportValue, boolean>) {
 }
 
 function drawStatusMark(doc: jsPDF, value: boolean, x: number, y: number) {
-  doc.setDrawColor(value ? "#25654D" : "#875557").setLineWidth(1.8).setLineCap("round");
+  doc.setDrawColor(value ? "#0E6B53" : "#B82D32").setLineWidth(1.8).setLineCap("round");
   if (value) {
     doc.lines([[3.5, 3.5], [6.5, -7]], x - 5, y);
   } else {
@@ -78,7 +78,7 @@ export function createMemberPdf(data: MemberExport) {
     doc.setFont("helvetica", "bold").setFontSize(titleSize).setTextColor(INK);
     const title: string[] = doc.splitTextToSize(pdfText(data.family), width - 20);
     const titleY = MARGIN + 22;
-    doc.setFillColor(GOLD).roundedRect(MARGIN, MARGIN + 4, 3, 23, 1.5, 1.5, "F");
+    doc.setFillColor(ACCENT).roundedRect(MARGIN, MARGIN + 4, 3, 23, 1.5, 1.5, "F");
     doc.text(title, labelX, titleY, { lineHeightFactor: titleLeading / titleSize });
 
     doc.setFont("helvetica", "normal").setFontSize(BODY_SIZE);
@@ -140,7 +140,7 @@ export function createMemberPdf(data: MemberExport) {
           align: center ? "center" : "left", lineHeightFactor: LINE_HEIGHT / BODY_SIZE,
         });
       });
-      doc.setFillColor(GOLD).rect(MARGIN, y + height - 2, width, 2, "F");
+      doc.setFillColor(ACCENT).rect(MARGIN, y + height - 2, width, 2, "F");
       y += height;
       tableTop = y;
     }

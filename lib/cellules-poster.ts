@@ -57,23 +57,23 @@ export async function generatePrintableQrPoster(opts: {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas indisponible.");
 
-  // Warm parchment background
-  ctx.fillStyle = "#f7f4ec";
+  // Porcelain background (Céladon & Porcelaine print palette — immune to app light/dark mode)
+  ctx.fillStyle = "#f4f8f6";
   ctx.fillRect(0, 0, width, height);
 
-  // Outer gold frame
-  ctx.strokeStyle = "#c8a64e";
+  // Outer celadon frame
+  ctx.strokeStyle = "#0e6257";
   ctx.lineWidth = 4;
   drawRoundedRect(ctx, 42, 42, width - 84, height - 84, 34);
   ctx.stroke();
 
-  // Top dark banner
-  ctx.fillStyle = "#162127";
+  // Top dark mineral banner
+  ctx.fillStyle = "#122422";
   drawRoundedRect(ctx, 74, 74, width - 148, 290, 26);
   ctx.fill();
 
   // Eyebrow
-  ctx.fillStyle = "#e8cb7d";
+  ctx.fillStyle = "#6cd0be";
   ctx.font = "700 22px system-ui, -apple-system, Segoe UI, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
@@ -83,7 +83,7 @@ export async function generatePrintableQrPoster(opts: {
   );
 
   // Title
-  ctx.fillStyle = "#f9f6ef";
+  ctx.fillStyle = "#edf5f4";
   ctx.font = "700 54px system-ui, -apple-system, Segoe UI, sans-serif";
   const titleLines = wrapText(ctx, opts.title, width - 220, 2);
   titleLines.forEach((line, index) => {
@@ -92,11 +92,11 @@ export async function generatePrintableQrPoster(opts: {
 
   // Subtitle / Location pill
   const subtitleY = 435;
-  ctx.fillStyle = "#165039";
+  ctx.fillStyle = "#0e6257";
   ctx.font = "700 30px system-ui, -apple-system, Segoe UI, sans-serif";
   ctx.fillText(opts.subtitle || "Trouvez une cellule proche de chez vous", width / 2, subtitleY);
 
-  ctx.fillStyle = "#526067";
+  ctx.fillStyle = "#3d5451";
   ctx.font = "600 26px system-ui, -apple-system, Segoe UI, sans-serif";
   ctx.fillText(opts.schedule || "Chaque jeudi à partir de 19 h 00", width / 2, subtitleY + 46);
 
@@ -108,7 +108,7 @@ export async function generatePrintableQrPoster(opts: {
   const cardY = 530;
 
   ctx.fillStyle = "#ffffff";
-  ctx.strokeStyle = "#d9d2be";
+  ctx.strokeStyle = "#d5e0dd";
   ctx.lineWidth = 3;
   drawRoundedRect(ctx, cardX, cardY, cardSize, cardSize, 32);
   ctx.fill();
@@ -117,7 +117,7 @@ export async function generatePrintableQrPoster(opts: {
   const qrDataUrl = await QRCode.toDataURL(opts.url, {
     width: qrSize,
     margin: 2,
-    color: { dark: "#162127", light: "#ffffff" },
+    color: { dark: "#122422", light: "#ffffff" },
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -131,20 +131,20 @@ export async function generatePrintableQrPoster(opts: {
   });
 
   // Call-to-action footer
-  ctx.fillStyle = "#1d262b";
+  ctx.fillStyle = "#122422";
   ctx.font = "700 32px system-ui, -apple-system, Segoe UI, sans-serif";
   ctx.fillText("Scannez ce QR code avec votre téléphone", width / 2, cardY + cardSize + 88);
 
-  ctx.fillStyle = "#526067";
+  ctx.fillStyle = "#3d5451";
   ctx.font = "500 24px system-ui, -apple-system, Segoe UI, sans-serif";
   ctx.fillText("Envoyez votre demande en 30 secondes pour être recontacté par le pilote.", width / 2, cardY + cardSize + 134);
 
   // Human-readable link pill
   const cleanUrl = opts.url.replace(/^https?:\/\//, "");
-  ctx.fillStyle = "#ece4ce";
+  ctx.fillStyle = "#e2f2ee";
   drawRoundedRect(ctx, 130, height - 165, width - 260, 64, 16);
   ctx.fill();
-  ctx.fillStyle = "#634607";
+  ctx.fillStyle = "#0e6257";
   ctx.font = "600 22px ui-monospace, SFMono-Regular, Menlo, monospace";
   const displayUrl = cleanUrl.length > 56 ? `${cleanUrl.slice(0, 53)}…` : cleanUrl;
   ctx.fillText(displayUrl, width / 2, height - 125);

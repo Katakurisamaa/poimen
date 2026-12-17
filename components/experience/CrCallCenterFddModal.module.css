@@ -631,8 +631,19 @@
   color: var(--cr-accent);
 }
 
-/* ── Dedicated Export Sheet Styling (identical to CrCallCenterModal) ── */
-.exportSheet {
+/* ── Dedicated Export Sheet Styling (always canonical A4 width & crisp porcelain light paper in both themes) ── */
+.exportSheet,
+:global(html[data-theme="dark"]) .modal .exportSheet {
+  --cr-paper: #ffffff;
+  --cr-ink: #122422;
+  --cr-muted: #556d69;
+  --cr-line: #d5e0dd;
+  --cr-soft: #f0f5f3;
+  --cr-accent: #0e6257;
+  --cr-tint: #e2f2ee;
+  color-scheme: light;
+  background: #ffffff !important;
+  color: #122422 !important;
   width: 800px !important;
   max-width: 800px !important;
   min-width: 800px !important;

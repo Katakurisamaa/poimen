@@ -8,12 +8,14 @@ interface PositionnementDocumentProps {
   data: PositionnementPlanData;
   containerRef?: React.RefObject<HTMLDivElement | null>;
   logoUrl?: string;
+  id?: string;
 }
 
 export default function PositionnementDocument({
   data,
   containerRef,
-  logoUrl
+  logoUrl,
+  id
 }: PositionnementDocumentProps) {
   // Format French Date (e.g. "2026-09-20" -> "20/09/2026")
   const formatFrenchDate = (dateStr: string) => {
@@ -115,8 +117,9 @@ export default function PositionnementDocument({
   return (
     <div
       ref={containerRef as any}
-      id="positionnement-integration-print-container"
+      id={id || "positionnement-integration-print-container"}
       className="positionnement-print-document"
+      data-theme="light"
       style={{
         width: 1120,
         backgroundColor: "#ffffff",

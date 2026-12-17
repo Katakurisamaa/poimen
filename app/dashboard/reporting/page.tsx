@@ -772,9 +772,9 @@ export default function ReportingPage() {
     }
   };
 
-  // Export to Full-Frame High-Definition PDF (snug fit without empty vertical white bands)
+  // Export to Full-Frame High-Definition PDF (always from canonical unscaled light-paper offscreen container)
   const handleDownloadPdf = async () => {
-    const printElement = document.getElementById("reporting-print-container") || reportRef.current;
+    const printElement = document.getElementById("reporting-export-container") || document.getElementById("reporting-print-container") || reportRef.current;
     if (!printElement) {
       notify("Erreur : le modèle de rapport n'a pas été trouvé.");
       return;
@@ -793,6 +793,11 @@ export default function ReportingPage() {
         cacheBust: true,
         skipFonts: true,
         fontEmbedCSS: "",
+        style: {
+          opacity: "1",
+          visibility: "visible",
+          transform: "none",
+        },
       });
 
       // Wait for image dimensions
@@ -833,7 +838,7 @@ export default function ReportingPage() {
 
   // Export to HD PNG Image (ideal for direct WhatsApp and mobile sharing)
   const handleDownloadImage = async () => {
-    const printElement = document.getElementById("reporting-print-container") || reportRef.current;
+    const printElement = document.getElementById("reporting-export-container") || document.getElementById("reporting-print-container") || reportRef.current;
     if (!printElement) {
       notify("Erreur : le modèle de rapport n'a pas été trouvé.");
       return;
@@ -852,6 +857,11 @@ export default function ReportingPage() {
         cacheBust: true,
         skipFonts: true,
         fontEmbedCSS: "",
+        style: {
+          opacity: "1",
+          visibility: "visible",
+          transform: "none",
+        },
       });
 
       const safeFamilyName = (formData.nom_famille || "Famille").replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -1919,44 +1929,53 @@ export default function ReportingPage() {
         </div>
       )}
 
-      {/* ── REPORTING TEMPLATE (ALWAYS MOUNTED IN DOM SO PDF DOWNLOAD WORKS AT ANY TIME) ── */}
-      <div
-        ref={previewViewportRef}
-        className={activeTab === "preview" ? "reporting-preview-viewport" : "reporting-preview-hidden"}
-        style={
-          activeTab === "preview"
-            ? {
-                width: "100%",
-                overflowX: "auto",
-                overflowY: "hidden",
-                padding: "10px 0 30px",
-                display: "flex",
-                justifyContent: "center",
-                WebkitOverflowScrolling: "touch",
-                height: previewHeight ? previewHeight + 40 : undefined,
-              }
-            : {
-                position: "fixed",
-                left: "-9999px",
-                top: 0,
-                width: 820,
-                opacity: 0,
-                pointerEvents: "none",
-                zIndex: -100,
-              }
-        }
-      >
+      {/* ── REPORTING PREVIEW (when on preview tab) ── */}
+      {activeTab === "preview" && (
         <div
-          className="reporting-preview-stage"
+          ref={previewViewportRef}
+          className="reporting-preview-viewport"
           style={{
-            width: 820,
-            flex: "0 0 820px",
-            transform: activeTab === "preview" ? `scale(${previewScale})` : undefined,
-            transformOrigin: "top center",
+            width: "100%",
+            overflowX: "auto",
+            overflowY: "hidden",
+            padding: "10px 0 30px",
+            display: "flex",
+            justifyContent: "center",
+            WebkitOverflowScrolling: "touch",
+            height: previewHeight ? previewHeight + 40 : undefined,
           }}
         >
-          <ReportingTemplate data={formData} containerRef={reportRef} />
+          <div
+            className="reporting-preview-stage"
+            style={{
+              width: 820,
+              flex: "0 0 820px",
+              transform: `scale(${previewScale})`,
+              transformOrigin: "top center",
+            }}
+          >
+            <ReportingTemplate data={formData} containerRef={reportRef} id="reporting-print-container" />
+          </div>
         </div>
+      )}
+
+      {/* ── DEDICATED OFFSCREEN EXPORT CONTAINER (Canonical 820px unscaled light paper, immune to mobile scaling & dark mode) ── */}
+      <div
+        style={{
+          position: "fixed",
+          left: -9999,
+          top: 0,
+          width: 820,
+          zIndex: -9999,
+          opacity: 1,
+          visibility: "visible",
+          pointerEvents: "none",
+          overflow: "visible",
+        }}
+        data-theme="light"
+        aria-hidden="true"
+      >
+        <ReportingTemplate data={formData} id="reporting-export-container" />
       </div>
 
       <CrCallCenterFddModal

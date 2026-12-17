@@ -444,9 +444,9 @@ Bénédictions à tous pour le service ! ✨`;
       });
   };
 
-  // Export to PDF
+  // Export to PDF (always use the canonical unscaled 1120px light-paper export container)
   const handleDownloadPdf = async () => {
-    const printElement = (activeTab === "preview" ? reportRef.current : hiddenPrintRef.current) || reportRef.current || hiddenPrintRef.current;
+    const printElement = hiddenPrintRef.current || document.getElementById("positionnement-export-container") || reportRef.current;
     if (!printElement) {
       notify("Erreur : le document est introuvable.");
       return;
@@ -461,11 +461,16 @@ Bénédictions à tous pour le service ! ✨`;
       }
 
       const dataUrl = await toPng(printElement, {
-        pixelRatio: 2.2,
+        pixelRatio: 3,
         backgroundColor: "#ffffff",
         cacheBust: true,
         skipFonts: true,
         fontEmbedCSS: "",
+        style: {
+          opacity: "1",
+          visibility: "visible",
+          transform: "none",
+        },
       });
 
       const pdf = new jsPDF({
@@ -953,6 +958,7 @@ Bénédictions à tous pour le service ! ✨`;
                   data={planData}
                   containerRef={reportRef}
                   logoUrl={church?.logo_url}
+                  id="positionnement-preview-container"
                 />
               </div>
             </div>
@@ -960,12 +966,27 @@ Bénédictions à tous pour le service ! ✨`;
         </div>
       )}
 
-      {/* Hidden print container for high-res PDF generation */}
-      <div style={{ position: "absolute", left: -99999, top: -99999, pointerEvents: "none" }}>
+      {/* Dedicated offscreen export container: canonical 1120px light-paper document, immune to mobile scaling and dark mode */}
+      <div
+        style={{
+          position: "fixed",
+          left: -9999,
+          top: 0,
+          width: 1120,
+          zIndex: -9999,
+          opacity: 1,
+          visibility: "visible",
+          pointerEvents: "none",
+          overflow: "visible",
+        }}
+        data-theme="light"
+        aria-hidden="true"
+      >
         <PositionnementDocument
           data={planData}
           containerRef={hiddenPrintRef}
           logoUrl={church?.logo_url}
+          id="positionnement-export-container"
         />
       </div>
 

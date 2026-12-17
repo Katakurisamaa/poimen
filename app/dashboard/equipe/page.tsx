@@ -3,9 +3,10 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Users, UserPlus, Trash2, Mail, ShieldAlert, Loader2, CheckCircle2, Clock3, Plus, X, Pencil } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { supabase, getSafeSession } from "@/lib/supabase";
 import { createIntegrationTeamMember, deactivateIntegrationTeamMember, listIntegrationTeam, updateIntegrationTeamMember, setCounselorDispatchPermission } from "@/app/actions/auth";
-import { getActiveUserInfo } from "@/lib/client-session";
+import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
+import { contextToUserInfo } from "@/lib/auth-contexts";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
@@ -29,7 +30,7 @@ export default function IntegrationTeamPage() {
   const [userInfo, setUserInfo] = useState<any>(null);
   const [church, setChurch] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [team, setTeam] = useState<any[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -151,50 +152,100 @@ export default function IntegrationTeamPage() {
 
   const init = async () => {
     setLoading(true);
-    setLoadError(false);
+    setLoadError(null);
     try {
+      // Ensure Supabase auth session & SSR cookies are fresh before invoking server actions
+      const session = await getSafeSession();
+
+      let info: any = getActiveUserInfo();
+      if (!info) {
+        const rawUser = localStorage.getItem("poimen_user_info");
+        if (rawUser) {
+          try { info = JSON.parse(rawUser); } catch {}
+        }
+      }
+
+      // If local user info is missing but Supabase session exists, recover active integration context
+      if (!info && session?.user) {
+        const { data: ctx } = await supabase
+          .from("user_contexts")
+          .select("*")
+          .eq("user_id", session.user.id)
+          .eq("context_type", "integration")
+          .eq("active", true)
+          .maybeSingle();
+        if (ctx) {
+          info = contextToUserInfo(ctx);
+          localStorage.setItem("poimen_active_context", JSON.stringify(ctx));
+          localStorage.setItem("poimen_user_info", JSON.stringify(info));
+        }
+      }
+
+      if (!info) {
+        window.location.href = "/login";
+        return;
+      }
+      setUserInfo(info);
+
+      // Resolve church from localStorage or recover from active context / user info
+      let churchObj: any = null;
       const savedChurch = localStorage.getItem("selected_church");
-      if (!savedChurch) {
+      if (savedChurch) {
+        try { churchObj = JSON.parse(savedChurch); } catch {}
+      }
+      if (!churchObj?.id) {
+        const fallbackChurchId = getActiveContext()?.church_id || info?.church_id;
+        if (fallbackChurchId) {
+          const { data: chData } = await supabase
+            .from("churches")
+            .select("*")
+            .eq("id", fallbackChurchId)
+            .maybeSingle();
+          churchObj = chData || { id: fallbackChurchId, name: "ICC" };
+          if (chData) {
+            localStorage.setItem("selected_church", JSON.stringify(chData));
+          }
+        }
+      }
+      if (!churchObj?.id) {
         window.location.href = "/";
         return;
       }
-      const churchObj = JSON.parse(savedChurch);
       setChurch(churchObj);
 
-      const activeUserInfo = getActiveUserInfo();
-      const savedUserInfo = activeUserInfo ? JSON.stringify(activeUserInfo) : localStorage.getItem("poimen_user_info");
-      if (savedUserInfo) {
-        const info = JSON.parse(savedUserInfo);
-        setUserInfo(info);
-        
-        // Fetch team only if integration leader
-        const role = info.role?.toLowerCase() || "";
-        if (role === "integration_responsable" || role === "integration_second") {
-          await fetchTeam(churchObj.id);
-        } else {
-          // Bypassed if counselor
-          window.location.href = "/dashboard";
-        }
+      // Fetch team only if integration leader (or super admin)
+      const normalizedRole = (info.role || "").toLowerCase().trim().replaceAll("_", " ");
+      const isLeader = ["integration responsable", "integration second", "super admin", "admin"].includes(normalizedRole);
+      if (isLeader) {
+        await fetchTeam(churchObj.id);
       } else {
-        window.location.href = "/login";
+        window.location.href = "/dashboard";
+        return;
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error("Initialization error:", e);
-      setLoadError(true);
+      setLoadError(e?.message || "Impossible de charger l’équipe.");
     } finally {
       setLoading(false);
     }
   };
 
   const fetchTeam = async (churchId: string) => {
-    setLoadError(false);
+    setLoadError(null);
     try {
-      const res = await listIntegrationTeam(churchId);
-      if (!res.success) throw new Error(res.error);
+      let res = await listIntegrationTeam(churchId);
+      // If SSR auth cookie was stale (no middleware), refresh session once and retry
+      if (!res.success && res.error === "Non authentifie.") {
+        const { data } = await supabase.auth.refreshSession();
+        if (data?.session) {
+          res = await listIntegrationTeam(churchId);
+        }
+      }
+      if (!res.success) throw new Error(res.error || "Accès refusé.");
       setTeam(res.team || []);
-    } catch (e) {
+    } catch (e: any) {
       console.error("Error fetching team:", e);
-      setLoadError(true);
+      setLoadError(e?.message || "Impossible de charger l’équipe.");
     }
   };
 
@@ -287,9 +338,12 @@ export default function IntegrationTeamPage() {
 
   if (loading) {
     return (
-      <div className={styles.state} role="status">
-        <Loader2 className="animate-spin" size={18} aria-hidden="true" />
-        Chargement de l’équipe…
+      <div className={styles.page}>
+        <IntegrationSubNav group="operations" />
+        <div className={styles.state} role="status">
+          <Loader2 className="animate-spin" size={18} aria-hidden="true" />
+          Chargement de l’équipe…
+        </div>
       </div>
     );
   }
@@ -297,14 +351,24 @@ export default function IntegrationTeamPage() {
   if (loadError) {
     return (
       <section className={styles.page} aria-labelledby="team-error-title">
+        <IntegrationSubNav group="operations" />
         <h1 id="team-error-title" className="page-title">Équipe d’intégration</h1>
         <div className={styles.state}>
           <p role="alert">Impossible de charger l’équipe.</p>
+          {loadError !== "Impossible de charger l’équipe." && (
+            <p className={styles.errorDetail}>{loadError}</p>
+          )}
           <button type="button" className="btn btn-outline" onClick={() => void init()}>Réessayer</button>
         </div>
       </section>
     );
   }
+
+  const getInitials = (name?: string | null, email?: string | null) => {
+    const clean = (name || email || "C").trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    return `${parts[0]?.[0] || ""}${parts[1]?.[0] || ""}`.toUpperCase() || "C";
+  };
 
   const activeCounselors = team.filter(member => member.status === "active" && !member.isObservation);
   const observationCount = team.filter(member => member.isObservation).length;
@@ -314,35 +378,6 @@ export default function IntegrationTeamPage() {
 
   return (
     <div className={styles.page}>
-      <style jsx global>{`
-        @media (max-width: 700px) {
-          .integration-team-table-wrap { overflow: visible !important; }
-          .integration-team-table { display: block; width: 100% !important; min-width: 0 !important; }
-          .integration-team-table thead {
-            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-            overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-          }
-          .integration-team-table tbody { display: block; padding: 0 14px; }
-          .integration-team-table tbody tr {
-            display: block; margin: 12px 0; padding: 10px 14px;
-            border: 1px solid var(--border); border-radius: 14px;
-            background: var(--surface-solid);
-          }
-          .integration-team-table tbody td {
-            display: flex; align-items: center; justify-content: space-between; gap: 12px;
-            min-width: 0; padding: 9px 0 !important; border-bottom: 1px solid var(--border);
-            font-size: 13px !important; text-align: right !important;
-          }
-          .integration-team-table tbody td::before {
-            content: attr(data-label); flex: 0 0 34%; color: var(--muted);
-            font-size: 12px; font-weight: 600;
-            text-align: left;
-          }
-          .integration-team-table tbody td:first-child { justify-content: flex-start; }
-          .integration-team-table tbody td:first-child > div:last-child { min-width: 0; overflow-wrap: anywhere; }
-          .integration-team-table tbody td:last-child { justify-content: flex-end; border-bottom: 0; }
-        }
-      `}</style>
       <IntegrationSubNav group="operations" />
       <header className={styles.header}>
         <h1 className="page-title">Équipe d’intégration</h1>
@@ -386,8 +421,8 @@ export default function IntegrationTeamPage() {
               <button className="btn btn-primary" onClick={() => setIsAdding(true)}><Plus size={16} /> Ajouter le premier conseiller</button>
             </div>
           ) : (
-            <div className="integration-team-table-wrap" role="region" aria-label="Liste des conseillers" tabIndex={0} style={{ overflowX: "auto" }}>
-              <table className="integration-team-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: 500 }}>
+            <div className={styles.tableWrap} role="region" aria-label="Liste des conseillers" tabIndex={0}>
+              <table className={styles.teamTable}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)", textAlign: "left", background: "var(--surface-soft)" }}>
                     <th style={{ padding: "14px 24px", fontSize: 12.5, fontWeight: 600, color: "var(--muted)" }}>Nom & Prénom</th>
@@ -416,10 +451,10 @@ export default function IntegrationTeamPage() {
                               color: member.isObservation || member.status === "pending" ? "var(--orange)" : "var(--accent)"
                             }}
                           >
-                            {member.name[0] || ""}{member.name.split(" ")[1]?.[0] || ""}
+                            {getInitials(member.name, member.email)}
                           </div>
                           <div>
-                            <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--cream)" }}>{member.name}</div>
+                            <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--cream)" }}>{member.name || member.email || "Conseiller"}</div>
                             <div style={{ fontSize: 12.5, color: "var(--muted)", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
                               <Mail size={12} /> 
                               {member.email ? (
