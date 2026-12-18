@@ -65,6 +65,51 @@ export async function getSafeSession() {
   }
 }
 
+let inFlightSessionRefresh: Promise<string | undefined> | null = null;
+
+/**
+ * Retourne un access_token frais pour authentifier les Server Actions
+ * même si les cookies SSR sont désynchronisés ou en cours de rotation.
+ * Sérialise les rafraîchissements concurrents pour éviter l'invalidation
+ * des refresh tokens à usage unique.
+ */
+export async function getFreshAccessToken(forceRefresh = false): Promise<string | undefined> {
+  const session = await getSafeSession();
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expiresAt = typeof session?.expires_at === 'number' ? session.expires_at : 0;
+  const needsRefresh = forceRefresh || (Boolean(session?.refresh_token) && (!session?.access_token || (expiresAt > 0 && expiresAt - nowSec < 90)));
+
+  if (!needsRefresh && session?.access_token) {
+    return session.access_token;
+  }
+
+  if (!inFlightSessionRefresh) {
+    inFlightSessionRefresh = (async () => {
+      try {
+        const { data, error } = await supabase.auth.refreshSession();
+        if (error) {
+          if (
+            error.message?.includes('Refresh Token') ||
+            (error as any).code === 'refresh_token_not_found' ||
+            (error as any).status === 400
+          ) {
+            await clearLocalSession();
+            return undefined;
+          }
+          return session?.access_token || undefined;
+        }
+        return data?.session?.access_token || session?.access_token || undefined;
+      } catch {
+        return session?.access_token || undefined;
+      } finally {
+        inFlightSessionRefresh = null;
+      }
+    })();
+  }
+
+  return inFlightSessionRefresh;
+}
+
 /**
  * Récupère l'utilisateur actuel de manière sécurisée.
  * Protège contre les erreurs de token expiré ou corrompu.

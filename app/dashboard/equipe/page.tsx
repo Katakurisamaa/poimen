@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Users, UserPlus, Trash2, Mail, ShieldAlert, Loader2, CheckCircle2, Clock3, Plus, X, Pencil } from "lucide-react";
-import { supabase, getSafeSession } from "@/lib/supabase";
+import { supabase, getSafeSession, getFreshAccessToken } from "@/lib/supabase";
 import { createIntegrationTeamMember, deactivateIntegrationTeamMember, listIntegrationTeam, updateIntegrationTeamMember, setCounselorDispatchPermission } from "@/app/actions/auth";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { contextToUserInfo } from "@/lib/auth-contexts";
@@ -95,10 +95,12 @@ export default function IntegrationTeamPage() {
     // Optimistic local state update
     setTeam(prev => prev.map(m => m.id === member.id ? { ...m, canDispatchAll: nextVal } : m));
     
+    const accessToken = await getFreshAccessToken();
     const res = await setCounselorDispatchPermission({
       churchId: church.id,
       contextId: member.contextId,
-      canDispatchAll: nextVal
+      canDispatchAll: nextVal,
+      accessToken
     });
 
     if (!res.success) {
@@ -125,6 +127,7 @@ export default function IntegrationTeamPage() {
 
     setSubmitting(true);
     try {
+      const accessToken = await getFreshAccessToken();
       const res = await updateIntegrationTeamMember({
         churchId: church.id,
         userId: editingMember.id,
@@ -134,7 +137,8 @@ export default function IntegrationTeamPage() {
         email: editForm.email || undefined,
         accessCode: editForm.accessCode || undefined,
         role: editForm.role,
-        canDispatchAll: editForm.role === "integration_conseiller" ? editForm.canDispatchAll : undefined
+        canDispatchAll: editForm.role === "integration_conseiller" ? editForm.canDispatchAll : undefined,
+        accessToken
       });
 
       if (!res.success) throw new Error(res.error);
@@ -188,14 +192,20 @@ export default function IntegrationTeamPage() {
       setUserInfo(info);
 
       // Resolve church from localStorage or recover from active context / user info
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       let churchObj: any = null;
       const savedChurch = localStorage.getItem("selected_church");
       if (savedChurch) {
-        try { churchObj = JSON.parse(savedChurch); } catch {}
+        try {
+          const parsed = JSON.parse(savedChurch);
+          if (parsed?.id && uuidRe.test(String(parsed.id))) {
+            churchObj = parsed;
+          }
+        } catch {}
       }
       if (!churchObj?.id) {
         const fallbackChurchId = getActiveContext()?.church_id || info?.church_id;
-        if (fallbackChurchId) {
+        if (fallbackChurchId && uuidRe.test(String(fallbackChurchId))) {
           const { data: chData } = await supabase
             .from("churches")
             .select("*")
@@ -233,12 +243,13 @@ export default function IntegrationTeamPage() {
   const fetchTeam = async (churchId: string) => {
     setLoadError(null);
     try {
-      let res = await listIntegrationTeam(churchId);
-      // If SSR auth cookie was stale (no middleware), refresh session once and retry
-      if (!res.success && res.error === "Non authentifie.") {
-        const { data } = await supabase.auth.refreshSession();
-        if (data?.session) {
-          res = await listIntegrationTeam(churchId);
+      const accessToken = await getFreshAccessToken();
+      let res = await listIntegrationTeam(churchId, accessToken);
+      // If SSR auth cookie & initial token were stale, force single-flight refresh once and retry
+      if (!res.success && (res.error === "Non authentifie." || res.error === "Non authentifié.")) {
+        const refreshedToken = await getFreshAccessToken(true);
+        if (refreshedToken) {
+          res = await listIntegrationTeam(churchId, refreshedToken);
         }
       }
       if (!res.success) throw new Error(res.error || "Accès refusé.");
@@ -277,13 +288,15 @@ export default function IntegrationTeamPage() {
         }
       }
 
+      const accessToken = await getFreshAccessToken();
       const res = await createIntegrationTeamMember({
         churchId: church.id,
         firstName: newCounselor.firstName,
         lastName: newCounselor.lastName,
         email: newCounselor.email?.trim() || undefined,
         accessCode: isObservation ? undefined : newCounselor.accessCode,
-        role: newCounselor.role
+        role: newCounselor.role,
+        accessToken
       });
 
       if (!res.success) throw new Error(res.error);
@@ -318,10 +331,12 @@ export default function IntegrationTeamPage() {
 
     setLoading(true);
     try {
+      const accessToken = await getFreshAccessToken();
       const deactivation = await deactivateIntegrationTeamMember({
         churchId: church.id,
         userId: member.id,
-        contextId: member.contextId
+        contextId: member.contextId,
+        accessToken
       });
       if (!deactivation.success) throw new Error(deactivation.error);
 
@@ -349,6 +364,7 @@ export default function IntegrationTeamPage() {
   }
 
   if (loadError) {
+    const needsRelogin = /non authentifi/i.test(loadError);
     return (
       <section className={styles.page} aria-labelledby="team-error-title">
         <IntegrationSubNav group="operations" />
@@ -358,7 +374,12 @@ export default function IntegrationTeamPage() {
           {loadError !== "Impossible de charger l’équipe." && (
             <p className={styles.errorDetail}>{loadError}</p>
           )}
-          <button type="button" className="btn btn-outline" onClick={() => void init()}>Réessayer</button>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-outline" onClick={() => void init()}>Réessayer</button>
+            {needsRelogin && (
+              <a href="/login" className="btn btn-primary">Se reconnecter</a>
+            )}
+          </div>
         </div>
       </section>
     );

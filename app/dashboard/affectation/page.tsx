@@ -11,7 +11,7 @@ import {
   ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, Bell, Share2, Copy,
   Home, RefreshCw
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { supabase, getFreshAccessToken } from "@/lib/supabase";
 import { 
   autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, 
   conserveGuestAction, retireGuestAction, completeGuestFollowupAction,
@@ -925,7 +925,12 @@ function AffectationPage() {
   const fetchResponsibles = async () => {
     if (isIntegrationOrCounselor) {
       if (!churchId) return;
-      const res = await listIntegrationTeam(churchId);
+      const accessToken = await getFreshAccessToken();
+      let res = await listIntegrationTeam(churchId, accessToken);
+      if (!res.success && /non authentifi/i.test(res.error || "")) {
+        const refreshed = await getFreshAccessToken(true);
+        if (refreshed) res = await listIntegrationTeam(churchId, refreshed);
+      }
       if (res.success && res.team) {
         setCounselors(res.team.map((t: any) => ({
           id: t.id,
@@ -1001,7 +1006,12 @@ function AffectationPage() {
       
       if (isIntegrationOrCounselor) {
         if (churchId) {
-          const res = await getIntegrationInvites(churchId);
+          const accessToken = await getFreshAccessToken();
+          let res = await getIntegrationInvites(churchId, accessToken);
+          if (!res.success && /non authentifi/i.test(res.error || "")) {
+            const refreshed = await getFreshAccessToken(true);
+            if (refreshed) res = await getIntegrationInvites(churchId, refreshed);
+          }
           if (res.success && res.invites) {
             setGuests(mergeSyncedAttendance(res.invites.map(mapDbGuestToGuest), cellSyncedAttendanceRef.current));
             if (res.canDispatchAll !== undefined) {

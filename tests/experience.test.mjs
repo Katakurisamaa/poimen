@@ -241,7 +241,20 @@ test('downloadable PDF/PNG documents stay isolated from app dark mode', () => {
 
   const equipeTsx = fs.readFileSync(new URL('../app/dashboard/equipe/page.tsx', import.meta.url), 'utf8');
   assert.match(equipeTsx, /getSafeSession/);
-  assert.match(equipeTsx, /refreshSession/);
+  assert.match(equipeTsx, /getFreshAccessToken/);
   assert.ok((equipeTsx.match(/<IntegrationSubNav/g) || []).length >= 3);
+
+  const bilanTsx = fs.readFileSync(new URL('../app/dashboard/bilan-integration/page.tsx', import.meta.url), 'utf8');
+  assert.match(bilanTsx, /import IntegrationPresentation from "\.\/IntegrationPresentation"/);
+  assert.match(bilanTsx, /getFreshAccessToken/);
+  assert.ok(!bilanTsx.includes('document.documentElement.requestFullscreen'));
+
+  const presTsx = fs.readFileSync(new URL('../app/dashboard/bilan-integration/IntegrationPresentation.tsx', import.meta.url), 'utf8');
+  assert.ok(!presTsx.includes('dialog.showModal()'));
+  assert.match(presTsx, /role="dialog"/);
+
+  const presCss = fs.readFileSync(new URL('../app/dashboard/bilan-integration/IntegrationPresentation.module.css', import.meta.url), 'utf8');
+  assert.match(presCss, /z-index:\s*200000/);
+  assert.ok(!presCss.includes('#c94b66'));
 });
 

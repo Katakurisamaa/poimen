@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
@@ -9,12 +8,8 @@ import {
 } from "lucide-react";
 import PoimenLogo from "@/components/brand/PoimenLogo";
 import { getPublicIntegrationPresentationData, getPublicIntegrationReportPlan } from "@/app/actions/auth";
+import IntegrationPresentation from "../dashboard/bilan-integration/IntegrationPresentation";
 import styles from "./PresentationPublic.module.css";
-
-const IntegrationPresentation = dynamic(
-  () => import("../dashboard/bilan-integration/IntegrationPresentation"),
-  { ssr: false }
-);
 
 const MONTHS = [
   "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
@@ -228,12 +223,6 @@ function PresentationContent() {
 
   const handleLaunchFullscreen = () => {
     setPresentationOpen(true);
-    try {
-      const docEl = document.documentElement as any;
-      if (docEl.requestFullscreen) {
-        void docEl.requestFullscreen().catch(() => undefined);
-      }
-    } catch {}
   };
 
   const copyDirectLink = async () => {

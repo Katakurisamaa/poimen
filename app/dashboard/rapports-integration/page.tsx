@@ -9,7 +9,8 @@ import CrCallCenterModal from "@/components/experience/CrCallCenterModal";
 import CounselorCrWhatsAppModal from "@/components/experience/CounselorCrWhatsAppModal";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import CustomSelect from "@/components/ui/CustomSelect";
-import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
+import { getActiveContext, getActiveUserInfo, readJsonStorage } from "@/lib/client-session";
+import { getFreshAccessToken } from "@/lib/supabase";
 import { assignedCounselorId } from "@/lib/counselor-assignment";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
@@ -154,11 +155,12 @@ export default function RapportsIntegrationPage() {
   const [isCrCallCenterOpen, setIsCrCallCenterOpen] = useState(false);
   const [isCrWhatsAppOpen, setIsCrWhatsAppOpen] = useState(false);
 
-  const roleClean = workspace.role.toLowerCase().trim();
-  const isLeader = ["integration_responsable", "integration_second"].includes(roleClean);
+  const roleClean = workspace.role.toLowerCase().trim().replaceAll("_", " ");
+  const isLeader = ["integration responsable", "integration second", "super admin", "admin"].includes(roleClean);
   const activeContext = typeof window === "undefined" ? null : getActiveContext();
   const activeUser = typeof window === "undefined" ? null : getActiveUserInfo();
-  const churchId = activeContext?.context_type === "integration" ? activeContext.church_id || "" : activeUser?.church_id || "";
+  const selectedChurch = typeof window === "undefined" ? null : readJsonStorage<{ id?: string }>("selected_church");
+  const churchId = (activeContext?.context_type === "integration" ? activeContext.church_id : "") || activeUser?.church_id || selectedChurch?.id || "";
   const userId = activeUser?.id || "";
 
   useEffect(() => {
@@ -168,20 +170,33 @@ export default function RapportsIntegrationPage() {
     }
     let cancelled = false;
     setLoading(true);
-    void Promise.all([
-      getIntegrationInvites(churchId),
-      listIntegrationTeam(churchId),
-    ]).then(([invitesRes, teamRes]) => {
-      if (cancelled) return;
-      if (invitesRes.success && invitesRes.invites) {
-        setGuests(invitesRes.invites.map(mapGuest).filter(g => !g.archived));
+    (async () => {
+      try {
+        const token = await getFreshAccessToken();
+        let [invitesRes, teamRes] = await Promise.all([
+          getIntegrationInvites(churchId, token),
+          listIntegrationTeam(churchId, token),
+        ]);
+        if ((!invitesRes.success || !teamRes.success) && (/non authentifi/i.test(invitesRes.error || "") || /non authentifi/i.test(teamRes.error || ""))) {
+          const refreshed = await getFreshAccessToken(true);
+          if (refreshed) {
+            [invitesRes, teamRes] = await Promise.all([
+              getIntegrationInvites(churchId, refreshed),
+              listIntegrationTeam(churchId, refreshed),
+            ]);
+          }
+        }
+        if (cancelled) return;
+        if (invitesRes.success && invitesRes.invites) {
+          setGuests(invitesRes.invites.map(mapGuest).filter(g => !g.archived));
+        }
+        if (teamRes.success && teamRes.team) {
+          setCounselors(teamRes.team.map((m: any) => ({ id: m.id, display_name: m.name })));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      if (teamRes.success && teamRes.team) {
-        setCounselors(teamRes.team.map((m: any) => ({ id: m.id, display_name: m.name })));
-      }
-    }).finally(() => {
-      if (!cancelled) setLoading(false);
-    });
+    })();
     return () => { cancelled = true; };
   }, [workspace.ready, churchId]);
 

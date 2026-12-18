@@ -121,12 +121,30 @@ async function findAuthUserByEmail(supabase: any, email: string) {
   return null;
 }
 
-async function assertCanManageIntegrationTeam(churchId: string) {
-  if (!isUuid(churchId)) return { ok: false, error: "Église invalide." };
-  const serverSupabase = await createServerClient();
-  const { data: { user }, error: authErr } = await serverSupabase.auth.getUser();
+async function resolveServerSession(accessToken?: string) {
+  const cookieClient = await createServerClient();
+  const { data: { user: cookieUser }, error: cookieErr } = await cookieClient.auth.getUser();
+  if (!cookieErr && cookieUser) {
+    return { user: cookieUser, serverSupabase: cookieClient };
+  }
 
-  if (authErr || !user) {
+  const cleanToken = typeof accessToken === "string" ? accessToken.trim() : "";
+  if (cleanToken.length > 20) {
+    const tokenClient = await createServerClient(cleanToken);
+    const { data: { user: tokenUser }, error: tokenErr } = await tokenClient.auth.getUser(cleanToken);
+    if (!tokenErr && tokenUser) {
+      return { user: tokenUser, serverSupabase: tokenClient };
+    }
+  }
+
+  return { user: null, serverSupabase: cookieClient };
+}
+
+async function assertCanManageIntegrationTeam(churchId: string, accessToken?: string) {
+  if (!isUuid(churchId)) return { ok: false, error: "Église invalide." };
+  const { user, serverSupabase } = await resolveServerSession(accessToken);
+
+  if (!user) {
     return { ok: false, error: "Non authentifie." };
   }
 
@@ -173,12 +191,11 @@ async function assertCanManageIntegrationTeam(churchId: string) {
   return { ok: false, error: "Non autorise. Gestion reservee aux responsables integration." };
 }
 
-async function assertCanReadIntegrationTeam(churchId: string) {
+async function assertCanReadIntegrationTeam(churchId: string, accessToken?: string) {
   if (!isUuid(churchId)) return { ok: false, error: "Église invalide." };
-  const serverSupabase = await createServerClient();
-  const { data: { user }, error: authErr } = await serverSupabase.auth.getUser();
+  const { user, serverSupabase } = await resolveServerSession(accessToken);
 
-  if (authErr || !user) {
+  if (!user) {
     return { ok: false, error: "Non authentifie." };
   }
 
@@ -227,11 +244,12 @@ async function assertCanReadIntegrationTeam(churchId: string) {
   return { ok: false, error: "Non autorise." };
 }
 
-export async function listIntegrationTeam(churchId: string) {
-  const permission = await assertCanReadIntegrationTeam(churchId);
-  if (!permission.ok) return { success: false, error: permission.error };
+export async function listIntegrationTeam(churchId: string, accessToken?: string) {
+  try {
+    const permission = await assertCanReadIntegrationTeam(churchId, accessToken);
+    if (!permission.ok) return { success: false, error: permission.error };
 
-  const supabase = await getServiceSupabase();
+    const supabase = await getServiceSupabase();
 
   const { data: contexts, error: contextsError } = await supabase
     .from("user_contexts")
@@ -388,6 +406,12 @@ export async function listIntegrationTeam(churchId: string) {
     success: true,
     team: [...regularTeam, ...observationTeam]
   };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Impossible de charger l’équipe."
+    };
+  }
 }
 
 export async function listIntegrationPresenceMembers(churchId: string) {
@@ -455,8 +479,9 @@ export async function createIntegrationTeamMember(params: {
   email?: string;
   accessCode?: string;
   role: string;
+  accessToken?: string;
 }) {
-  const permission = await assertCanManageIntegrationTeam(params?.churchId || "");
+  const permission = await assertCanManageIntegrationTeam(params?.churchId || "", params?.accessToken);
   if (!permission.ok) return { success: false, error: permission.error };
 
   const supabase = await getServiceSupabase();
@@ -572,9 +597,9 @@ export async function createIntegrationTeamMember(params: {
   };
 }
 
-export async function deactivateIntegrationTeamMember(params: { churchId: string; userId: string; contextId?: string | null }) {
+export async function deactivateIntegrationTeamMember(params: { churchId: string; userId: string; contextId?: string | null; accessToken?: string }) {
   if (!params || !isUuid(params.userId) || (params.contextId && !isUuid(params.contextId))) return { success: false, error: "Membre invalide." };
-  const permission = await assertCanManageIntegrationTeam(params.churchId);
+  const permission = await assertCanManageIntegrationTeam(params.churchId, params.accessToken);
   if (!permission.ok) return { success: false, error: permission.error };
 
   const supabase = await getServiceSupabase();
@@ -1200,8 +1225,9 @@ export async function updateIntegrationTeamMember(params: {
   accessCode?: string;
   role: string;
   canDispatchAll?: boolean;
+  accessToken?: string;
 }) {
-  const permission = await assertCanManageIntegrationTeam(params?.churchId || "");
+  const permission = await assertCanManageIntegrationTeam(params?.churchId || "", params?.accessToken);
   if (!permission.ok) return { success: false, error: permission.error };
 
   const supabase = await getServiceSupabase();
@@ -1661,8 +1687,9 @@ export async function setCounselorDispatchPermission(params: {
   churchId: string;
   contextId: string;
   canDispatchAll: boolean;
+  accessToken?: string;
 }) {
-  const permission = await assertCanManageIntegrationTeam(params.churchId);
+  const permission = await assertCanManageIntegrationTeam(params.churchId, params.accessToken);
   if (!permission.ok) return { success: false, error: permission.error };
 
   const supabase = await getServiceSupabase();
@@ -1696,13 +1723,10 @@ export async function setCounselorDispatchPermission(params: {
   };
 }
 
-export async function getIntegrationInvites(churchId: string) {
-  const serverSupabase = await createServerClient();
-  const { data: { user }, error: authErr } = await serverSupabase.auth.getUser();
-  if (authErr || !user) return { success: false, error: "Non authentifié." };
-
-  const permission = await assertCanReadIntegrationTeam(churchId);
-  if (!permission.ok) return { success: false, error: permission.error };
+export async function getIntegrationInvites(churchId: string, accessToken?: string) {
+  const permission = await assertCanReadIntegrationTeam(churchId, accessToken);
+  if (!permission.ok || !permission.user) return { success: false, error: permission.error };
+  const user = permission.user;
 
   const supabase = await getServiceSupabase();
   const { data: contexts } = await supabase
@@ -1972,8 +1996,8 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
  * The service role is used only after checking the active integration leader,
  * and the response contains aggregate values rather than guest contact details.
  */
-export async function getIntegrationMonthlySummary(churchId: string) {
-  const permission = await assertCanManageIntegrationTeam(churchId);
+export async function getIntegrationMonthlySummary(churchId: string, accessToken?: string) {
+  const permission = await assertCanManageIntegrationTeam(churchId, accessToken);
   if (!permission.ok) return { success: false as const, error: permission.error };
   return computeIntegrationMonthlySummaryRaw(churchId);
 }
@@ -2012,7 +2036,7 @@ export async function getPublicIntegrationPresentationData(churchId?: string, pe
       const { data } = await supabase.from(INTEGRATION_REPORT_PLAN_TABLE)
         .select("monthly_guest_target, observation, challenge, action, owner, due_date")
         .eq("church_id", resolvedChurch.id)
-        .eq("period", period)
+        .eq("report_period", period)
         .maybeSingle();
       if (data) plan = data;
     }
@@ -2053,7 +2077,7 @@ export async function getPublicIntegrationReportPlan(churchId: string, period: s
     const { data } = await supabase.from(INTEGRATION_REPORT_PLAN_TABLE)
       .select("monthly_guest_target, observation, challenge, action, owner, due_date")
       .eq("church_id", churchId)
-      .eq("period", period)
+      .eq("report_period", period)
       .maybeSingle();
     return {
       success: true as const,
@@ -2085,8 +2109,8 @@ function isValidIntegrationReportPeriod(period: string) {
 }
 
 /** Loads the shared preparation notes and optional monthly target for a selected report period. */
-export async function getIntegrationMonthlyReportPlan(churchId: string, period: string) {
-  const permission = await assertCanManageIntegrationTeam(churchId);
+export async function getIntegrationMonthlyReportPlan(churchId: string, period: string, accessToken?: string) {
+  const permission = await assertCanManageIntegrationTeam(churchId, accessToken);
   if (!permission.ok) return { success: false as const, error: permission.error };
   if (!isValidIntegrationReportPeriod(period)) return { success: false as const, error: "Période invalide." };
 
@@ -2115,8 +2139,9 @@ export async function saveIntegrationMonthlyReportPlan(params: {
   action: string;
   owner: string;
   dueDate: string;
+  accessToken?: string;
 }) {
-  const permission = await assertCanManageIntegrationTeam(params.churchId);
+  const permission = await assertCanManageIntegrationTeam(params.churchId, params.accessToken);
   if (!permission.ok) return { success: false as const, error: permission.error };
   if (!isValidIntegrationReportPeriod(params.period)) return { success: false as const, error: "Période invalide." };
   if (params.monthlyGuestTarget !== null && (!Number.isInteger(params.monthlyGuestTarget) || params.monthlyGuestTarget < 0 || params.monthlyGuestTarget > 1000000)) {

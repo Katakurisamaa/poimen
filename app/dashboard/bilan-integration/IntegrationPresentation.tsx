@@ -194,25 +194,25 @@ function isFullscreenActive(): boolean {
   );
 }
 
-async function requestNativeFullscreen(): Promise<boolean> {
+async function requestNativeFullscreen(target?: HTMLElement | null): Promise<boolean> {
   if (typeof document === "undefined") return false;
-  const docEl = document.documentElement as HTMLElement & {
+  const el = (target || document.documentElement) as HTMLElement & {
     webkitRequestFullscreen?: () => void;
     mozRequestFullScreen?: () => void;
     msRequestFullscreen?: () => void;
   };
   try {
-    if (docEl.requestFullscreen) {
-      await docEl.requestFullscreen();
+    if (el.requestFullscreen) {
+      await el.requestFullscreen();
       return true;
-    } else if (docEl.webkitRequestFullscreen) {
-      docEl.webkitRequestFullscreen();
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
       return true;
-    } else if (docEl.mozRequestFullScreen) {
-      docEl.mozRequestFullScreen();
+    } else if (el.mozRequestFullScreen) {
+      el.mozRequestFullScreen();
       return true;
-    } else if (docEl.msRequestFullscreen) {
-      docEl.msRequestFullscreen();
+    } else if (el.msRequestFullscreen) {
+      el.msRequestFullscreen();
       return true;
     }
   } catch {
@@ -684,7 +684,8 @@ function SlideContent({ slide, data }: { slide: Slide; data: Props }) {
 }
 
 export default function IntegrationPresentation(props: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [navigation, setNavigation] = useState({ index: 0, direction: 1 });
   const [theme, setTheme] = useState(() => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark" ? "dark" : "light");
@@ -768,8 +769,8 @@ export default function IntegrationPresentation(props: Props) {
       await exitFullscreen();
       setFullscreen(false);
     } else {
-      const ok = await requestNativeFullscreen();
-      if (!ok) setFullscreen(prev => !prev);
+      const ok = await requestNativeFullscreen(overlayRef.current);
+      setFullscreen(ok);
     }
   }, []);
 
@@ -781,12 +782,12 @@ export default function IntegrationPresentation(props: Props) {
   }, [props]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
-    dialog.showModal();
+    const previousDocOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    closeButtonRef.current?.focus({ preventScroll: true });
 
     const syncFullscreen = () => setFullscreen(isFullscreenActive());
     document.addEventListener("fullscreenchange", syncFullscreen);
@@ -799,11 +800,8 @@ export default function IntegrationPresentation(props: Props) {
       document.removeEventListener("webkitfullscreenchange", syncFullscreen);
       document.removeEventListener("mozfullscreenchange", syncFullscreen);
       document.removeEventListener("msfullscreenchange", syncFullscreen);
-      if (isFullscreenActive()) {
-        void exitFullscreen().catch(() => undefined);
-      }
-      dialog.close();
       document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousDocOverflow;
       previousFocus?.focus({ preventScroll: true });
     };
   }, []);
@@ -851,20 +849,16 @@ export default function IntegrationPresentation(props: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [handleClose, isFilterOpen, navigate, props.onSelectMonths, slideCount, toggleFullscreen]);
 
+  if (typeof document === "undefined") return null;
+
   return createPortal(
-    <dialog
-      ref={dialogRef}
+    <div
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
       className={styles.presentation}
       data-presentation-theme={theme}
       aria-label="Présentation du bilan de l’intégration"
-      onCancel={event => {
-        event.preventDefault();
-        if (isFullscreenActive()) {
-          void exitFullscreen().catch(() => undefined);
-        } else {
-          handleClose();
-        }
-      }}
     >
       <header className={styles.toolbar}>
         <div className={styles.brand}>
@@ -903,11 +897,11 @@ export default function IntegrationPresentation(props: Props) {
             {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
           </button>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={handleClose}
             aria-label="Fermer la présentation (Échap)"
             title="Fermer (Échap)"
-            autoFocus
           >
             <X size={20} />
           </button>
@@ -1110,7 +1104,7 @@ export default function IntegrationPresentation(props: Props) {
           </button>
         </div>
       </footer>
-    </dialog>,
+    </div>,
     document.body,
   );
 }

@@ -27,9 +27,9 @@ function load(file, dependencies = {}) {
   return fixtureModule.exports;
 }
 
-function harness({ user = null, sessionResult = () => ({ data: null }), serviceResult = () => ({ data: null }), users = [] } = {}) {
+function harness({ user = null, tokenUser = null, sessionResult = () => ({ data: null }), serviceResult = () => ({ data: null }), users = [] } = {}) {
   const calls = [];
-  function client(kind, resolve) {
+  function client(kind, resolve, boundToken = null) {
     function buildQuery(query) {
       const chain = {};
       for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'is', 'ilike', 'order', 'limit']) {
@@ -46,7 +46,12 @@ function harness({ user = null, sessionResult = () => ({ data: null }), serviceR
     }
     return {
       auth: {
-        getUser: async () => ({ data: { user }, error: null }),
+        getUser: async (jwt) => {
+          if (jwt || boundToken) {
+            return { data: { user: tokenUser }, error: tokenUser ? null : { message: 'invalid jwt' } };
+          }
+          return { data: { user }, error: null };
+        },
         admin: {
           listUsers: async () => ({ data: { users }, error: null }),
           createUser: async () => { throw new Error('Unexpected account creation'); },
@@ -66,7 +71,7 @@ function harness({ user = null, sessionResult = () => ({ data: null }), serviceR
   let privilegedClients = 0;
   const actions = load('app/actions/auth.ts', {
     '@supabase/supabase-js': { createClient: () => { privilegedClients++; return service; } },
-    '@/lib/supabase-server': { createClient: async () => session },
+    '@/lib/supabase-server': { createClient: async (accessToken) => accessToken ? client('token-session', sessionResult, accessToken) : session },
     '@/lib/auth-contexts': load('lib/auth-contexts.ts'),
     '@/lib/security-validation': load('lib/security-validation.ts'),
     '@/lib/default-disciple-families': load('lib/default-disciple-families.ts'),
@@ -227,4 +232,22 @@ test('missing authorization table fails closed', async () => {
   const h = harness({ user: { id: userId, email: 'manager@example.com' }, sessionResult: () => ({ data: null, error: { message: 'table missing' } }) });
   assert.equal((await h.actions.listIntegrationTeam(churchId)).success, false);
   assert.equal(h.privilegedClients(), 0);
+});
+
+test('verified accessToken fallback works when SSR cookies are absent and rejects forged tokens', async () => {
+  const rejected = harness({ user: null, tokenUser: null });
+  assert.equal((await rejected.actions.listIntegrationTeam(churchId, 'forged-token-12345678901234567890')).success, false);
+  assert.equal((await rejected.actions.getIntegrationMonthlySummary(churchId, 'forged-token-12345678901234567890')).success, false);
+  assert.equal(rejected.privilegedClients(), 0);
+
+  const member = { role: 'integration_responsable', active: true };
+  const verified = harness({
+    user: null,
+    tokenUser: { id: userId, email: 'manager@example.com' },
+    sessionResult: () => ({ data: [member] }),
+    serviceResult: q => ({ data: q.table === 'user_contexts' ? [{ id: contextId, user_id: userId, email: 'manager@example.com', role: 'integration_responsable', display_name: 'Manager Test', active: true }] : [] }),
+  });
+  const res = await verified.actions.listIntegrationTeam(churchId, 'verified-jwt-12345678901234567890');
+  assert.equal(res.success, true);
+  assert.equal(res.team.length, 1);
 });

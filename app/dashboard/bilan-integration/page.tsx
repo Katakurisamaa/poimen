@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import {
   Activity, BarChart3, Check, Copy, FileChartColumnIncreasing,
   HeartHandshake, LoaderCircle, Phone, PhoneForwarded, PhoneOff,
@@ -9,11 +8,11 @@ import {
 } from "lucide-react";
 import { getIntegrationMonthlyReportPlan, getIntegrationMonthlySummary, saveIntegrationMonthlyReportPlan } from "@/app/actions/auth";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
-import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
+import { getActiveContext, getActiveUserInfo, readJsonStorage } from "@/lib/client-session";
+import { getFreshAccessToken } from "@/lib/supabase";
 import { useWorkspace } from "@/lib/use-workspace";
+import IntegrationPresentation from "./IntegrationPresentation";
 import styles from "./IntegrationMonthlyReport.module.css";
-
-const IntegrationPresentation = dynamic(() => import("./IntegrationPresentation"), { ssr: false });
 
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 const MONTH_SHORT = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"];
@@ -83,11 +82,12 @@ export default function IntegrationMonthlyReportPage() {
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [presentationInitialMonths, setPresentationInitialMonths] = useState<number[]>([]);
 
-  const role = workspace.role.toLowerCase().trim();
-  const canView = role === "integration_responsable" || role === "integration_second";
+  const role = workspace.role.toLowerCase().trim().replaceAll("_", " ");
+  const canView = ["integration responsable", "integration second", "super admin", "admin"].includes(role);
   const context = typeof window === "undefined" ? null : getActiveContext();
   const activeUser = typeof window === "undefined" ? null : getActiveUserInfo();
-  const churchId = context?.context_type === "integration" ? context.church_id || "" : activeUser?.church_id || "";
+  const selectedChurch = typeof window === "undefined" ? null : readJsonStorage<{ id?: string }>("selected_church");
+  const churchId = (context?.context_type === "integration" ? context.church_id : "") || activeUser?.church_id || selectedChurch?.id || "";
   const requestKey = `${churchId}:${retryVersion}`;
   const sortedMonths = selectedMonths.slice().sort((a, b) => a - b);
   const reportPeriod = `${selectedYear}-${sortedMonths.map(month => String(month).padStart(2, "0")).join(",")}`;
@@ -106,48 +106,68 @@ export default function IntegrationMonthlyReportPage() {
     if (!workspace.ready || !canView || !churchId) return;
 
     let active = true;
-    getIntegrationMonthlySummary(churchId).then(result => {
-      if (!active) return;
-      if (result.success) {
-        setReportState({ key: requestKey, report: result });
-        setRequestState({ key: requestKey, loading: false });
-      } else {
-        setRequestState({ key: requestKey, loading: false, error: result.error });
+    (async () => {
+      try {
+        const token = await getFreshAccessToken();
+        let result = await getIntegrationMonthlySummary(churchId, token);
+        if (!result.success && /non authentifi/i.test(result.error || "")) {
+          const refreshed = await getFreshAccessToken(true);
+          if (refreshed) {
+            result = await getIntegrationMonthlySummary(churchId, refreshed);
+          }
+        }
+        if (!active) return;
+        if (result.success) {
+          setReportState({ key: requestKey, report: result });
+          setRequestState({ key: requestKey, loading: false });
+        } else {
+          setRequestState({ key: requestKey, loading: false, error: result.error });
+        }
+      } catch {
+        if (active) setRequestState({ key: requestKey, loading: false, error: "Le bilan n’a pas pu être chargé. Réessaie dans un instant." });
       }
-    }).catch(() => {
-      if (active) setRequestState({ key: requestKey, loading: false, error: "Le bilan n’a pas pu être chargé. Réessaie dans un instant." });
-    });
+    })();
     return () => { active = false; };
   }, [canView, churchId, requestKey, workspace.ready]);
 
   useEffect(() => {
     if (!workspace.ready || !canView || !churchId) return;
     let active = true;
-    getIntegrationMonthlyReportPlan(churchId, reportPeriod).then(result => {
-      if (!active) return;
-      if (result.success) {
-        const plan = result.plan;
-        setPlanForm(plan ? {
-          monthlyGuestTarget: plan.monthly_guest_target == null ? "" : String(plan.monthly_guest_target),
-          observation: plan.observation || "",
-          challenge: plan.challenge || "",
-          action: plan.action || "",
-          owner: plan.owner || "",
-          dueDate: plan.due_date || "",
-        } : EMPTY_PLAN);
-        setPlanRequest({ key: planRequestKey, loading: false });
-      } else {
-        setPlanForm(EMPTY_PLAN);
-        setPlanSavedKey("");
-        setPlanRequest({ key: planRequestKey, loading: false, error: result.error, setupRequired: "setupRequired" in result && result.setupRequired });
+    (async () => {
+      try {
+        const token = await getFreshAccessToken();
+        let result = await getIntegrationMonthlyReportPlan(churchId, reportPeriod, token);
+        if (!result.success && /non authentifi/i.test(result.error || "")) {
+          const refreshed = await getFreshAccessToken(true);
+          if (refreshed) {
+            result = await getIntegrationMonthlyReportPlan(churchId, reportPeriod, refreshed);
+          }
+        }
+        if (!active) return;
+        if (result.success) {
+          const plan = result.plan;
+          setPlanForm(plan ? {
+            monthlyGuestTarget: plan.monthly_guest_target == null ? "" : String(plan.monthly_guest_target),
+            observation: plan.observation || "",
+            challenge: plan.challenge || "",
+            action: plan.action || "",
+            owner: plan.owner || "",
+            dueDate: plan.due_date || "",
+          } : EMPTY_PLAN);
+          setPlanRequest({ key: planRequestKey, loading: false });
+        } else {
+          setPlanForm(EMPTY_PLAN);
+          setPlanSavedKey("");
+          setPlanRequest({ key: planRequestKey, loading: false, error: result.error, setupRequired: "setupRequired" in result && result.setupRequired });
+        }
+      } catch {
+        if (active) {
+          setPlanForm(EMPTY_PLAN);
+          setPlanSavedKey("");
+          setPlanRequest({ key: planRequestKey, loading: false, error: "Le plan d’action n’a pas pu être chargé." });
+        }
       }
-    }).catch(() => {
-      if (active) {
-        setPlanForm(EMPTY_PLAN);
-        setPlanSavedKey("");
-        setPlanRequest({ key: planRequestKey, loading: false, error: "Le plan d’action n’a pas pu être chargé." });
-      }
-    });
+    })();
     return () => { active = false; };
   }, [canView, churchId, planRequestKey, reportPeriod, workspace.ready]);
 
@@ -300,6 +320,7 @@ export default function IntegrationMonthlyReportPage() {
     setPlanSaving(true);
     setPlanSavedKey("");
     try {
+      const accessToken = await getFreshAccessToken();
       const result = await saveIntegrationMonthlyReportPlan({
         churchId,
         period: reportPeriod,
@@ -309,6 +330,7 @@ export default function IntegrationMonthlyReportPage() {
         action: planForm.action,
         owner: planForm.owner,
         dueDate: planForm.dueDate,
+        accessToken,
       });
       if (result.success) {
         setPlanSavedKey(planKey);
@@ -349,27 +371,6 @@ export default function IntegrationMonthlyReportPage() {
   const openPresentation = () => {
     setPresentationInitialMonths(selectedMonths.slice());
     setPresentationOpen(true);
-    try {
-      const doc = document as Document & {
-        webkitFullscreenElement?: Element;
-        mozFullScreenElement?: Element;
-        msFullscreenElement?: Element;
-      };
-      const isFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement);
-      if (!isFs) {
-        const docEl = document.documentElement as HTMLElement & {
-          webkitRequestFullscreen?: () => void;
-          mozRequestFullScreen?: () => void;
-          msRequestFullscreen?: () => void;
-        };
-        if (docEl.requestFullscreen) void docEl.requestFullscreen().catch(() => undefined);
-        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
-        else if (docEl.mozRequestFullScreen) docEl.mozRequestFullScreen();
-        else if (docEl.msRequestFullscreen) docEl.msRequestFullscreen();
-      }
-    } catch {
-      // ignore
-    }
   };
 
   if (!workspace.ready) return <div className={styles.loading}><LoaderCircle size={24} /> Chargement du bilan…</div>;
@@ -459,7 +460,12 @@ export default function IntegrationMonthlyReportPage() {
         {error && (
           <div className={styles.errorCard} role="alert">
             <span>{error}</span>
-            <button type="button" onClick={() => setRetryVersion(version => version + 1)}>Réessayer</button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" onClick={() => setRetryVersion(version => version + 1)}>Réessayer</button>
+              {/non authentifi/i.test(error) && (
+                <a href="/login" className={styles.presentationButton} style={{ textDecoration: "none" }}>Se reconnecter</a>
+              )}
+            </div>
           </div>
         )}
 
