@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import crypto from 'node:crypto';
 import ts from 'typescript';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +33,7 @@ function harness({ user = null, tokenUser = null, sessionResult = () => ({ data:
   function client(kind, resolve, boundToken = null) {
     function buildQuery(query) {
       const chain = {};
-      for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'is', 'ilike', 'order', 'limit']) {
+      for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'is', 'ilike', 'order', 'limit', 'range']) {
         chain[method] = (...args) => {
           if (['insert', 'update', 'delete'].includes(method)) { query.op = method; query.payload = args[0]; }
           else if (method !== 'select') query.filters.push([method, ...args]);
@@ -70,12 +71,14 @@ function harness({ user = null, tokenUser = null, sessionResult = () => ({ data:
   const service = client('service', serviceResult);
   let privilegedClients = 0;
   const actions = load('app/actions/auth.ts', {
+    'node:crypto': crypto,
     '@supabase/supabase-js': { createClient: () => { privilegedClients++; return service; } },
     '@/lib/supabase-server': { createClient: async (accessToken) => accessToken ? client('token-session', sessionResult, accessToken) : session },
     '@/lib/auth-contexts': load('lib/auth-contexts.ts'),
     '@/lib/security-validation': load('lib/security-validation.ts'),
     '@/lib/default-disciple-families': load('lib/default-disciple-families.ts'),
     '@/lib/assignment-history': load('lib/assignment-history.ts'),
+    '@/lib/guest-loyalty': load('lib/guest-loyalty.ts'),
   });
   return { actions, calls, privilegedClients: () => privilegedClients };
 }
@@ -250,4 +253,32 @@ test('verified accessToken fallback works when SSR cookies are absent and reject
   const res = await verified.actions.listIntegrationTeam(churchId, 'verified-jwt-12345678901234567890');
   assert.equal(res.success, true);
   assert.equal(res.team.length, 1);
+});
+
+test('monthly summary separates returns from loyalty and includes eligible transfers once', async () => {
+  const { loyaltyWindow } = load('lib/guest-loyalty.ts');
+  const attendance = Object.fromEntries(loyaltyWindow().sundays.slice(0, 4).map(day => [day, true]));
+  const rows = [
+    { est_revenu_culte: true },
+    { attendance },
+    { local_church: true, choisi_notre_eglise: true, attendance },
+    { local_church: true, est_revenu_culte: true },
+    { commentaire_suivi: '[MOTIF_RETRAIT:suivi_termine]', statut_affectation: 'sans_suite' },
+    { commentaire_suivi: '[CHOISI_NOTRE_EGLISE]' },
+  ].map(row => ({ arrival_date: '2020-01-05', local_church: false, ...row }));
+  const h = harness({
+    user: { id: userId, email: 'manager@example.com' },
+    sessionResult: () => ({ data: [{ role: 'integration_responsable', active: true }] }),
+    serviceResult: q => ({ data: q.table === 'invites' ? rows : [] }),
+  });
+  const report = await h.actions.getIntegrationMonthlySummary(churchId);
+  assert.equal(report.success, true, report.error);
+  const [month] = report.months;
+  assert.equal(month.month, '2020-01');
+  assert.equal(month.guestsReceived, 6);
+  assert.equal(month.withoutLocalChurch, 4);
+  assert.equal(month.chosenLocalChurch, 2);
+  assert.equal(month.loyaltyEligible, 5);
+  assert.equal(month.returnedToChurch, 4);
+  assert.equal(month.fidelizedWithoutLocalChurch, 4);
 });

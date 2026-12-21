@@ -7,11 +7,13 @@ import {
   MessageSquare, Loader2
 } from "lucide-react";
 import type { ConserveGuestPayload } from "@/app/actions/auth";
+import { formatChosenLocalChurchQuestion } from "@/lib/guest-loyalty";
 import styles from "./QualifyGuestModal.module.css";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  churchName?: string | null;
   guest: {
     id: string;
     civility: string;
@@ -21,6 +23,7 @@ interface Props {
     email?: string;
     prevuRevenir?: boolean;
     estRevenuCulte?: boolean;
+    choisiNotreEglise?: boolean;
     groupeWhatsapp?: boolean;
     interetFormation?: boolean;
     interetCDM?: boolean;
@@ -34,13 +37,14 @@ interface Props {
   onConfirm: (payload: ConserveGuestPayload) => Promise<void>;
 }
 
-export default function QualifyGuestModal({ isOpen, onClose, guest, onConfirm }: Props) {
+export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, onConfirm }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Form states matching CR Call Center
   const [prevuRevenir, setPrevuRevenir] = useState(true);
   const [estRevenuCulte, setEstRevenuCulte] = useState(false);
+  const [choisiNotreEglise, setChoisiNotreEglise] = useState(false);
   const [groupeWhatsapp, setGroupeWhatsapp] = useState(false);
   const [interetFormation, setInteretFormation] = useState(false);
   const [interetCDM, setInteretCDM] = useState(false);
@@ -55,6 +59,7 @@ export default function QualifyGuestModal({ isOpen, onClose, guest, onConfirm }:
     if (!isOpen || !guest) return;
     setPrevuRevenir(guest.prevuRevenir ?? true);
     setEstRevenuCulte(guest.estRevenuCulte ?? false);
+    setChoisiNotreEglise(guest.choisiNotreEglise ?? false);
     setGroupeWhatsapp(guest.groupeWhatsapp ?? false);
     setInteretFormation(guest.interetFormation ?? false);
     setInteretCDM(guest.interetCDM ?? false);
@@ -90,6 +95,7 @@ export default function QualifyGuestModal({ isOpen, onClose, guest, onConfirm }:
       await onConfirm({
         prevuRevenir,
         estRevenuCulte,
+        choisiNotreEglise,
         groupeWhatsapp,
         interetFormation,
         interetCDM,
@@ -179,6 +185,18 @@ export default function QualifyGuestModal({ isOpen, onClose, guest, onConfirm }:
                 </div>
                 <span className={styles.checkLabel}>Groupe WhatsApp</span>
               </div>
+
+              <button
+                type="button"
+                aria-pressed={choisiNotreEglise}
+                className={`${styles.checkItem} ${choisiNotreEglise ? styles.checkItemActive : ""}`}
+                onClick={() => setChoisiNotreEglise(!choisiNotreEglise)}
+              >
+                <span className={styles.checkboxSquare}>
+                  {choisiNotreEglise && <Check size={13} />}
+                </span>
+                <span className={styles.checkLabel}>{formatChosenLocalChurchQuestion(churchName)}</span>
+              </button>
             </div>
           </div>
 

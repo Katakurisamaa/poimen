@@ -15,6 +15,7 @@ import { getFreshAccessToken } from "@/lib/supabase";
 import { assignedCounselorId } from "@/lib/counselor-assignment";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
+import { hasChosenLocalChurch, hasReturnedToChurch, isGuestFidelized, loyaltyWindow } from "@/lib/guest-loyalty";
 import { useWorkspace } from "@/lib/use-workspace";
 import soulStyles from "../affectation/SoulsWorkspace.module.css";
 import filterStyles from "../affectation/Affectation.module.css";
@@ -30,6 +31,7 @@ interface StatsGuest {
   event: string;
   aps: boolean;
   localChurch: boolean;
+  choisiNotreEglise: boolean;
   autreEglise?: string;
   responsible: string;
   assigned_to?: string | null;
@@ -74,7 +76,8 @@ interface StatsGuest {
 
 function mapGuest(g: any): StatsGuest {
   const isAssigned = Boolean(g.assigned_to || (g.responsible && g.responsible !== "Non assigné" && g.responsible.trim() !== ""));
-  const rawStatut = g.statut_affectation;
+  const rawStatut = g.statut_affectation || g.commentaire_suivi?.match(/\[STATUT:\s*([^\]]+)\]/i)?.[1]?.trim();
+  const motifRetrait = g.motif_retrait || g.commentaire_suivi?.match(/\[MOTIF_RETRAIT:\s*([^\]]+)\]/i)?.[1]?.trim();
   const hadPastFollowup = rawStatut === "sans_suite" || rawStatut === "conserve" || Boolean(g.appel_abouti);
   const isFreshUnassigned = !isAssigned && !hadPastFollowup;
   return {
@@ -88,20 +91,26 @@ function mapGuest(g: any): StatsGuest {
     event: g.event || "Culte",
     aps: Boolean(g.aps),
     localChurch: Boolean(g.local_church),
+    choisiNotreEglise: hasChosenLocalChurch(g),
     autreEglise: g.autre_eglise || "",
     responsible: g.responsible || "Non assigné",
     assigned_to: g.assigned_to || null,
     status: g.status || "Nouveau",
     famille_disciple: g.famille_disciple || "AUCUNE",
-    statutAffectation: rawStatut || (isAssigned ? "en_attente_contact" : "a_affecter"),
-    suiviTermine: Boolean(g.suivi_termine || g.motif_retrait === "suivi_termine"),
-    motifRetrait: g.motif_retrait || "",
+    statutAffectation:
+      rawStatut === "sans_suite"
+        ? "sans_suite"
+        : rawStatut === "conserve" || (isAssigned && !isFreshUnassigned && Boolean(g.appel_abouti))
+          ? "conserve"
+          : rawStatut || (isAssigned ? "en_attente_contact" : "a_affecter"),
+    suiviTermine: Boolean(g.suivi_termine || motifRetrait === "suivi_termine"),
+    motifRetrait: motifRetrait || "",
     archived: Boolean(g.archived),
-    attendance: isFreshUnassigned ? {} : (g.attendance || {}),
+    attendance: g.attendance || {},
     appelAbouti: isFreshUnassigned ? false : Boolean(g.appel_abouti),
     groupeWhatsapp: isFreshUnassigned ? false : Boolean(g.groupe_whatsapp),
     prevuRevenir: isFreshUnassigned ? false : Boolean(g.prevu_revenir),
-    estRevenuCulte: isFreshUnassigned ? false : Boolean(g.est_revenu_culte),
+    estRevenuCulte: Boolean(g.est_revenu_culte),
     cocktailBienvenue: isFreshUnassigned ? false : Boolean(g.cocktail_bienvenue),
     pcnc: isFreshUnassigned ? false : Boolean(g.pcnc),
     p101: isFreshUnassigned ? false : Boolean(g.p101),
@@ -254,7 +263,8 @@ export default function RapportsIntegrationPage() {
   const selectedCounselorName = counselors.find(c => c.id === counselorFilter)?.display_name;
   const avgCDM = Math.round(filtered.reduce((acc, g) => acc + calculateRate(g, thursdays), 0) / (filtered.length || 1));
   const avgCulte = Math.round(filtered.reduce((acc, g) => acc + calculateRate(g, sundays), 0) / (filtered.length || 1));
-  const fidelises = filtered.filter(g => g.suiviTermine || calculateRate(g, thursdays) >= 45 || calculateRate(g, sundays) >= 45).length;
+  const period = loyaltyWindow();
+  const fidelises = filtered.filter(g => isGuestFidelized(g, period)).length;
   const availableFamilies = useMemo(() => [...DEFAULT_DISCIPLE_FAMILIES], []);
 
   return (
@@ -393,7 +403,7 @@ export default function RapportsIntegrationPage() {
             { label: "Sans église", value: filtered.filter(g => !g.localChurch).length },
             { label: "Avec téléphone", value: filtered.filter(g => g.phone.trim() !== "").length },
             { label: "Fiches APS", value: filtered.filter(g => g.aps).length },
-            { label: "Revenus au culte", value: filtered.filter(g => g.estRevenuCulte).length },
+            { label: "Revenus au culte", value: filtered.filter(g => hasReturnedToChurch(g, period)).length },
             { label: "Groupe WhatsApp", value: filtered.filter(g => g.groupeWhatsapp).length },
             { label: "Cocktail de bienvenue", value: filtered.filter(g => g.cocktailBienvenue).length },
           ]}

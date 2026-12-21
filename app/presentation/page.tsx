@@ -7,6 +7,7 @@ import {
   Play, Church, Check, Copy, LogIn
 } from "lucide-react";
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import { monthlyLoyalty } from "@/lib/guest-loyalty";
 import PoimenLoader from "@/components/brand/PoimenLoader";
 import { getPublicIntegrationPresentationData, getPublicIntegrationReportPlan } from "@/app/actions/auth";
 import IntegrationPresentation from "../dashboard/bilan-integration/IntegrationPresentation";
@@ -151,6 +152,8 @@ function PresentationContent() {
     callsReached: sum.callsReached + month.callsReached,
     withLocalChurch: sum.withLocalChurch + month.withLocalChurch,
     withoutLocalChurch: sum.withoutLocalChurch + month.withoutLocalChurch,
+    chosenLocalChurch: sum.chosenLocalChurch + (month.chosenLocalChurch ?? 0),
+    loyaltyEligible: sum.loyaltyEligible + (month.loyaltyEligible ?? month.withoutLocalChurch),
     salvationPrayer: sum.salvationPrayer + month.salvationPrayer,
     integratedCdm: sum.integratedCdm + month.integratedCdm,
     pcnc: sum.pcnc + month.pcnc,
@@ -163,7 +166,7 @@ function PresentationContent() {
     guestsWithoutNextStep: sum.guestsWithoutNextStep + (month.uninitiatedCalls ?? month.guestsWithoutNextStep ?? 0),
   }), {
     guestsReceived: 0, guestsWithoutFamily: 0, guestsWithPhone: 0, wrongNumbers: 0, noAnswer: 0, callsReached: 0,
-    withLocalChurch: 0, withoutLocalChurch: 0, salvationPrayer: 0, integratedCdm: 0,
+    withLocalChurch: 0, withoutLocalChurch: 0, chosenLocalChurch: 0, loyaltyEligible: 0, salvationPrayer: 0, integratedCdm: 0,
     pcnc: 0, returnedToChurch: 0, returnedWithoutLocalChurch: 0, fidelizedWithoutLocalChurch: 0,
     uninitiatedCalls: 0, awaitingAssignment: 0, awaitingContact: 0, guestsWithoutNextStep: 0,
   }), [selectedSummaries]);
@@ -186,16 +189,11 @@ function PresentationContent() {
     const monthNumber = index + 1;
     const summary = reportData?.months.find(item => item.month === `${selectedYear}-${String(monthNumber).padStart(2, "0")}`);
     const received = summary?.guestsReceived || 0;
-    const fidelized = summary?.fidelizedWithoutLocalChurch || 0;
-    const withoutLocalChurch = summary?.withoutLocalChurch || 0;
-    const fidelityRate = withoutLocalChurch > 0 ? Math.round((fidelized / withoutLocalChurch) * 100) : null;
     return {
       month: MONTH_SHORT[index],
       monthNumber,
       received,
-      fidelized,
-      withoutLocalChurch,
-      fidelityRate,
+      ...monthlyLoyalty(summary),
       selected: selectedMonths.includes(monthNumber),
     };
   }), [reportData, selectedMonths, selectedYear]);

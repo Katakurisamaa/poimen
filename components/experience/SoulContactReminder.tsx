@@ -245,6 +245,7 @@ export default function SoulContactReminder() {
         .from("invites")
         .update({
           appel_abouti: true,
+          statut_affectation: "conserve",
           commentaire_suivi: (soul.commentaire_suivi ? soul.commentaire_suivi + "\n" : "") + "Contact établi (appel abouti le " + new Date().toLocaleDateString("fr-FR") + ")"
         })
         .eq("id", soul.id);
@@ -382,6 +383,7 @@ export default function SoulContactReminder() {
         .from("invites")
         .update({
           appel_abouti: true,
+          statut_affectation: "conserve",
           commentaire_suivi: (soul.commentaire_suivi ? soul.commentaire_suivi + "\n" : "") + "Contact établi par e-mail le " + new Date().toLocaleDateString("fr-FR")
         })
         .eq("id", soul.id);
@@ -407,6 +409,7 @@ export default function SoulContactReminder() {
         .from("invites")
         .update({
           appel_abouti: true,
+          statut_affectation: "conserve",
           rencontre_effectuee: true,
           commentaire_suivi: (soul.commentaire_suivi ? soul.commentaire_suivi + "\n" : "") + "Rencontre effectuée en personne au culte le " + new Date().toLocaleDateString("fr-FR")
         })

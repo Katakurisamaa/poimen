@@ -4,12 +4,17 @@ if (typeof process !== "undefined" && process.env) {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 }
 
+import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createServerClient } from "@/lib/supabase-server";
 import { SUPER_ADMIN_EMAIL, inferContextType, normalizeFamilyRole } from "@/lib/auth-contexts";
 import { isUuid, isFamilyLeader, validTeamInput, validObservationMemberInput } from "@/lib/security-validation";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
 import { isAssignmentDate, markCurrentAssignments, type AssignmentHistoryEntry, type AssignmentHistoryScope, type CurrentAssignment } from "@/lib/assignment-history";
+import {
+  CHOSEN_LOCAL_CHURCH_TAG, evaluateMonthlyLoyaltyGuest, hasChosenLocalChurch,
+  hasChosenLocalChurchMarker, hasReturnedToChurch, loyaltyWindow, stripChosenLocalChurchMarker,
+} from "@/lib/guest-loyalty";
 
 type ResolvedAccess = {
   role: string;
@@ -1832,13 +1837,26 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
       (async () => {
         const rows: Record<string, any>[] = [];
         const pageSize = 1000;
+        const baseColumns = "arrival_date, phone, faux_numero, ne_decroche_pas, appel_abouti, local_church, aps, dans_famille_disciple, famille_disciple, is_in_bergerie, bergerie_id, integre_cdm, pcnc, p101, p201, p301, interet_formation, est_revenu_culte, attendance, motif_retrait, statut_affectation, assigned_to, responsible, prevu_revenir, rdv_pastoral, souhait_suivi, commentaire_suivi";
+        let selectColumns = `${baseColumns}, choisi_notre_eglise`;
         for (let start = 0; ; start += pageSize) {
-          const { data, error } = await supabase.from("invites")
-            .select("arrival_date, phone, faux_numero, ne_decroche_pas, appel_abouti, local_church, aps, dans_famille_disciple, famille_disciple, is_in_bergerie, bergerie_id, integre_cdm, pcnc, p101, p201, p301, interet_formation, est_revenu_culte, attendance, motif_retrait, statut_affectation, assigned_to, responsible, prevu_revenir, rdv_pastoral, souhait_suivi, commentaire_suivi")
+          let { data, error } = await supabase.from("invites")
+            .select(selectColumns)
             .eq("church_id", churchId)
             .eq("archived", false)
             .order("arrival_date", { ascending: true })
             .range(start, start + pageSize - 1);
+          if (error && /choisi_notre_eglise/i.test(error.message || "") && selectColumns !== baseColumns) {
+            selectColumns = baseColumns;
+            const retry = await supabase.from("invites")
+              .select(selectColumns)
+              .eq("church_id", churchId)
+              .eq("archived", false)
+              .order("arrival_date", { ascending: true })
+              .range(start, start + pageSize - 1);
+            data = retry.data;
+            error = retry.error;
+          }
           if (error) throw error;
           rows.push(...(data || []));
           if ((data || []).length < pageSize) break;
@@ -1870,6 +1888,8 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
       callsReached: number;
       withLocalChurch: number;
       withoutLocalChurch: number;
+      chosenLocalChurch: number;
+      loyaltyEligible: number;
       salvationPrayer: number;
       integratedCdm: number;
       pcnc: number;
@@ -1883,15 +1903,7 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
     }>();
 
     const familyAssignments = new Map<string, { familyName: string; count: number }>();
-    const isReturned = (guest: Record<string, any>) => {
-      if (guest.est_revenu_culte) return true;
-      const attendance = guest.attendance && typeof guest.attendance === "object" ? guest.attendance : {};
-      const arrivalDate = typeof guest.arrival_date === "string" ? guest.arrival_date : "";
-      return Object.entries(attendance).some(([date, present]) => {
-        if (present !== true || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= arrivalDate) return false;
-        return new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
-      });
-    };
+    const period = loyaltyWindow();
 
     for (const guest of arrivalRows) {
       const arrivalDate = typeof guest.arrival_date === "string" ? guest.arrival_date : "";
@@ -1902,7 +1914,7 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
       if (!bucket) {
         bucket = {
           month, guestsReceived: 0, guestsWithoutFamily: 0, guestsWithPhone: 0, wrongNumbers: 0, noAnswer: 0, callsReached: 0,
-          withLocalChurch: 0, withoutLocalChurch: 0, salvationPrayer: 0, integratedCdm: 0,
+          withLocalChurch: 0, withoutLocalChurch: 0, chosenLocalChurch: 0, loyaltyEligible: 0, salvationPrayer: 0, integratedCdm: 0,
           pcnc: 0, returnedToChurch: 0, returnedWithoutLocalChurch: 0, fidelizedWithoutLocalChurch: 0,
           uninitiatedCalls: 0, awaitingAssignment: 0, awaitingContact: 0, guestsWithoutNextStep: 0,
         };
@@ -1921,14 +1933,8 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
       if (guest.aps === true) bucket.salvationPrayer += 1;
       if (guest.integre_cdm === true) bucket.integratedCdm += 1;
       if (guest.interet_formation === true || guest.pcnc === true || guest.p101 === true || guest.p201 === true || guest.p301 === true) bucket.pcnc += 1;
-      if (isReturned(guest)) {
-        bucket.returnedToChurch += 1;
-        if (guest.local_church !== true) bucket.returnedWithoutLocalChurch += 1;
-      }
-      const followupCompleted = guest.motif_retrait === "suivi_termine";
-      if (guest.local_church !== true && (isReturned(guest) || followupCompleted)) {
-        bucket.fidelizedWithoutLocalChurch += 1;
-      }
+      const choseOurChurch = hasChosenLocalChurch(guest);
+      if (choseOurChurch) bucket.chosenLocalChurch += 1;
 
       const recordedFamily = typeof guest.famille_disciple === "string" ? guest.famille_disciple.trim() : "";
       const hasRecordedFamily = !!recordedFamily && normalizeFamily(recordedFamily) !== "aucune";
@@ -1944,10 +1950,26 @@ async function computeIntegrationMonthlySummaryRaw(churchId: string) {
       const isAssigned = Boolean(guest.assigned_to || (typeof guest.responsible === "string" && !!guest.responsible.trim() && guest.responsible.trim() !== "Non assigné"));
       const isSansSuite = rawStatut === "sans_suite" || guest.statut_affectation === "sans_suite" || motifRetrait === "sans_suite";
       const isConserve = rawStatut === "conserve" || guest.statut_affectation === "conserve";
-      const isSuiviTermine = motifRetrait === "suivi_termine" || followupCompleted;
+      const isSuiviTermine = motifRetrait === "suivi_termine";
+      const profile = {
+        arrivalDate,
+        attendance: guest.attendance,
+        estRevenuCulte: guest.est_revenu_culte,
+        localChurch: guest.local_church === true,
+        choisiNotreEglise: choseOurChurch,
+        statutAffectation: rawStatut,
+        motifRetrait,
+      };
+      if (hasReturnedToChurch(profile, period)) {
+        bucket.returnedToChurch += 1;
+        if (!profile.localChurch) bucket.returnedWithoutLocalChurch += 1;
+      }
+      const loyalty = evaluateMonthlyLoyaltyGuest(profile, period);
+      if (loyalty.inLoyaltyCohort) bucket.loyaltyEligible += 1;
+      if (loyalty.isFidelized) bucket.fidelizedWithoutLocalChurch += 1;
 
       const isAwaitingAssignment = !isSansSuite && !isConserve && !isSuiviTermine && !isAssigned;
-      const isAwaitingContact = !isSansSuite && !isConserve && !isSuiviTermine && isAssigned && (rawStatut === "en_attente_contact" || !guest.appel_abouti);
+      const isAwaitingContact = !isSansSuite && !isConserve && !isSuiviTermine && isAssigned && !guest.appel_abouti;
 
       if (isAwaitingAssignment) bucket.awaitingAssignment += 1;
       if (isAwaitingContact) bucket.awaitingContact += 1;
@@ -2286,6 +2308,7 @@ export async function assignCounselorToGuest(params: {
 export interface ConserveGuestPayload {
   prevuRevenir?: boolean;
   estRevenuCulte?: boolean;
+  choisiNotreEglise?: boolean;
   groupeWhatsapp?: boolean;
   interetFormation?: boolean;
   interetCDM?: boolean;
@@ -2319,15 +2342,19 @@ export async function conserveGuestAction(params: {
     .maybeSingle();
 
   const prevComment = currentGuest?.commentaire_suivi || "";
-  const cleanedPrev = prevComment.replace(/\[STATUT:[^\]]+\]\s*/gi, "").trim();
+  const cleanedPrev = prevComment.replace(/\[STATUT:[^\]]+\]\s*/gi, "").replace(/\[CHOISI_NOTRE_EGLISE\]\s*/gi, "").trim();
   const newComment = params.payload.commentaireSuivi ? params.payload.commentaireSuivi.trim() : "";
   const combinedComment = `[STATUT:conserve] ${newComment || cleanedPrev}`.trim();
+  const fallbackCommentWithChoice = params.payload.choisiNotreEglise
+    ? `${CHOSEN_LOCAL_CHURCH_TAG} ${combinedComment}`.trim()
+    : combinedComment;
 
   const updateData: Record<string, any> = {
     appel_abouti: true,
     statut_affectation: "conserve",
     prevu_revenir: Boolean(params.payload.prevuRevenir),
     est_revenu_culte: Boolean(params.payload.estRevenuCulte),
+    choisi_notre_eglise: Boolean(params.payload.choisiNotreEglise),
     groupe_whatsapp: Boolean(params.payload.groupeWhatsapp),
     interet_formation: Boolean(params.payload.interetFormation),
     interet_cdm: Boolean(params.payload.interetCDM),
@@ -2350,7 +2377,7 @@ export async function conserveGuestAction(params: {
     // Try without newer optional columns
     const safeData: Record<string, any> = {
       appel_abouti: true,
-      commentaire_suivi: combinedComment,
+      commentaire_suivi: fallbackCommentWithChoice,
       prevu_revenir: Boolean(params.payload.prevuRevenir),
       est_revenu_culte: Boolean(params.payload.estRevenuCulte),
       aps: Boolean(params.payload.aps)
@@ -2365,7 +2392,7 @@ export async function conserveGuestAction(params: {
       // Minimal fallback: only core columns guaranteed in invites
       const { error: minErr } = await supabase
         .from("invites")
-        .update({ appel_abouti: true, commentaire_suivi: combinedComment })
+        .update({ appel_abouti: true, commentaire_suivi: fallbackCommentWithChoice })
         .eq("id", params.guestId)
         .eq("church_id", params.churchId);
       if (minErr) return { success: false, error: minErr.message };
@@ -2701,6 +2728,12 @@ export async function updateGuestRecordAction(params: {
 
   // Prepare clean updates
   const cleanedUpdates = { ...params.updates };
+  // An old comment marker must not restore a choice the counselor just cleared.
+  if (cleanedUpdates.choisi_notre_eglise === false && hasChosenLocalChurchMarker(existingGuest.commentaire_suivi)) {
+    cleanedUpdates.commentaire_suivi = stripChosenLocalChurchMarker(
+      String(cleanedUpdates.commentaire_suivi ?? existingGuest.commentaire_suivi)
+    );
+  }
 
   // If the guest is unassigned (assigned_to IS NULL) and the caller is not assigning them:
   // Postgres trigger rejects modifying follow-up columns on unassigned guests.
@@ -2708,6 +2741,7 @@ export async function updateGuestRecordAction(params: {
   if (!existingGuest.assigned_to && !cleanedUpdates.assigned_to) {
     const followupCols = [
       "appel_abouti", "groupe_whatsapp", "prevu_revenir", "est_revenu_culte",
+      "choisi_notre_eglise",
       "rencontre_effectuee", "visite_domicile", "cocktail_bienvenue", "pcnc",
       "p101", "p201", "p301", "termine_pcnc", "bapteme_eau", "bapteme_esprit",
       "veut_servir", "devenu_star", "interet_cdm", "integre_cdm", "priere_partage",
@@ -2742,8 +2776,16 @@ export async function updateGuestRecordAction(params: {
       "autre_eglise", "pays", "piliers_1", "piliers_2", "piliers_3", "piliers_4",
       "termine_12_piliers", "souhait_suivi", "rdv_pastoral", "ne_decroche_pas",
       "faux_numero", "statut_affectation", "motif_retrait", "retire_par", "retire_at",
-      "raison_echec", "departement_star", "prenom_hote_cdm"
+      "raison_echec", "departement_star", "prenom_hote_cdm", "choisi_notre_eglise"
     ];
+    if ("choisi_notre_eglise" in cleanedUpdates) {
+      const baseComment = String(fallbackUpdates.commentaire_suivi ?? existingGuest.commentaire_suivi ?? "")
+        .replace(/\[CHOISI_NOTRE_EGLISE\]\s*/gi, "")
+        .trim();
+      fallbackUpdates.commentaire_suivi = cleanedUpdates.choisi_notre_eglise
+        ? `${CHOSEN_LOCAL_CHURCH_TAG} ${baseComment}`.trim()
+        : baseComment;
+    }
     for (const c of optionalCols) {
       delete fallbackUpdates[c];
     }
@@ -2761,6 +2803,167 @@ export async function updateGuestRecordAction(params: {
   }
 
   return { success: true, data: updated };
+}
+
+async function assertCanManageFollowupLink(churchId: string, accessToken?: string) {
+  const managerCheck = await assertCanManageIntegrationTeam(churchId, accessToken);
+  if (managerCheck.ok) return managerCheck;
+
+  if (!isUuid(churchId)) return { ok: false as const, error: "Église invalide." };
+  const { user, serverSupabase } = await resolveServerSession(accessToken);
+  if (!user) return { ok: false as const, error: "Non authentifié." };
+
+  const { data: contexts } = await serverSupabase
+    .from("user_contexts")
+    .select("active, metadata")
+    .eq("user_id", user.id)
+    .eq("church_id", churchId)
+    .eq("context_type", "integration")
+    .eq("active", true);
+
+  if (contexts?.some((c: any) => Boolean(c.metadata?.can_dispatch_all))) {
+    return { ok: true as const, user };
+  }
+  return managerCheck;
+}
+
+export async function getCounselorFollowupLinkStatusAction(churchId: string, accessToken?: string) {
+  const perm = await assertCanManageFollowupLink(churchId, accessToken);
+  if (!perm.ok) return { success: false as const, error: perm.error };
+
+  const supabase = await getServiceSupabase();
+  const { data, error } = await supabase
+    .from("counselor_followup_links")
+    .select("id, created_at, revoked_at, last_used_at")
+    .eq("church_id", churchId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    const missingTable = error.code === "42P01" || error.code === "PGRST205" || /counselor_followup_links|schema cache/i.test(error.message || "");
+    return {
+      success: false as const,
+      missingMigration: missingTable,
+      error: missingTable
+        ? "Appliquez d’abord la migration Supabase 202612210001_followup_workspace_and_local_church_choice.sql."
+        : error.message || "Impossible de lire le statut du lien.",
+    };
+  }
+
+  if (!data) {
+    return { success: true as const, exists: false, active: false, revokedAt: null, lastUsedAt: null };
+  }
+
+  return {
+    success: true as const,
+    exists: true,
+    active: data.revoked_at === null,
+    createdAt: data.created_at,
+    revokedAt: data.revoked_at,
+    lastUsedAt: data.last_used_at,
+  };
+}
+
+export async function createCounselorFollowupLinkAction(params: {
+  churchId: string;
+  pinCode: string;
+  accessToken?: string;
+}) {
+  const cleanPin = (params.pinCode || "").replace(/\D/g, "").slice(0, 4);
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { success: false as const, error: "Saisissez un code PIN à 4 chiffres (ex. 4829)." };
+  }
+
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok || !perm.user) {
+    return { success: false as const, error: perm.error || "Accès insuffisant." };
+  }
+
+  const token = randomBytes(16).toString("base64url");
+  const rpcToken = createHash("sha256").update(token, "utf8").digest("hex");
+  const tokenHash = createHash("sha256").update(rpcToken, "utf8").digest("hex");
+  const pinSalt = randomBytes(16).toString("hex");
+  const pinHash = createHash("sha256").update(`${pinSalt}:${cleanPin}`, "utf8").digest("hex");
+
+  const supabase = await getServiceSupabase();
+
+  const { error: delError } = await supabase
+    .from("counselor_followup_links")
+    .delete()
+    .eq("church_id", params.churchId);
+
+  if (delError) {
+    const missingTable = delError.code === "42P01" || delError.code === "PGRST205" || /counselor_followup_links|schema cache/i.test(delError.message || "");
+    return {
+      success: false as const,
+      error: missingTable
+        ? "Appliquez d’abord la migration Supabase 202612210001_followup_workspace_and_local_church_choice.sql dans l’éditeur SQL."
+        : `Impossible de préparer le lien : ${delError.message}`,
+    };
+  }
+
+  const { data: inserted, error: insertError } = await supabase
+    .from("counselor_followup_links")
+    .insert({
+      church_id: params.churchId,
+      token_hash: tokenHash,
+      pin_salt: pinSalt,
+      pin_hash: pinHash,
+      created_by: perm.user.id,
+      revoked_at: null,
+    })
+    .select("id, created_at")
+    .single();
+
+  if (insertError || !inserted) {
+    return {
+      success: false as const,
+      error: `Impossible de créer le lien de suivi : ${insertError?.message || "erreur base de données"}`,
+    };
+  }
+
+  return {
+    success: true as const,
+    token,
+    pinCode: cleanPin,
+    createdAt: inserted.created_at,
+  };
+}
+
+export async function setCounselorFollowupLinkAccessAction(params: {
+  churchId: string;
+  enabled: boolean;
+  accessToken?: string;
+}) {
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok) return { success: false as const, error: perm.error };
+
+  const supabase = await getServiceSupabase();
+  const nextRevokedAt = params.enabled ? null : new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from("counselor_followup_links")
+    .update({ revoked_at: nextRevokedAt })
+    .eq("church_id", params.churchId)
+    .select("id, created_at, revoked_at, last_used_at")
+    .maybeSingle();
+
+  if (error) {
+    return { success: false as const, error: error.message || "Impossible de modifier l’accès au lien." };
+  }
+  if (!data) {
+    return { success: true as const, exists: false, active: false, revokedAt: null, lastUsedAt: null };
+  }
+
+  return {
+    success: true as const,
+    exists: true,
+    active: data.revoked_at === null,
+    createdAt: data.created_at,
+    revokedAt: data.revoked_at,
+    lastUsedAt: data.last_used_at,
+  };
 }
 
 

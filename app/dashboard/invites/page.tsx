@@ -23,6 +23,7 @@ import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
+import { hasChosenLocalChurch, hasReturnedToChurch, isGuestFidelized, loyaltyWindow } from "@/lib/guest-loyalty";
 import PoimenLoader from "@/components/brand/PoimenLoader";
 import PeopleNavigation from "@/components/experience/PeopleNavigation";
 import PeopleStatistics from "@/components/experience/PeopleStatistics";
@@ -106,6 +107,7 @@ interface Guest {
   rawCommentaireSuivi?: string;
   lastCallAttemptAt?: string;
   suiviTermine?: boolean;
+  choisiNotreEglise?: boolean;
   church_id?: string | null;
   bergerie_id?: string | null;
   created_by?: string | null;
@@ -172,6 +174,7 @@ function mapDbGuestToGuest(g: any): Guest {
     event: g.event,
     aps: g.aps,
     localChurch: g.local_church,
+    choisiNotreEglise: hasChosenLocalChurch(g),
     autreEglise: g.autre_eglise 
       || (g.commentaire_suivi?.match(/\[(?:Autre église|Église d'origine|AUTRE_EGLISE)\s*:\s*([^\]]+)\]/i)?.[1]?.trim())
       || (g.commentaire?.match(/\[(?:Autre église|Église d'origine|AUTRE_EGLISE)\s*:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
@@ -182,7 +185,7 @@ function mapDbGuestToGuest(g: any): Guest {
     lastCallAttemptAt: g.commentaire_suivi?.match(/\[TENTATIVE:([^\]]+)\]/g)?.at(-1)?.slice(11, -1),
     statutAffectation: (() => {
       if (rawStatut === 'sans_suite') return 'sans_suite';
-      if (rawStatut === 'conserve') return 'conserve';
+      if (rawStatut === 'conserve' || (isAssigned && !isFreshUnassigned && Boolean(g.appel_abouti))) return 'conserve';
       if (isAssigned) return 'en_attente_contact';
       return 'a_affecter';
     })() as Guest['statutAffectation'],
@@ -191,11 +194,11 @@ function mapDbGuestToGuest(g: any): Guest {
     bergerie_id: g.bergerie_id,
     isInBergerie: g.is_in_bergerie,
     status: g.status,
-    attendance: isFreshUnassigned ? {} : (g.attendance || {}),
+    attendance: g.attendance || {},
     appelAbouti: isFreshUnassigned ? false : Boolean(g.appel_abouti),
     groupeWhatsapp: isFreshUnassigned ? false : Boolean(g.groupe_whatsapp),
     prevuRevenir: isFreshUnassigned ? false : Boolean(g.prevu_revenir),
-    estRevenuCulte: isFreshUnassigned ? false : Boolean(g.est_revenu_culte),
+    estRevenuCulte: Boolean(g.est_revenu_culte),
     rencontreEffectuee: isFreshUnassigned ? false : Boolean(g.rencontre_effectuee),
     visiteDomicile: isFreshUnassigned ? false : Boolean(g.visite_domicile),
     cocktailBienvenue: isFreshUnassigned ? false : Boolean(g.cocktail_bienvenue),
@@ -221,7 +224,7 @@ function mapDbGuestToGuest(g: any): Guest {
     dansFamilleDisciple: isFreshUnassigned ? false : Boolean(g.dans_famille_disciple),
     interetBapteme: g.interet_bapteme || false,
     commentaire: g.commentaire || "",
-    commentaireSuivi: isFreshUnassigned ? "" : (g.commentaire_suivi || "").replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "").replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]\s*/gi, "").trim(),
+    commentaireSuivi: isFreshUnassigned ? "" : (g.commentaire_suivi || "").replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "").replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE)\]\s*/gi, "").trim(),
     raisonEchec: isFreshUnassigned ? "" : (g.raison_echec || (g.commentaire_suivi?.match(/\[RAISON_ECHEC:\s*([^\]]+)\]/i)?.[1]?.trim() || "")),
     piliers1: isFreshUnassigned ? false : (g.piliers_1 ?? false),
     piliers2: isFreshUnassigned ? false : (g.piliers_2 ?? false),
@@ -1513,12 +1516,8 @@ function InvitesPage() {
     return Math.round((presents / eligibleDates.length) * 100);
   };
 
-  const isFidelise = (guest: Guest) => {
-    if (guest.suiviTermine) return true;
-    const rateCDM = calculateRate(guest, thursdays);
-    const rateCulte = calculateRate(guest, sundays);
-    return rateCDM >= 45 || rateCulte >= 45;
-  };
+  const period = loyaltyWindow();
+  const isFidelise = (guest: Guest) => isGuestFidelized(guest, period);
 
   const statsBase = guests.filter(g => {
     if (g.archived) return false; // Ne pas inclure les archivés dans les stats générales
@@ -1543,16 +1542,7 @@ function InvitesPage() {
   const noChurch = statsBase.filter(g => !g.localChurch).length;
   const apsCount = statsBase.filter(g => g.aps).length;
   const phoneCount = statsBase.filter(g => g.phone && g.phone.trim() !== "").length;
-  const returnedCount = statsBase.filter(g => {
-    if (g.estRevenuCulte) return true;
-    const attendanceDates = Object.keys(g.attendance || {});
-    return attendanceDates.some(d => {
-      if (g.attendance[d] !== true || d <= g.arrivalDate) return false;
-      const [year, month, day] = d.split('-').map(Number);
-      const dateObj = new Date(year, month - 1, day);
-      return dateObj.getDay() === 0;
-    });
-  }).length;
+  const returnedCount = statsBase.filter(g => hasReturnedToChurch(g, period)).length;
   const interetPCNC = statsBase.filter(g => g.interetFormation).length;
   const pcnc001 = statsBase.filter(g => g.pcnc).length;
   const pcnc101 = statsBase.filter(g => g.p101).length;

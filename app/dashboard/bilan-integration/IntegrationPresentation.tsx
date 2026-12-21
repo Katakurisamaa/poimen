@@ -9,11 +9,12 @@ import {
   Sun, Target, Users, X,
 } from "lucide-react";
 import styles from "./IntegrationPresentation.module.css";
+import { LOYALTY_COHORT, LOYALTY_RULE, formatLoyaltyRate } from "@/lib/guest-loyalty";
 
 type Totals = {
   guestsReceived: number; guestsWithoutFamily: number; guestsWithPhone: number;
   wrongNumbers: number; noAnswer: number; callsReached: number; withLocalChurch: number;
-  withoutLocalChurch: number; salvationPrayer: number; integratedCdm: number;
+  withoutLocalChurch: number; chosenLocalChurch?: number; loyaltyEligible?: number; salvationPrayer: number; integratedCdm: number;
   pcnc: number; returnedToChurch: number; fidelizedWithoutLocalChurch: number;
   uninitiatedCalls?: number;
   awaitingAssignment?: number;
@@ -21,7 +22,7 @@ type Totals = {
   guestsWithoutNextStep: number;
 };
 type Family = { name: string; count: number };
-type Month = { month: string; monthNumber: number; received: number; fidelized: number; withoutLocalChurch?: number; fidelityRate?: number | null; selected: boolean };
+type Month = { month: string; monthNumber: number; received: number; fidelized: number; eligible: number; selected: boolean };
 type Plan = { monthlyGuestTarget: string; observation: string; challenge: string; action: string; owner: string; dueDate: string };
 type Props = {
   periodLabel: string; year: number; totals: Totals; families: Family[];
@@ -174,7 +175,7 @@ function Ring({ value, total }: { value: number; total: number }) {
           transition={{ duration: reduceMotion ? 0 : .85, ease: EASE, delay: .12 }}
         />
       </svg>
-      <div><strong>{rate(value, total)}</strong><span>de fidélisation</span></div>
+      <div><strong>{formatLoyaltyRate(value, total)}</strong><span>de fidélisation</span></div>
     </div>
   );
 }
@@ -430,6 +431,7 @@ function SlideContent({ slide, data }: { slide: Slide; data: Props }) {
           : `Ces ${quantity(awaitingAssign, "invité")} n’ont pas encore de conseiller attribué.`;
       }
 
+      const loyaltyDenom = t.loyaltyEligible ?? t.withoutLocalChurch;
       const adviceSentence = noGuests
         ? "Les indicateurs s’actualiseront dès l’enregistrement des prochaines fiches d’accueil."
         : isClear
@@ -439,17 +441,17 @@ function SlideContent({ slide, data }: { slide: Slide; data: Props }) {
       return (
         <>
           <Heading title="Fidélisation et suivi pastoral">
-            {t.withoutLocalChurch > 0
-              ? <>Le critère de fidélisation est atteint pour <strong>{count(t.fidelizedWithoutLocalChurch)} sur {quantity(t.withoutLocalChurch, "invité")}</strong> sans église locale.</>
-              : "Aucun invité sans église locale sur la période : le taux de fidélisation n’est pas applicable."}
+            {loyaltyDenom > 0
+              ? <>{LOYALTY_COHORT}</>
+              : "Aucun invité éligible sur la période : le taux de fidélisation n’est pas applicable."}
           </Heading>
           <div className={styles.loyaltyGrid}>
             <article className={styles.loyaltyPanel}>
-              <Ring value={t.fidelizedWithoutLocalChurch} total={t.withoutLocalChurch} />
+              <Ring value={t.fidelizedWithoutLocalChurch} total={loyaltyDenom} />
               <div className={styles.loyaltyCopy}>
-                <span className={styles.loyaltyLabel}>Invités sans église locale</span>
-                <h2><strong>{count(t.fidelizedWithoutLocalChurch)}</strong> sur {count(t.withoutLocalChurch)}</h2>
-                <p>Retour confirmé au culte ou parcours d’intégration mené à terme.</p>
+                <span className={styles.loyaltyLabel}>Fidélisation intégration</span>
+                <h2><strong>{count(t.fidelizedWithoutLocalChurch)}</strong> sur {count(loyaltyDenom)}</h2>
+                <p>{LOYALTY_RULE}</p>
               </div>
             </article>
             <article className={`${styles.followUpPanel} ${isClear ? styles.followUpClear : ""}`}>
@@ -495,10 +497,7 @@ function SlideContent({ slide, data }: { slide: Slide; data: Props }) {
                 {monthlyTrend.map(month => {
                   const future = (year > currentYear || (year === currentYear && month.monthNumber > currentMonth)) && month.received === 0 && month.fidelized === 0;
                   const ongoing = year === currentYear && month.monthNumber === currentMonth;
-                  const fidelityRate = typeof month.fidelityRate === "number" && Number.isFinite(month.fidelityRate)
-                    ? month.fidelityRate
-                    : month.withoutLocalChurch && month.withoutLocalChurch > 0 ? month.fidelized / month.withoutLocalChurch * 100 : null;
-                  const rateText = future || fidelityRate === null ? "—" : rate(fidelityRate, 100);
+                  const rateText = future ? "—" : formatLoyaltyRate(month.fidelized, month.eligible);
                   return (
                     <div
                       key={month.monthNumber}
@@ -507,8 +506,8 @@ function SlideContent({ slide, data }: { slide: Slide; data: Props }) {
                       aria-label={`${fullMonth(year, month.monthNumber)} : ${future ? "à venir" : `${count(month.received)} invités reçus, taux de fidélisation : ${rateText}`}${ongoing ? ", mois en cours" : ""}${month.selected ? ", mois sélectionné" : ""}`}
                     >
                       <div
-                        className={`${styles.fidelityRateBadge} ${future || fidelityRate === null ? styles.fidelityRateEmpty : ""}`}
-                        title={future ? "Mois à venir" : fidelityRate !== null ? `Taux de fidélisation : ${rateText}` : "Aucun invité sans église locale"}
+                        className={`${styles.fidelityRateBadge} ${future || !month.eligible ? styles.fidelityRateEmpty : ""}`}
+                        title={future ? "Mois à venir" : month.eligible ? `Taux de fidélisation : ${rateText}` : "Aucun invité éligible"}
                       >
                         {rateText}
                       </div>
@@ -529,7 +528,7 @@ function SlideContent({ slide, data }: { slide: Slide; data: Props }) {
               </div>
             </div>
           </div>
-          <p className={styles.footnote}>Le pourcentage correspond aux invités sans église locale fidélisés, rattachés à leur mois d’arrivée.</p>
+          <p className={styles.footnote}>Le taux actuel porte sur les invités éligibles, regroupés par mois d’arrivée.</p>
         </>
       );
     }

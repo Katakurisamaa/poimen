@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState, useMemo, useEffect } from "react";
+import { Suspense, useRef, useState, useMemo, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { 
@@ -9,13 +9,16 @@ import {
   ChevronDown, Loader2, Pencil,
   Eye,
   ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, Bell, Share2, Copy,
-  Home, RefreshCw
+  Home, RefreshCw, KeyRound, Lock
 } from "lucide-react";
 import { supabase, getFreshAccessToken } from "@/lib/supabase";
 import { 
   autoAddLeaderToMembers, listIntegrationTeam, getIntegrationInvites, 
   conserveGuestAction, retireGuestAction, completeGuestFollowupAction,
   updateGuestRecordAction,
+  createCounselorFollowupLinkAction,
+  getCounselorFollowupLinkStatusAction,
+  setCounselorFollowupLinkAccessAction,
   type ConserveGuestPayload 
 } from "@/app/actions/auth";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
@@ -26,6 +29,17 @@ import { saveCounselorAssignment } from "@/lib/save-counselor-assignment";
 import PoimenLoader from "@/components/brand/PoimenLoader";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
 import { FAMILY_SERVICE_FAMILIES } from "@/lib/family-service-families";
+import {
+  CHOSEN_LOCAL_CHURCH_TAG,
+  formatChosenLocalChurchQuestion,
+  formatChosenLocalChurchShort,
+  hasChosenLocalChurch,
+  hasReturnedToChurch,
+  isGuestFidelized,
+  loyaltyToday,
+  loyaltyWindow,
+  stripChosenLocalChurchMarker,
+} from "@/lib/guest-loyalty";
 import { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
@@ -138,6 +152,7 @@ interface Guest {
   event: string;
   aps: boolean;
   localChurch: boolean;
+  choisiNotreEglise?: boolean;
   autreEglise?: string;
   responsible: string;
   isInBergerie: boolean;
@@ -227,17 +242,18 @@ function mapDbGuestToGuest(g: any): Guest {
     event: g.event,
     aps: g.aps,
     localChurch: g.local_church,
+    choisiNotreEglise: hasChosenLocalChurch(g),
     autreEglise: g.autre_eglise 
       || (g.commentaire_suivi?.match(/\[(?:Autre église|Église d'origine|AUTRE_EGLISE)\s*:\s*([^\]]+)\]/i)?.[1]?.trim())
       || (g.commentaire?.match(/\[(?:Autre église|Église d'origine|AUTRE_EGLISE)\s*:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
     responsible: g.responsible,
     isInBergerie: g.is_in_bergerie,
     status: g.status,
-    attendance: isFreshUnassigned ? {} : (g.attendance || {}),
+    attendance: g.attendance || {},
     appelAbouti: isFreshUnassigned ? false : Boolean(g.appel_abouti),
     groupeWhatsapp: isFreshUnassigned ? false : Boolean(g.groupe_whatsapp),
     prevuRevenir: isFreshUnassigned ? false : Boolean(g.prevu_revenir),
-    estRevenuCulte: isFreshUnassigned ? false : Boolean(g.est_revenu_culte),
+    estRevenuCulte: Boolean(g.est_revenu_culte),
     rencontreEffectuee: isFreshUnassigned ? false : Boolean(g.rencontre_effectuee),
     visiteDomicile: isFreshUnassigned ? false : Boolean(g.visite_domicile),
     cocktailBienvenue: isFreshUnassigned ? false : Boolean(g.cocktail_bienvenue),
@@ -265,11 +281,11 @@ function mapDbGuestToGuest(g: any): Guest {
     dansFamilleDisciple: isFreshUnassigned ? false : Boolean(g.dans_famille_disciple),
     interetBapteme: g.interet_bapteme || false,
     commentaire: g.commentaire || "",
-    commentaireSuivi: isFreshUnassigned ? "" : (g.commentaire_suivi || "")
+    commentaireSuivi: isFreshUnassigned ? "" : stripChosenLocalChurchMarker((g.commentaire_suivi || "")
       .replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "")
       .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]\s*/gi, "")
       .replace(/Retir[ée] directement depuis l'onglet Mes [âa]mes\s*/gi, "")
-      .trim(),
+      .trim()),
     raisonEchec: isFreshUnassigned ? "" : (g.raison_echec || (g.commentaire_suivi?.match(/\[RAISON_ECHEC:\s*([^\]]+)\]/i)?.[1]?.trim() || "")),
     piliers1: isFreshUnassigned ? false : (g.piliers_1 ?? false),
     piliers2: isFreshUnassigned ? false : (g.piliers_2 ?? false),
@@ -294,10 +310,8 @@ function mapDbGuestToGuest(g: any): Guest {
     created_by: g.created_by,
     statutAffectation: (() => {
       if (rawStatut === 'sans_suite') return 'sans_suite';
-      if (rawStatut === 'conserve') return 'conserve';
-      if (isAssigned) {
-        return (rawStatut === 'en_attente_contact' || !g.appel_abouti) ? 'en_attente_contact' : 'conserve';
-      }
+      if (rawStatut === 'conserve' || (isAssigned && !isFreshUnassigned && Boolean(g.appel_abouti))) return 'conserve';
+      if (isAssigned) return 'en_attente_contact';
       return 'a_affecter';
     })() as 'a_affecter' | 'en_attente_contact' | 'conserve' | 'sans_suite',
     motifRetrait,
@@ -342,7 +356,19 @@ function AffectationPage() {
     }
   }, [searchParams]);
   const [assignmentShareMode, setAssignmentShareMode] = useState<"date" | "range">("date");
-  const [shareAudience, setShareAudience] = useState<"counselors" | "family">("counselors");
+  const [shareAudience, setShareAudience] = useState<"counselors" | "followup" | "family">("counselors");
+  const [followupPinCode, setFollowupPinCode] = useState(() => String(Math.floor(1000 + Math.random() * 9000)));
+  const [followupShareUrl, setFollowupShareUrl] = useState("");
+  const [followupSharePin, setFollowupSharePin] = useState("");
+  const [followupShareError, setFollowupShareError] = useState("");
+  const [isCreatingFollowupShare, setIsCreatingFollowupShare] = useState(false);
+  const [isTogglingFollowupAccess, setIsTogglingFollowupAccess] = useState(false);
+  const [activeFollowupLinkMeta, setActiveFollowupLinkMeta] = useState<{
+    exists: boolean;
+    active: boolean;
+    revokedAt?: string | null;
+    lastUsedAt?: string | null;
+  } | null>(null);
   const [assignmentDateBasis, setAssignmentDateBasis] = useState<AssignmentShareDateBasis>("arrival");
   const [shareMyAssignments, setShareMyAssignments] = useState(false);
   const [assignmentShareDates, setAssignmentShareDates] = useState<Record<AssignmentShareDateBasis, AssignmentShareDates>>(() => ({
@@ -454,6 +480,53 @@ function AffectationPage() {
       return s ? JSON.parse(s)?.id || null : null;
     } catch { return null; }
   });
+  const [churchName, setChurchName] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      const s = localStorage.getItem("selected_church");
+      return s ? JSON.parse(s)?.name || "" : "";
+    } catch { return ""; }
+  });
+
+  useEffect(() => {
+    if (!churchId || churchName) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase.from("churches").select("name").eq("id", churchId).maybeSingle();
+        if (!cancelled && data?.name) setChurchName(data.name);
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [churchId, churchName]);
+  const chosenLocalChurchQuestion = useMemo(() => formatChosenLocalChurchQuestion(churchName), [churchName]);
+  const chosenLocalChurchShort = useMemo(() => formatChosenLocalChurchShort(churchName), [churchName]);
+
+  useEffect(() => {
+    if (!churchId || currentView !== "assignments" || assignmentSection !== "share" || shareAudience !== "followup") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await getFreshAccessToken();
+        let res = await getCounselorFollowupLinkStatusAction(churchId, token);
+        if (!res.success && /non authentifi/i.test(res.error || "")) {
+          const refreshed = await getFreshAccessToken(true);
+          if (refreshed) res = await getCounselorFollowupLinkStatusAction(churchId, refreshed);
+        }
+        if (!cancelled && res.success) {
+          setActiveFollowupLinkMeta({
+            exists: res.exists,
+            active: res.active,
+            revokedAt: res.revokedAt,
+            lastUsedAt: res.lastUsedAt,
+          });
+        }
+      } catch {
+        if (!cancelled) setActiveFollowupLinkMeta(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [churchId, currentView, assignmentSection, shareAudience]);
   const reminderLog = useCounselorWhatsAppReminderLog(churchId);
   const [cellSyncedAttendance, setCellSyncedAttendance] = useState<Record<string, string[]>>({});
   const cellSyncedAttendanceRef = useRef<Record<string, string[]>>({});
@@ -702,6 +775,87 @@ function AffectationPage() {
 
   const updateAssignmentShareDates = (updates: Partial<AssignmentShareDates>) => {
     setAssignmentShareDates(previous => ({ ...previous, [assignmentDateBasis]: { ...previous[assignmentDateBasis], ...updates } }));
+  };
+
+  const handleCreateFollowupShare = async () => {
+    if (!churchId || isCreatingFollowupShare) return;
+    const cleanPin = followupPinCode.replace(/\D/g, "").slice(0, 4);
+    if (!/^\d{4}$/.test(cleanPin)) {
+      setFollowupShareError("Saisissez un code PIN à 4 chiffres (ex. 4829).");
+      return;
+    }
+    setIsCreatingFollowupShare(true);
+    setFollowupShareError("");
+    try {
+      const accessToken = await getFreshAccessToken();
+      let res = await createCounselorFollowupLinkAction({ churchId, pinCode: cleanPin, accessToken });
+      if (!res.success && /non authentifi/i.test(res.error || "")) {
+        const refreshed = await getFreshAccessToken(true);
+        if (refreshed) {
+          res = await createCounselorFollowupLinkAction({ churchId, pinCode: cleanPin, accessToken: refreshed });
+        }
+      }
+      if (!res.success) {
+        setFollowupShareError(res.error || "Impossible de créer le lien de suivi.");
+        notify(res.error || "Impossible de créer le lien de suivi.");
+        return;
+      }
+      const shareUrl = `${new URL("/s", window.location.origin).toString()}#${res.token}`;
+      setFollowupShareUrl(shareUrl);
+      setFollowupSharePin(cleanPin);
+      setActiveFollowupLinkMeta({ exists: true, active: true, revokedAt: null, lastUsedAt: null });
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        notify(`Lien de suivi créé et copié (PIN : ${cleanPin}).`);
+      } catch {
+        notify(`Lien de suivi créé (PIN : ${cleanPin}). Copiez-le depuis le champ affiché.`);
+      }
+    } catch (error) {
+      console.error("[FollowupShare] create failed:", error);
+      const message = error instanceof Error && error.message ? error.message : "Erreur inattendue.";
+      const friendlyMessage = `Impossible de créer le lien de suivi (${message}).`;
+      setFollowupShareError(friendlyMessage);
+      notify(friendlyMessage);
+    } finally {
+      setIsCreatingFollowupShare(false);
+    }
+  };
+
+  const handleToggleFollowupAccess = async (enable: boolean) => {
+    if (!churchId || isTogglingFollowupAccess) return;
+    if (!enable) {
+      const ok = await confirm(
+        "Couper l’accès au lien de suivi ? Les conseillers ne pourront plus l’ouvrir tant que vous ne redonnerez pas l’accès.",
+        { title: "Couper l’accès au lien", confirmLabel: "Couper l’accès", tone: "danger" }
+      );
+      if (!ok) return;
+    }
+    setIsTogglingFollowupAccess(true);
+    try {
+      const accessToken = await getFreshAccessToken();
+      let res = await setCounselorFollowupLinkAccessAction({ churchId, enabled: enable, accessToken });
+      if (!res.success && /non authentifi/i.test(res.error || "")) {
+        const refreshed = await getFreshAccessToken(true);
+        if (refreshed) {
+          res = await setCounselorFollowupLinkAccessAction({ churchId, enabled: enable, accessToken: refreshed });
+        }
+      }
+      if (!res.success) {
+        notify(res.error || (enable ? "Impossible de rétablir l’accès." : "Impossible de couper l’accès."));
+        return;
+      }
+      setActiveFollowupLinkMeta({
+        exists: res.exists,
+        active: res.active,
+        revokedAt: res.revokedAt,
+        lastUsedAt: res.lastUsedAt,
+      });
+      notify(enable ? "L’accès au lien de suivi est rétabli." : "L’accès au lien de suivi est coupé.");
+    } catch {
+      notify(enable ? "Impossible de rétablir l’accès. Réessayez." : "Impossible de couper l’accès. Réessayez.");
+    } finally {
+      setIsTogglingFollowupAccess(false);
+    }
   };
 
   const handleCreateAssignmentShare = async () => {
@@ -1442,6 +1596,10 @@ function AffectationPage() {
       extraUpdates.neDecrochePas = false;
       dbExtraUpdates.faux_numero = false;
       dbExtraUpdates.ne_decroche_pas = false;
+      if (guest.statutAffectation !== "conserve") {
+        extraUpdates.statutAffectation = "conserve";
+        dbExtraUpdates.statut_affectation = "conserve";
+      }
       const cur = guest.commentaireSuivi || "";
       const cleaned = cur.replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]/g, "").trim();
       extraUpdates.commentaireSuivi = cleaned;
@@ -1460,6 +1618,7 @@ function AffectationPage() {
       groupeWhatsapp: "groupe_whatsapp",
       prevuRevenir: "prevu_revenir",
       estRevenuCulte: "est_revenu_culte",
+      choisiNotreEglise: "choisi_notre_eglise",
       rencontreEffectuee: "rencontre_effectuee",
       visiteDomicile: "visite_domicile",
       cocktailBienvenue: "cocktail_bienvenue",
@@ -1494,6 +1653,10 @@ function AffectationPage() {
     };
     const dbField = dbFieldMap[field as string] || field;
     const updateObj: Record<string, any> = { [dbField]: newValue, ...dbExtraUpdates };
+    if (field === "choisiNotreEglise") {
+      const curRaw = stripChosenLocalChurchMarker(guest.rawCommentaireSuivi || guest.commentaireSuivi || "");
+      dbExtraUpdates.commentaire_suivi = newValue ? `${CHOSEN_LOCAL_CHURCH_TAG} ${curRaw}`.trim() : curRaw;
+    }
     if (field === "dansFamilleDisciple" && !newValue) {
       updateObj.famille_disciple = "AUCUNE";
       updateObj.bergerie_id = null;
@@ -1991,12 +2154,9 @@ function AffectationPage() {
     return Math.round((presents / eligibleDates.length) * 100);
   };
 
-  const isFidelise = (guest: Guest) => {
-    if (guest.suiviTermine || guest.motifRetrait === "suivi_termine") return true;
-    const rateCDM = calculateRate(guest, thursdays);
-    const rateCulte = calculateRate(guest, sundays);
-    return rateCDM >= 45 || rateCulte >= 45;
-  };
+  const today = loyaltyToday();
+  const period = useMemo(() => loyaltyWindow(today), [today]);
+  const isFidelise = useCallback((guest: Guest) => isGuestFidelized(guest, period), [period]);
 
   const compareGuestsByArrivalDesc = (
     a: { arrivalDate?: string; lastName?: string; firstName?: string },
@@ -2025,7 +2185,7 @@ function AffectationPage() {
       .sort(compareGuestsByArrivalDesc);
   }, [guests]);
 
-  // 2. My pending assignments (Mes affectations) - sorted most recent first (descending arrival date)
+  // 2. My pending assignments (Mes affectations) - strictly disjoint from "Mes âmes" (appelAbouti === true)
   const myPendingGuests = useMemo(() => {
     return guests
       .filter(g => {
@@ -2034,7 +2194,7 @@ function AffectationPage() {
         if (!isAssignedToMe) return false;
         if (g.statutAffectation === 'sans_suite') return false;
         if (g.statutAffectation === 'conserve') return false;
-        return g.statutAffectation === 'en_attente_contact' || !g.appelAbouti;
+        return !g.appelAbouti;
       })
       .sort(compareGuestsByArrivalDesc);
   }, [guests, userId, userName]);
@@ -2055,12 +2215,14 @@ function AffectationPage() {
     return guests
       .filter(g => {
         if (g.archived) return false;
-        if (g.statutAffectation !== 'sans_suite' || !g.suiviTermine) return false;
+        if (!isFidelise(g)) return false;
         if (isIntegrationLeader || canDispatchAll) return true;
-        return g.retirePar === userId || g.assigned_to === userId;
+        if (!userId) return false;
+        return g.assigned_to === userId || (g.suiviTermine && g.retirePar === userId)
+          || (!g.assigned_to && Boolean(userName) && g.responsible === userName);
       })
       .sort(compareGuestsByArrivalDesc);
-  }, [guests, isIntegrationLeader, canDispatchAll, userId]);
+  }, [guests, isIntegrationLeader, canDispatchAll, userId, userName, isFidelise]);
 
   // Actions for Triage Workflow
   const handleConfirmConserve = async (payload: ConserveGuestPayload) => {
@@ -2084,6 +2246,7 @@ function AffectationPage() {
           appelAbouti: true,
           prevuRevenir: Boolean(payload.prevuRevenir),
           estRevenuCulte: Boolean(payload.estRevenuCulte),
+          choisiNotreEglise: Boolean(payload.choisiNotreEglise),
           groupeWhatsapp: Boolean(payload.groupeWhatsapp),
           interetFormation: Boolean(payload.interetFormation),
           interetCDM: Boolean(payload.interetCDM),
@@ -2138,8 +2301,6 @@ function AffectationPage() {
           const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
           if (!isAssignedToMe) return false;
         }
-      } else if (currentView === 'completed') {
-        if (!g.suiviTermine) return false;
       // In "Mes âmes" view (strictly the user's personally conserved / followed souls):
       } else if (currentView === 'my_souls') {
         const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
@@ -2149,13 +2310,13 @@ function AffectationPage() {
       } else if (currentView === 'all_souls') {
         // For leader in "Toutes les âmes": exclude unassigned unless filtered, only show active/conserved or assigned
         if (g.statutAffectation === 'a_affecter' && !g.assigned_to) return false;
-      } else {
-        // Fallback: if in standard counselor mode
+      } else if (currentView !== 'completed') {
+        // The completed view is already scoped to the counselor's visible guests.
         if (!isIntegrationLeader && !canDispatchAll) {
           const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
           const isMyCompletedFollowup = g.suiviTermine && (g.retirePar === userId || isAssignedToMe);
           if (!isAssignedToMe && !isMyCompletedFollowup) return false;
-          if (!g.suiviTermine && g.statutAffectation !== 'conserve' && !g.appelAbouti) return false;
+          if (!isFidelise(g) && g.statutAffectation !== 'conserve' && !g.appelAbouti) return false;
         }
       }
 
@@ -2172,7 +2333,8 @@ function AffectationPage() {
       
       const matchesLocalChurch = currentView === "reminders" || localChurchFilter === "all" || 
         (localChurchFilter === "yes" && g.localChurch) || 
-        (localChurchFilter === "no" && !g.localChurch);
+        (localChurchFilter === "no" && !g.localChurch) ||
+        (localChurchFilter === "chosen" && Boolean(g.choisiNotreEglise));
 
       const guestFamily = (g.famille_disciple || "AUCUNE").trim();
       const matchesFamily = currentView === "reminders" || familyFilter === "all" ||
@@ -2194,7 +2356,7 @@ function AffectationPage() {
       }
       return compareGuestsByArrivalDesc(a, b);
     });
-  }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, counselors, reminderLog.latestByGuestAndCounselor]);
+  }, [guests, completedGuests, currentView, isIntegrationLeader, canDispatchAll, userId, userName, personView.filter, userRole, search, arrivalDatesFilter, arrivalMonth, arrivalYear, localChurchFilter, familyFilter, selectedCounselorFilter, counselors, reminderLog.latestByGuestAndCounselor, isFidelise]);
 
   const assignmentShareGuests = useMemo(() => {
     if (!currentPreview || currentPreview.error) return [];
@@ -2330,16 +2492,7 @@ function AffectationPage() {
   const phoneCount = filtered.filter(g => g.phone && g.phone.trim() !== "").length;
   const groupeWhatsappCount = filtered.filter(g => g.groupeWhatsapp).length;
   const cocktailBienvenueCount = filtered.filter(g => g.cocktailBienvenue).length;
-  const returnedCount = filtered.filter(g => {
-    if (g.estRevenuCulte) return true;
-    const attendanceDates = Object.keys(g.attendance || {});
-    return attendanceDates.some(d => {
-      if (g.attendance[d] !== true || d <= g.arrivalDate) return false;
-      const [year, month, day] = d.split('-').map(Number);
-      const dateObj = new Date(year, month - 1, day);
-      return dateObj.getDay() === 0;
-    });
-  }).length;
+  const returnedCount = filtered.filter(g => hasReturnedToChurch(g, period)).length;
   const interetPCNC = filtered.filter(g => g.interetFormation).length;
   const pcnc001 = filtered.filter(g => g.pcnc).length;
   const pcnc101 = filtered.filter(g => g.p101).length;
@@ -2470,8 +2623,9 @@ function AffectationPage() {
           searchable={false}
           options={[
             { value: "all", label: "Tous (avec/sans)" },
-            { value: "no", label: "Sans église" },
-            { value: "yes", label: "Avec église" }
+            { value: "chosen", label: chosenLocalChurchShort },
+            { value: "no", label: "Sans église à l’arrivée" },
+            { value: "yes", label: "Avec église à l’arrivée" }
           ]}
         />
       </div>
@@ -2669,12 +2823,195 @@ function AffectationPage() {
           ) : <>
           <div className={shareStyles.audiencePicker} role="group" aria-label="Destinataires du partage">
             <button type="button" aria-pressed={shareAudience === "counselors"} onClick={() => setShareAudience("counselors")} className={`${shareStyles.audienceOption} ${shareAudience === "counselors" ? shareStyles.selectedAudience : ""}`}>
-              <UserCheck size={17} aria-hidden="true" /> Conseillers
+              <UserCheck size={17} aria-hidden="true" /> Conseillers (lecture)
+            </button>
+            <button type="button" aria-pressed={shareAudience === "followup"} onClick={() => setShareAudience("followup")} className={`${shareStyles.audienceOption} ${shareAudience === "followup" ? shareStyles.selectedAudience : ""}`}>
+              <KeyRound size={17} aria-hidden="true" /> Suivi terrain (édition)
             </button>
             {canViewCr && <button type="button" aria-pressed={shareAudience === "family"} onClick={() => setShareAudience("family")} className={`${shareStyles.audienceOption} ${shareAudience === "family" ? shareStyles.selectedAudience : ""}`}>
               <Users size={17} aria-hidden="true" /> Famille de service
             </button>}
           </div>
+          {shareAudience === "followup" && (
+            <div className={shareStyles.shareCard} aria-label="Lien de suivi terrain protégé par code PIN">
+              <header className={shareStyles.cardHeader}>
+                <div>
+                  <h2>Lien de suivi conseillers (avec code PIN)</h2>
+                  <p>
+                    Chaque conseiller choisit son nom, retrouve toutes ses personnes en charge et met à jour le suivi, le parcours, la famille rattachée et le choix d’église locale directement dans Poimén.
+                  </p>
+                </div>
+              </header>
+
+              {activeFollowupLinkMeta?.exists && (
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px", borderRadius: 12, border: `1px solid ${activeFollowupLinkMeta.active ? "color-mix(in srgb, var(--green) 32%, var(--border))" : "color-mix(in srgb, var(--orange) 36%, var(--border))"}`, background: activeFollowupLinkMeta.active ? "color-mix(in srgb, var(--green-bg) 55%, var(--surface-solid))" : "color-mix(in srgb, var(--orange-bg) 55%, var(--surface-solid))" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--cream)" }}>
+                    <Lock size={15} style={{ color: activeFollowupLinkMeta.active ? "var(--green)" : "var(--orange)", flexShrink: 0 }} aria-hidden="true" />
+                    <span>
+                      {activeFollowupLinkMeta.active ? (
+                        <>
+                          <strong>Accès ouvert</strong>
+                          {activeFollowupLinkMeta.lastUsedAt ? ` · dernière utilisation le ${new Date(activeFollowupLinkMeta.lastUsedAt).toLocaleDateString("fr-BE")}` : " · lien actif sans limite de durée"}.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Accès coupé</strong> — le lien existant reste conservé et peut être réactivé à tout moment.
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  {activeFollowupLinkMeta.active ? (
+                    <button
+                      type="button"
+                      className="btn btn-subtle btn-sm"
+                      disabled={isTogglingFollowupAccess}
+                      onClick={() => void handleToggleFollowupAccess(false)}
+                      style={{ color: "var(--red)", borderColor: "color-mix(in srgb, var(--red) 32%, var(--border))" }}
+                    >
+                      {isTogglingFollowupAccess ? "Mise à jour…" : "Couper l’accès"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={isTogglingFollowupAccess}
+                      onClick={() => void handleToggleFollowupAccess(true)}
+                    >
+                      {isTogglingFollowupAccess ? "Mise à jour…" : "Redonner l’accès"}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className={shareStyles.controls}>
+                <div className={shareStyles.field}>
+                  <span>Code PIN d’équipe (4 chiffres)</span>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={followupPinCode}
+                      onChange={e => {
+                        setFollowupPinCode(e.target.value.replace(/\D/g, "").slice(0, 4));
+                        if (followupShareError) setFollowupShareError("");
+                      }}
+                      placeholder="4829"
+                      aria-label="Code PIN d’équipe à 4 chiffres"
+                      disabled={isCreatingFollowupShare}
+                      style={{ width: 112, minHeight: 40, padding: "8px 12px", borderRadius: 10, border: "1px solid var(--control-border)", background: "var(--surface)", color: "var(--cream)", fontSize: 16, fontWeight: 700, letterSpacing: "0.22em", textAlign: "center", fontVariantNumeric: "tabular-nums" }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-subtle btn-sm"
+                      disabled={isCreatingFollowupShare}
+                      onClick={() => setFollowupPinCode(String(Math.floor(1000 + Math.random() * 9000)))}
+                    >
+                      Aléatoire
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!churchId || followupPinCode.length !== 4 || isCreatingFollowupShare}
+                  onClick={() => void handleCreateFollowupShare()}
+                >
+                  {isCreatingFollowupShare ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
+                  {isCreatingFollowupShare ? "Création du lien…" : activeFollowupLinkMeta?.exists ? "Remplacer par un nouveau lien" : "Créer et copier le lien"}
+                </button>
+              </div>
+
+              {followupShareError && (
+                <div role="alert" style={{ padding: "11px 13px", border: "1px solid rgba(239, 107, 107, 0.35)", borderRadius: 10, background: "rgba(239, 107, 107, 0.08)", color: "var(--cream)", fontSize: 12.5, lineHeight: 1.55 }}>
+                  {followupShareError}
+                </div>
+              )}
+
+              {followupShareUrl && (
+                <div className={shareStyles.linkResult}>
+                  <strong style={{ color: "var(--cream)", fontSize: 13.5 }}>
+                    Lien de suivi prêt · Code PIN : <span style={{ color: "var(--accent)", letterSpacing: "0.14em" }}>{followupSharePin}</span>
+                  </strong>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <div className={shareStyles.copyRow}>
+                      <input
+                        id="followup-share-url"
+                        value={followupShareUrl}
+                        readOnly
+                        onFocus={event => event.currentTarget.select()}
+                        style={{ flex: "1 1 340px", minWidth: 0, minHeight: 40, padding: "8px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", fontSize: 12 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-subtle btn-sm"
+                        onClick={async () => {
+                          try { await navigator.clipboard.writeText(followupShareUrl); notify("Lien copié."); }
+                          catch { notify("Sélectionnez le lien pour le copier."); }
+                        }}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                      >
+                        <Copy size={14} /> Copier
+                      </button>
+                    </div>
+                    <span style={{ color: "var(--cream-dim)", fontSize: 11 }}>
+                      Sans limite de durée : vous pouvez couper ou redonner l’accès à tout moment ci-dessus.
+                    </span>
+                    <details className={shareStyles.disclosure}>
+                      <summary>Partager le lien et le PIN sur WhatsApp</summary>
+                      <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                        {(() => {
+                          const waMessage = [
+                            `Bonjour l’équipe d’intégration${churchName ? ` (${churchName})` : ""},`,
+                            "",
+                            "Voici le lien pour consulter toutes les personnes dont vous avez la charge et mettre à jour leur suivi en direct :",
+                            followupShareUrl,
+                            "",
+                            `Code PIN d’accès : ${followupSharePin}`,
+                            "(À saisir une seule fois sur votre téléphone.)",
+                          ].join("\n");
+                          return (
+                            <>
+                              <textarea
+                                aria-label="Message WhatsApp de suivi terrain"
+                                value={waMessage}
+                                readOnly
+                                rows={7}
+                                onFocus={event => event.currentTarget.select()}
+                                style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }}
+                              />
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-subtle btn-sm"
+                                  onClick={async () => {
+                                    try { await navigator.clipboard.writeText(waMessage); notify("Message WhatsApp copié."); }
+                                    catch { notify("Sélectionnez le message pour le copier."); }
+                                  }}
+                                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                                >
+                                  <Copy size={14} /> Copier le message
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(waMessage)}`, "_blank", "noopener,noreferrer")}
+                                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                                >
+                                  <Share2 size={14} /> Préparer dans WhatsApp
+                                </button>
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {shareAudience === "counselors" && <div className={shareStyles.shareCard}>
             <header className={shareStyles.cardHeader}>
               <div><h2>Choisir les dates</h2>
@@ -3117,11 +3454,12 @@ function AffectationPage() {
             {visibleCompleted.length === 0 && <SoulListEmpty
               filtered={Boolean(completedQuery)}
               title="Aucune personne fidélisée"
-              description="Les personnes dont le suivi est terminé apparaîtront ici."
+              description="Les personnes fidélisées apparaissent ici, même si leur accompagnement continue."
               onReset={() => setCompletedSearch("")}
             />}
             {visibleCompleted.map(guest => {
-            const canEditCompletedFollowup = isIntegrationLeader || canDispatchAll || guest.assigned_to === userId || guest.retirePar === userId;
+            const canEditCompletedFollowup = isIntegrationLeader || canDispatchAll ||
+              Boolean(userId && (guest.assigned_to === userId || (guest.suiviTermine && guest.retirePar === userId)));
             const toggleDisabled = !canEditCompletedFollowup;
 
             return (
@@ -3130,7 +3468,7 @@ function AffectationPage() {
                   name={[guest.firstName, guest.lastName].filter(Boolean).join(" ").trim() || "Nom non renseigné"}
                   initials={initialsForGuest(guest)}
                   metadata={guest.arrivalDate && `Arrivée le ${formatMessageDate(guest.arrivalDate)}`}
-                  status="Suivi terminé"
+                  status={guest.suiviTermine ? "Suivi terminé" : guest.choisiNotreEglise ? "Église choisie" : "Assiduité"}
                   action="Voir le parcours"
                   expanded={expandedId === guest.id}
                   panelId={`completed-${guest.id}`}
@@ -3138,6 +3476,7 @@ function AffectationPage() {
                 />
                 {expandedId === guest.id && (
                   <div id={`completed-${guest.id}`} className={`${soulStyles.panel} ${soulStyles.completedPanel}`}>
+                    {!guest.suiviTermine && <p>Le suivi reste ouvert. La fidélisation ne clôture pas l’accompagnement.</p>}
                     <div className={soulStyles.panelActions}>
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => setSelectedArrivalGuest(guest)}>
                         <Eye size={14} /> Fiche d’arrivée
@@ -3193,6 +3532,7 @@ function AffectationPage() {
                         Compléments demandés
                       </h4>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: 10 }}>
+                        <SuiviToggle label={chosenLocalChurchQuestion} checked={Boolean(guest.choisiNotreEglise)} onChange={() => toggleSuivi(guest.id, "choisiNotreEglise")} disabled={toggleDisabled} />
                         <SuiviToggle label="Cocktail de bienvenue" checked={guest.cocktailBienvenue} onChange={() => toggleSuivi(guest.id, "cocktailBienvenue")} disabled={toggleDisabled} />
                         <SuiviToggle label="Famille de Disciple" checked={guest.dansFamilleDisciple} onChange={() => toggleSuivi(guest.id, "dansFamilleDisciple")} disabled={toggleDisabled} />
                         <SuiviToggle label="A intégré C.D.M" checked={guest.integreCDM} onChange={() => toggleSuivi(guest.id, "integreCDM")} disabled={toggleDisabled} />
@@ -3698,6 +4038,7 @@ function AffectationPage() {
                             <SuiviToggle label="Groupe WhatsApp" checked={guest.groupeWhatsapp} onChange={() => toggleSuivi(guest.id, 'groupeWhatsapp')} disabled={isRestricted} />
                             <SuiviToggle label="Prévu de revenir" checked={guest.prevuRevenir} onChange={() => toggleSuivi(guest.id, 'prevuRevenir')} disabled={isRestricted} />
                             <SuiviToggle label="Revenu au culte" checked={guest.estRevenuCulte} onChange={() => toggleSuivi(guest.id, 'estRevenuCulte')} disabled={isRestricted} />
+                            <SuiviToggle label={chosenLocalChurchQuestion} checked={Boolean(guest.choisiNotreEglise)} onChange={() => toggleSuivi(guest.id, 'choisiNotreEglise')} disabled={isRestricted} />
                           </div>
                           
                           <div className="glass glass-compact" style={{ background: "var(--surface-solid)", display: "flex", flexDirection: "column", gap: 10, border: "1px solid var(--border)" }}>
@@ -4011,6 +4352,7 @@ function AffectationPage() {
       <QualifyGuestModal
         isOpen={Boolean(qualifyingGuest)}
         onClose={() => setQualifyingGuest(null)}
+        churchName={churchName}
         guest={qualifyingGuest}
         onConfirm={handleConfirmConserve}
       />

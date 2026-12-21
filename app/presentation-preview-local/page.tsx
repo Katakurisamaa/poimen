@@ -136,14 +136,12 @@ export default function Preview() {
           monthlyTrend={Array.from({ length: 12 }, (_, i) => {
             const data = MOCK_MONTHLY_DATA[i + 1] || { received: 0, fidelized: 0 };
             const withoutChurch = Math.round(data.received * 0.35);
-            const rate = withoutChurch > 0 && data.fidelized > 0 ? Math.min(100, Math.round((data.fidelized / withoutChurch) * 100)) : data.received > 0 ? 0 : null;
             return {
               month: ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"][i],
               monthNumber: i + 1,
               received: empty ? 0 : data.received,
               fidelized: empty ? 0 : data.fidelized,
-              withoutLocalChurch: empty ? 0 : withoutChurch,
-              fidelityRate: empty ? null : rate,
+              eligible: empty ? 0 : withoutChurch,
               selected: selectedMonths.includes(i + 1),
             };
           })}

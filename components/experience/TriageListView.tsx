@@ -207,7 +207,7 @@ export default function TriageListView({
         <p className={styles.emptySubtitle}>
           {mode === "unassigned" && "Tous les nouveaux arrivants sont affectés."}
           {mode === "my_assignments" && "Aucun premier contact en attente."}
-          {mode === "completed" && "Aucun suivi terminé."}
+          {mode === "completed" && "Les suivis ouverts et terminés sont inclus."}
           {mode === "retired" && "Aucun dossier clôturé."}
           {mode === "all_guests" && "Aucun invité pour ces critères."}
           {mode === "reminders" && "Aucune relance en attente."}
@@ -261,7 +261,7 @@ export default function TriageListView({
           )}
           {mode === "completed" && (
             <>
-              <span className={styles.summaryHighlight}>{guests.length}</span> personne{guests.length > 1 ? "s" : ""} fidélisée{guests.length > 1 ? "s" : ""} dont le suivi est terminé
+              <span className={styles.summaryHighlight}>{guests.length}</span> personne{guests.length > 1 ? "s" : ""} fidélisée{guests.length > 1 ? "s" : ""}
             </>
           )}
           {mode === "retired" && (
@@ -289,7 +289,8 @@ export default function TriageListView({
           const initials = `${(g.firstName || "")[0] || ""}${(g.lastName || "")[0] || ""}`.toUpperCase() || "IN";
           const primaryContact = g.phone ? g.phone : g.email ? g.email : null;
           const isPhone = Boolean(g.phone);
-          const motifLabel = mode === "completed" ? "Suivi terminé · fidélisé" : (g.motifRetrait ? (MOTIF_LABELS[g.motifRetrait] || g.motifRetrait) : (g.raisonEchec || "Sans suite"));
+          const completed = g.suiviTermine || g.motifRetrait === "suivi_termine";
+          const motifLabel = mode === "completed" ? (completed ? "Fidélisé · suivi terminé" : "Fidélisé · suivi ouvert") : (g.motifRetrait ? (MOTIF_LABELS[g.motifRetrait] || g.motifRetrait) : (g.raisonEchec || "Sans suite"));
           const retiredByName = g.retirePar ? (counselorNameMap.get(g.retirePar) || "Conseiller") : null;
 
           return (
@@ -359,7 +360,7 @@ export default function TriageListView({
                       </span>
                     )}
 
-                    {(mode === "retired" || mode === "completed") && retiredByName && (
+                    {(mode === "retired" || (mode === "completed" && completed)) && retiredByName && (
                       <span className={styles.metaItem}>
                         <User size={13} /> {mode === "completed" ? "Suivi terminé par" : "Retiré par"} {retiredByName}
                       </span>

@@ -11,6 +11,7 @@ import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
 import PoimenLoader from "@/components/brand/PoimenLoader";
 import { getActiveContext, getActiveUserInfo, readJsonStorage } from "@/lib/client-session";
 import { getFreshAccessToken } from "@/lib/supabase";
+import { LOYALTY_COHORT, LOYALTY_RULE, formatLoyaltyRate, monthlyLoyalty } from "@/lib/guest-loyalty";
 import { useWorkspace } from "@/lib/use-workspace";
 import IntegrationPresentation from "./IntegrationPresentation";
 import styles from "./IntegrationMonthlyReport.module.css";
@@ -186,6 +187,8 @@ export default function IntegrationMonthlyReportPage() {
     callsReached: sum.callsReached + month.callsReached,
     withLocalChurch: sum.withLocalChurch + month.withLocalChurch,
     withoutLocalChurch: sum.withoutLocalChurch + month.withoutLocalChurch,
+    chosenLocalChurch: sum.chosenLocalChurch + (month.chosenLocalChurch ?? 0),
+    loyaltyEligible: sum.loyaltyEligible + (month.loyaltyEligible ?? month.withoutLocalChurch),
     salvationPrayer: sum.salvationPrayer + month.salvationPrayer,
     integratedCdm: sum.integratedCdm + month.integratedCdm,
     pcnc: sum.pcnc + month.pcnc,
@@ -198,7 +201,7 @@ export default function IntegrationMonthlyReportPage() {
     guestsWithoutNextStep: sum.guestsWithoutNextStep + (month.uninitiatedCalls ?? month.guestsWithoutNextStep ?? 0),
   }), {
     guestsReceived: 0, guestsWithoutFamily: 0, guestsWithPhone: 0, wrongNumbers: 0, noAnswer: 0, callsReached: 0,
-    withLocalChurch: 0, withoutLocalChurch: 0, salvationPrayer: 0, integratedCdm: 0,
+    withLocalChurch: 0, withoutLocalChurch: 0, chosenLocalChurch: 0, loyaltyEligible: 0, salvationPrayer: 0, integratedCdm: 0,
     pcnc: 0, returnedToChurch: 0, returnedWithoutLocalChurch: 0, fidelizedWithoutLocalChurch: 0,
     uninitiatedCalls: 0, awaitingAssignment: 0, awaitingContact: 0, guestsWithoutNextStep: 0,
   }), [selectedSummaries]);
@@ -221,7 +224,8 @@ export default function IntegrationMonthlyReportPage() {
   const formatRate = (numerator: number, denominator: number) => denominator > 0
     ? new Intl.NumberFormat("fr-BE", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(numerator / denominator)
     : "—";
-  const loyaltyRate = formatRate(totals.fidelizedWithoutLocalChurch, totals.withoutLocalChurch);
+  const loyaltyRate = formatLoyaltyRate(totals.fidelizedWithoutLocalChurch, totals.loyaltyEligible);
+  const loyaltyDetail = `${formatCount(totals.fidelizedWithoutLocalChurch)} sur ${formatCount(totals.loyaltyEligible)} éligibles`;
   const contactRate = formatRate(totals.guestsWithPhone, totals.guestsReceived);
   const callRate = formatRate(totals.callsReached, totals.guestsWithPhone);
   const allMonthsSelected = selectedMonths.length === 12;
@@ -237,16 +241,14 @@ export default function IntegrationMonthlyReportPage() {
     const monthNumber = index + 1;
     const summary = report?.months.find(item => item.month === `${selectedYear}-${String(monthNumber).padStart(2, "0")}`);
     const received = summary?.guestsReceived || 0;
-    const fidelized = summary?.fidelizedWithoutLocalChurch || 0;
-    const withoutLocalChurch = summary?.withoutLocalChurch || 0;
-    const fidelityRate = withoutLocalChurch > 0 ? Math.round((fidelized / withoutLocalChurch) * 100) : null;
+    const { eligible, fidelized } = monthlyLoyalty(summary);
     return {
       month: MONTH_SHORT[index],
       monthNumber,
       received,
       fidelized,
-      withoutLocalChurch,
-      fidelityRate,
+      eligible,
+      rateText: formatLoyaltyRate(fidelized, eligible),
       selected: selectedMonths.includes(monthNumber),
     };
   });
@@ -277,12 +279,14 @@ export default function IntegrationMonthlyReportPage() {
       `Intégrés en C.D.M. : ${formatCount(totals.integratedCdm)}`,
       `Inscrits ou intéressés au P.C.N.C. : ${formatCount(totals.pcnc)}`,
       `Revenus au culte : ${formatCount(totals.returnedToChurch)}`,
-      `Invités fidélisés sans église : ${formatCount(totals.fidelizedWithoutLocalChurch)} / ${formatCount(totals.withoutLocalChurch)}`,
-      `Fidélisation sans église : ${loyaltyRate}`,
+      `Ont choisi notre église : ${formatCount(totals.chosenLocalChurch)}`,
+      `Fidélisation : ${loyaltyDetail} (${loyaltyRate})`,
+      LOYALTY_COHORT,
+      LOYALTY_RULE,
       `Appels non entamés : ${formatCount(totals.uninitiatedCalls)} / ${formatCount(totals.guestsReceived)} (${formatCount(totals.awaitingAssignment)} en attente de conseiller, ${formatCount(totals.awaitingContact)} en attente de premier appel)`,
       ...(targetTotal === null ? [] : [`Objectif d’accueil : ${formatCount(targetValue ?? 0)} par mois, soit ${formatCount(targetTotal)} sur la période`]),
-      `Évolution ${selectedYear} (invités reçus ; fidélisés sans église locale) :`,
-      ...monthlyTrend.filter(month => month.selected).map(month => `• ${MONTHS[month.monthNumber - 1]} : ${formatCount(month.received)} reçus ; ${formatCount(month.fidelized)} fidélisé(s)`),
+      `Évolution ${selectedYear} par mois d’arrivée`,
+      ...monthlyTrend.filter(month => month.selected).map(month => `• ${MONTHS[month.monthNumber - 1]} : ${formatCount(month.received)} reçus, ${formatCount(month.fidelized)} fidélisés sur ${formatCount(month.eligible)} éligibles (${month.rateText})`),
       "Répartition par famille :",
       ...familyCounts.map(family => `• ${family.name} : ${formatCount(family.count)}`),
       `Sans famille affectée : ${formatCount(totals.guestsWithoutFamily)}`,
@@ -500,7 +504,7 @@ export default function IntegrationMonthlyReportPage() {
               <MetricCard
                 label="Fidélisation"
                 value={loyaltyRate}
-                detail={`${formatCount(totals.fidelizedWithoutLocalChurch)} sur ${formatCount(totals.withoutLocalChurch)} sans église`}
+                detail={loyaltyDetail}
                 icon={HeartHandshake}
               />
             </section>
@@ -509,7 +513,7 @@ export default function IntegrationMonthlyReportPage() {
               <div className={styles.sectionHeader}>
                 <div>
                   <h2 id="trend-title">Évolution mensuelle en {selectedYear}</h2>
-                  <p>Volume d’invités reçus par mois et taux de fidélisation parmi les personnes sans église locale.</p>
+                  <p>Invités reçus et taux de fidélisation actuel des invités éligibles, par mois d’arrivée.</p>
                 </div>
                 <div className={styles.chartLegend}>
                   <span><i /> Invités reçus</span>
@@ -523,15 +527,15 @@ export default function IntegrationMonthlyReportPage() {
                       className={`${styles.trendMonth} ${month.selected ? styles.trendMonthSelected : ""}`}
                       key={month.monthNumber}
                       role="listitem"
-                      aria-label={`${MONTHS[month.monthNumber - 1]} : ${formatCount(month.received)} invités reçus, fidélisation : ${month.fidelityRate !== null ? `${month.fidelityRate}%` : "non applicable"}`}
+                      aria-label={`${MONTHS[month.monthNumber - 1]} : ${formatCount(month.received)} invités reçus, fidélisation : ${month.eligible ? month.rateText : "non applicable"}`}
                     >
                       <span className={styles.trendCount}>{formatCount(month.received)}</span>
                       <div className={styles.trendBarTrack}>
                         <span style={{ height: `${month.received ? Math.max(6, month.received / trendMax * 100) : 0}%` }} />
                       </div>
                       <span className={styles.trendMonthLabel}>{month.month}</span>
-                      <span className={`${styles.trendFidelized} ${month.fidelityRate !== null ? styles.trendFidelizedRate : ""}`}>
-                        {month.fidelityRate !== null ? `${month.fidelityRate} %` : "—"}
+                      <span className={`${styles.trendFidelized} ${month.eligible ? styles.trendFidelizedRate : ""}`}>
+                        {month.rateText}
                       </span>
                     </div>
                   ))}
@@ -577,7 +581,7 @@ export default function IntegrationMonthlyReportPage() {
                   </div>
                 </div>
                 <div className={styles.ledgerList}>
-                  <LedgerRow label="Sans église locale" detail="Base de calcul de la fidélisation" value={formatCount(totals.withoutLocalChurch)} icon={Users} />
+                  <LedgerRow label="Sans église locale déclarée" detail="À l’arrivée, y compris les réponses manquantes" value={formatCount(totals.withoutLocalChurch)} icon={Users} />
                   <LedgerRow label="Avec une église locale" detail="Déclarée sur la fiche d’accueil" value={formatCount(totals.withLocalChurch)} icon={Users} />
                   <LedgerRow label="Prière du salut" detail="Réponse positive lors du culte" value={formatCount(totals.salvationPrayer)} icon={HeartHandshake} />
                   <LedgerRow label="Numéros erronés" detail="Signalés comme invalides dans le suivi" value={formatCount(totals.wrongNumbers)} icon={PhoneOff} />
@@ -604,7 +608,7 @@ export default function IntegrationMonthlyReportPage() {
                 <div className={styles.ledgerList}>
                   <LedgerRow
                     label="Revenus au culte"
-                    detail="Nouvelle présence enregistrée après l’accueil"
+                    detail="Retour confirmé ou présence un dimanche après l’accueil"
                     value={formatCount(totals.returnedToChurch)}
                     icon={RotateCw}
                     tone={totals.returnedToChurch > 0 ? "success" : "default"}
@@ -612,7 +616,8 @@ export default function IntegrationMonthlyReportPage() {
                   <LedgerRow label="Intégrés en cellule (CDM)" detail="Participation active à une cellule de maison" value={formatCount(totals.integratedCdm)} icon={Users} />
                   <LedgerRow label="Parcours PCNC" detail="Inscrits ou intéressés par la formation" value={formatCount(totals.pcnc)} icon={FileChartColumnIncreasing} />
                   <LedgerRow label="Rattachés à une famille" detail={`${formatRate(guestsWithFamily, totals.guestsReceived)} des invités reçus`} value={formatCount(guestsWithFamily)} icon={Users} />
-                  <LedgerRow label="Fidélisés sans église" detail={`${loyaltyRate} des invités sans église locale`} value={formatCount(totals.fidelizedWithoutLocalChurch)} icon={HeartHandshake} />
+                  <LedgerRow label="Ont choisi notre église" detail="Choix déclaré, quelle que soit l’église d’origine" value={formatCount(totals.chosenLocalChurch)} icon={Users} />
+                  <LedgerRow label="Invités fidélisés" detail={`${loyaltyRate} sur ${formatCount(totals.loyaltyEligible)} éligibles`} value={formatCount(totals.fidelizedWithoutLocalChurch)} icon={HeartHandshake} />
                 </div>
               </section>
             </div>
@@ -764,7 +769,7 @@ export default function IntegrationMonthlyReportPage() {
                 </li>
                 <li>
                   <strong>Fidélisation :</strong>
-                  <span>Calculée sur les personnes sans église locale d’origine (retour confirmé au culte ou parcours validé).</span>
+                  <span>{LOYALTY_COHORT} {LOYALTY_RULE}</span>
                 </li>
                 <li>
                   <strong>Appels non entamés :</strong>

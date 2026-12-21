@@ -498,7 +498,7 @@ export default function DashboardPage() {
         const isMine = guest.assigned_to === userInfo?.id || (!guest.assigned_to && userNameStr && guest.responsible === userNameStr);
         if (!isMine) return false;
         if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve") return false;
-        return guest.statut_affectation === "en_attente_contact" || !guest.appel_abouti;
+        return !guest.appel_abouti;
       });
       const integrationReminders = invites.filter((guest: any) => {
         if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve" || guest.suivi_termine || guest.appel_abouti) return false;
