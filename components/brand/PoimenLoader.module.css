@@ -1,0 +1,193 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-mark, var(--accent, #0e6257));
+}
+
+.inline {
+  gap: 10px;
+}
+
+.inlineOnly {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  color: var(--brand-mark, var(--accent, #0e6257));
+  flex-shrink: 0;
+}
+
+.section {
+  width: 100%;
+  flex-direction: column;
+  gap: 14px;
+  padding: 44px 20px;
+  text-align: center;
+}
+
+.page {
+  width: 100%;
+  min-height: 52vh;
+  flex-direction: column;
+  gap: 16px;
+  padding: 48px 20px;
+  text-align: center;
+  background: transparent;
+}
+
+.emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.sm {
+  width: 24px;
+  height: 24px;
+}
+
+.md {
+  width: 48px;
+  height: 48px;
+}
+
+.lg {
+  width: 66px;
+  height: 66px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.orbitTrack {
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-opacity: 0.2;
+}
+
+.orbitTrackCompact {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-opacity: 0.2;
+}
+
+.constellationRing {
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-opacity: 0.26;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 8.736;
+  transform-origin: 32px 32px;
+  animation: poimenOrbitCounter 14s linear infinite;
+}
+
+.orbitPrimary {
+  transform-origin: 32px 32px;
+  animation: poimenOrbitClockwise 2.5s linear infinite;
+}
+
+.beaconHalo {
+  fill: currentColor;
+  fill-opacity: 0.18;
+}
+
+.beaconCore {
+  fill: currentColor;
+}
+
+.beaconSecondary {
+  fill: currentColor;
+  fill-opacity: 0.45;
+}
+
+.markGhost {
+  stroke: currentColor;
+  stroke-opacity: 0.18;
+}
+
+.markTrace {
+  stroke: currentColor;
+  stroke-dasharray: 66 104;
+  stroke-dashoffset: 104;
+  animation: poimenDrawMark 1.8s cubic-bezier(0.55, 0.08, 0.45, 0.92) infinite;
+}
+
+.label {
+  color: var(--muted, #5d7470);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.page .label {
+  font-size: 14.5px;
+  color: var(--cream-dim, var(--muted));
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes poimenOrbitClockwise {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes poimenOrbitCounter {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes poimenDrawMark {
+  0% {
+    stroke-dashoffset: 104;
+    stroke-opacity: 0.55;
+  }
+  48% {
+    stroke-dashoffset: 0;
+    stroke-opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -104;
+    stroke-opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbitPrimary,
+  .constellationRing {
+    animation: none;
+  }
+
+  .markTrace {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    stroke-opacity: 0.95;
+  }
+}

@@ -19,6 +19,7 @@ import styles from "@/app/cr-culte/CrCulte.module.css";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 
 interface CRCulteData {
   id?: string;
@@ -407,8 +408,8 @@ Bénédictions ✨❤️`;
 
   if (loadingChurches) {
     return (
-      <div style={{ minHeight: "100dvh", background: "var(--bg)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--cream)" }}>
-        <Loader2 className="animate-spin" size={32} style={{ color: "#b45309" }} />
+      <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <PoimenLoader variant="page" label="Chargement du compte rendu…" />
       </div>
     );
   }
@@ -767,9 +768,7 @@ Bénédictions ✨❤️`;
             </div>
 
             {loadingHistory ? (
-              <div style={{ padding: "60px 0", display: "flex", justifyContent: "center" }}>
-                <Loader2 className="animate-spin" size={26} style={{ color: "#b45309" }} />
-              </div>
+              <PoimenLoader variant="section" label="Chargement de l’historique…" />
             ) : historyList.length === 0 ? (
               <div style={{ textAlign: "center", padding: "40px 20px", background: "var(--surface-solid)", border: "1px solid var(--border)", borderRadius: 12 }}>
                 <Users size={32} style={{ color: "var(--muted)", margin: "0 auto 10px", opacity: 0.6 }} />

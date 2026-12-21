@@ -1,6 +1,7 @@
 "use client";
 
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import PwaInstallButton from "@/components/PwaInstallButton";
 
 import { useState, useEffect, useRef } from "react";
@@ -160,18 +161,14 @@ export default function LandingPage() {
           <PoimenLogo size="lg" />
         </header>
 
-        <div className={styles.layout}>
+        <div className={styles.layout} data-poimen-reveal="">
           <section className={styles.intro} aria-labelledby="welcome-title">
-            <div className={styles.introCopy}>
-              <h1 id="welcome-title">Prendre soin.<br />Avancer ensemble.</h1>
-              <p>La plateforme des Familles de Disciples pour les églises ICC.</p>
-            </div>
-            <div className={styles.arches} aria-hidden="true"><span /><span /><span /></div>
+            <h1 id="welcome-title">Prendre soin.<br /><span>Avancer ensemble.</span></h1>
+            <p>La plateforme des Familles de Disciples pour les églises ICC.</p>
           </section>
 
           <section className={styles.directory} aria-labelledby="directory-title">
             <h2 id="directory-title">Trouvez votre église</h2>
-            <p className={styles.hint}>Choisissez votre église locale pour accéder à son espace.</p>
 
             <div className={styles.search}>
               <Search size={20} aria-hidden="true" />
@@ -190,7 +187,11 @@ export default function LandingPage() {
               )}
             </div>
 
-            {directoryStatus === "loading" && <p className={styles.empty} role="status">Chargement des églises…</p>}
+            {directoryStatus === "loading" && (
+              <div className={styles.empty}>
+                <PoimenLoader size="sm" label="Chargement des églises…" />
+              </div>
+            )}
             {directoryStatus === "error" && (
               <div className={styles.empty}>
                 <p role="alert">Impossible de charger les églises.</p>
@@ -221,10 +222,10 @@ export default function LandingPage() {
               </ul>
             )}
 
-            <footer className={styles.footer}>
-              <Link href="/login/admin">Administration centrale <ArrowUpRight size={14} aria-hidden="true" /></Link>
-            </footer>
           </section>
+          <footer className={styles.footer}>
+            <Link href="/login/admin">Administration centrale <ArrowUpRight size={14} aria-hidden="true" /></Link>
+          </footer>
         </div>
       </div>
 

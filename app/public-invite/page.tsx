@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Flame, Church, Loader2, CheckCircle2, ArrowRight, UserPlus, Users, Check, X, Globe2, HeartHandshake } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import YesNoField from "@/components/ui/YesNoField";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
@@ -172,7 +173,7 @@ export default function PublicInvitePage() {
         <span className={styles.formTag}>{t.formTitle}</span>
       </header>
 
-      {loadingChurches ? <div className={styles.state} role="status"><Loader2 className={styles.spinner} size={24} /><p>{t.loading}</p></div>
+      {loadingChurches ? <div className={styles.state}><PoimenLoader size="md" label={t.loading} /></div>
         : loadFailed || !churches.length ? <div className={styles.state} role="alert"><p>{loadFailed ? t.loadError : t.noChurches}</p><button className={styles.secondary} onClick={() => setLoadAttempt(value => value + 1)}>{t.retry}</button></div>
         : success || isFinished ? <section className={styles.success}>
           <div className={styles.successIcon}><CheckCircle2 size={32} /></div>

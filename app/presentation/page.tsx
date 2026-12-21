@@ -4,9 +4,10 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
-  Play, Church, Check, Copy, LogIn, LoaderCircle
+  Play, Church, Check, Copy, LogIn
 } from "lucide-react";
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import { getPublicIntegrationPresentationData, getPublicIntegrationReportPlan } from "@/app/actions/auth";
 import IntegrationPresentation from "../dashboard/bilan-integration/IntegrationPresentation";
 import styles from "./PresentationPublic.module.css";
@@ -243,8 +244,7 @@ function PresentationContent() {
     return (
       <main className={styles.page}>
         <div className={styles.loadingBox}>
-          <LoaderCircle size={28} />
-          <p>Chargement du bilan d’intégration...</p>
+          <PoimenLoader size="lg" label="Chargement du bilan d’intégration…" />
         </div>
       </main>
     );
@@ -423,8 +423,7 @@ export default function PublicPresentationPage() {
       fallback={
         <main className={styles.page}>
           <div className={styles.loadingBox}>
-            <LoaderCircle size={28} />
-            <p>Chargement...</p>
+            <PoimenLoader size="lg" label="Chargement…" />
           </div>
         </main>
       }

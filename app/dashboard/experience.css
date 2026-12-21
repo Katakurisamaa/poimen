@@ -6,11 +6,15 @@
     margin: 12px 14px 12px 260px;
     width: calc(100% - 274px);
     min-height: calc(100dvh - 24px);
-    background: var(--surface-solid);
+    background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
     border: 1px solid var(--border);
     border-radius: 22px;
     box-shadow: var(--shadow-sheet);
     overflow: clip;
+  }
+
+  html[data-theme="dark"] .experience-shell:has(> aside[aria-label="Navigation principale"]) > .main-area {
+    background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
   }
 
   /* Center the fixed ThemeToggle cleanly inside the inset porcelain topbar */

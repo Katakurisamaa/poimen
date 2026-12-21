@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, CircleAlert, Eye, FileText, Loader2, Mail, Phone, Users } from "lucide-react";
+import { CalendarDays, CircleAlert, Eye, FileText, Mail, Phone, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import GuestArrivalDetailsModal, { type GuestFullProfile } from "@/components/experience/GuestArrivalDetailsModal";
 import CrCallCenterFddModal, { type FddCallCenterPrefilledCounts } from "@/components/experience/CrCallCenterFddModal";
 import styles from "./PublicFamilyServiceShare.module.css";
@@ -121,7 +122,7 @@ export default function PublicFamilyServiceShare() {
             </div>
           </section>
         ) : isLoading ? (
-          <div className={styles.loading}><Loader2 size={22} className={styles.spinner} /><span>Chargement des invités…</span></div>
+          <PoimenLoader variant="section" label="Chargement des invités…" />
         ) : (
           <>
             <section className={styles.summaryCard}>

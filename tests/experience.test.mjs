@@ -258,3 +258,54 @@ test('downloadable PDF/PNG documents stay isolated from app dark mode', () => {
   assert.ok(!presCss.includes('#c94b66'));
 });
 
+test('persistent adaptive CommunityGlobe mounts once in root layout with motion and print guards', () => {
+  const rootLayout = fs.readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
+  assert.match(rootLayout, /<CommunityGlobe\s*\/>/);
+  assert.match(rootLayout, /poimenIntro/);
+
+  const homePage = fs.readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  assert.ok(!homePage.includes('<CommunityGlobe'));
+  assert.match(homePage, /data-poimen-reveal/);
+
+  const globeTsx = fs.readFileSync(new URL('../app/CommunityGlobe.tsx', import.meta.url), 'utf8');
+  assert.match(globeTsx, /prefers-reduced-motion:\s*reduce/);
+  assert.match(globeTsx, /visibilitychange/);
+  assert.match(globeTsx, /"ambient"/);
+  assert.match(globeTsx, /"off"/);
+
+  const globeCss = fs.readFileSync(new URL('../app/CommunityGlobe.module.css', import.meta.url), 'utf8');
+  assert.match(globeCss, /@media print[\s\S]*display:\s*none/);
+});
+
+test('custom PoimenLoader replaces generic half-circle page loaders with brand P emblem', () => {
+  const loaderTsx = fs.readFileSync(new URL('../components/brand/PoimenLoader.tsx', import.meta.url), 'utf8');
+  assert.match(loaderTsx, /POIMEN_P_MARK/);
+  assert.match(loaderTsx, /role="status"/);
+
+  const loaderCss = fs.readFileSync(new URL('../components/brand/PoimenLoader.module.css', import.meta.url), 'utf8');
+  assert.match(loaderCss, /prefers-reduced-motion:\s*reduce/);
+  assert.match(loaderCss, /poimenDrawMark/);
+
+  const appLoading = fs.readFileSync(new URL('../app/loading.tsx', import.meta.url), 'utf8');
+  assert.match(appLoading, /<PoimenLoader/);
+
+  const dashLoading = fs.readFileSync(new URL('../app/dashboard/loading.tsx', import.meta.url), 'utf8');
+  assert.match(dashLoading, /<PoimenLoader/);
+
+  const checkedPages = [
+    '../app/dashboard/page.tsx',
+    '../app/dashboard/bergerie/page.tsx',
+    '../app/dashboard/invites/page.tsx',
+    '../app/dashboard/affectation/page.tsx',
+    '../app/dashboard/activities/page.tsx',
+    '../app/dashboard/bilan-integration/page.tsx',
+    '../app/dashboard/equipe/page.tsx',
+    '../app/dashboard/profil/page.tsx',
+    '../components/integration/IntegrationLoadState.tsx',
+  ];
+  for (const rel of checkedPages) {
+    const src = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.match(src, /PoimenLoader/, `expected PoimenLoader in ${rel}`);
+  }
+});
+

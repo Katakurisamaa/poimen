@@ -71,7 +71,7 @@ export default function AdminLoginPage() {
 
   return (
     <main className={styles.authPage}>
-      <div className={styles.authShell}>
+      <div className={styles.authShell} data-poimen-reveal="">
         <div className={styles.authBrand}><PoimenLogo size="lg" /></div>
         <section className={styles.authPanel} aria-labelledby="admin-title">
           <h1 id="admin-title" className={styles.authHeading}>Administration centrale</h1>

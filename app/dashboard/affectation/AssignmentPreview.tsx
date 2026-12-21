@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Calendar, CircleAlert, Loader2, UserCheck } from "lucide-react";
+import { Calendar, CircleAlert, UserCheck } from "lucide-react";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import TriageListView, { type CounselorOption } from "@/components/experience/TriageListView";
 import CustomSelect from "@/components/ui/CustomSelect";
 import type { AssignmentShareDateBasis } from "@/lib/assignment-history";
@@ -126,7 +127,7 @@ export default function AssignmentPreview<Guest extends AssignedGuest>({
         </div>
       ) : !showResults || count === 0 ? (
         <div className="people-empty" style={{ padding: "32px 16px" }}>
-          {emptyMessage ? <Calendar size={26} aria-hidden="true" /> : loading ? <Loader2 size={26} className="animate-spin" aria-hidden="true" /> : <UserCheck size={26} aria-hidden="true" />}
+          {emptyMessage ? <Calendar size={26} aria-hidden="true" /> : loading ? <PoimenLoader size="md" ariaLabel="Chargement des affectations…" /> : <UserCheck size={26} aria-hidden="true" />}
           <p>{emptyMessage || (loading ? "Chargement des affectations…" : showAll ? "Aucun invité affecté pour cette période." : "Aucun invité affecté à ce conseiller pour cette période.")}</p>
         </div>
       ) : (

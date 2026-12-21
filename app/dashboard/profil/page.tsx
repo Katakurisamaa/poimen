@@ -9,6 +9,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase, getSafeSession } from "@/lib/supabase";
 import { getActiveUserInfo } from "@/lib/client-session";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 
 const AGE_RANGES = [
   "Moins de 18 ans",
@@ -406,12 +407,7 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center gap-3 min-h-[35vh] text-[var(--muted)]" role="status">
-        <Loader2 className="animate-spin text-[var(--gold)]" size={20} aria-hidden="true" />
-        Chargement du profil…
-      </div>
-    );
+    return <PoimenLoader variant="page" label="Chargement du profil…" />;
   }
 
   if (!memberData) {

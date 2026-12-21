@@ -1,95 +1,65 @@
 .page {
   min-height: 100dvh;
-  padding: 66px 32px 32px;
+  padding-inline: clamp(16px, 4vw, 48px);
 }
 
 .shell {
-  max-width: 1220px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
   margin-inline: auto;
 }
 
 .masthead {
   display: flex;
+  justify-content: center;
   align-items: center;
-  margin-bottom: 24px;
+  min-height: 72px;
 }
 
 .layout {
-  display: grid;
-  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
-  min-height: 560px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  overflow: clip;
+  margin-block: auto;
+  padding-block: clamp(24px, 5svh, 68px);
 }
 
 .intro {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  min-height: 100%;
-  align-items: flex-start;
-  padding: 68px clamp(32px, 4vw, 64px) 140px;
-  overflow: hidden;
-  background: var(--brand-field);
+  text-align: center;
   color: var(--brand-ink);
 }
-
-.introCopy { position: relative; z-index: 1; }
 
 .page .intro h1 {
   color: var(--brand-ink) !important;
   font-family: var(--font-display) !important;
-  font-size: clamp(36px, 3.75vw, 54px);
+  font-size: clamp(32px, min(7vw, 10.5svh), 96px);
   font-weight: 660 !important;
-  line-height: 1.04 !important;
-  letter-spacing: -.038em !important;
+  line-height: 1.02 !important;
+  letter-spacing: -.048em !important;
 }
+
+.intro h1 span { color: var(--accent); }
 
 .intro p {
-  max-width: 30ch;
-  margin-top: 20px;
-  color: var(--brand-muted);
-  font-size: 17px;
-  line-height: 1.55;
+  margin: 18px auto 0;
+  text-wrap: balance;
+  color: var(--cream-dim);
+  font-size: clamp(16px, 1.5vw, 20px);
+  line-height: 1.5;
 }
-
-.arches {
-  position: absolute;
-  inset: auto -86px -150px auto;
-  display: grid;
-  width: 430px;
-  height: 390px;
-  justify-items: center;
-  align-items: end;
-  pointer-events: none;
-}
-
-.arches span {
-  grid-area: 1 / 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-radius: 50% 50% 0 0;
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-}
-
-.arches span:nth-child(2) { width: 80%; height: 92%; background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.arches span:nth-child(3) { width: 60%; height: 84%; background: color-mix(in srgb, var(--accent) 13%, transparent); }
 
 .directory {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 58px clamp(26px, 4.1vw, 66px) 32px;
+  width: min(100%, 530px);
+  margin: clamp(28px, 5svh, 52px) auto 0;
+  padding: 24px 26px 16px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--surface-solid) 60%, var(--border));
+  box-shadow: var(--shadow-sheet);
+  background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
 }
 
 .page .directory h2, .page .dialog h2, .authPage .authHeading {
   color: var(--cream);
   font-family: var(--font-display) !important;
-  font-size: 38px;
+  font-size: 25px;
   font-weight: 650 !important;
   line-height: 1.1 !important;
   letter-spacing: -.035em !important;
@@ -108,7 +78,7 @@
   border-radius: 12px;
   background: var(--bg);
   color: var(--gold);
-  margin: 24px 0 16px;
+  margin: 16px 0 8px;
   transition: border-color var(--ui-quick) ease;
 }
 
@@ -127,7 +97,7 @@
   font: inherit;
   font-size: 16px;
 }
-.page .search input:focus-visible { outline: none !important; }
+:global(html[data-theme]) .page .search input:focus-visible { outline: none !important; }
 .search input::placeholder { color: var(--muted); }
 .search input::-webkit-search-cancel-button { display: none; }
 
@@ -181,9 +151,12 @@
 .rowText strong { font-size: 17px; line-height: 1.2; font-weight: 680; }
 .rowText small { font-size: 14px; color: var(--muted); }
 .rowArrow { color: var(--gold); transition: transform var(--ui-quick) var(--ease-ui); }
-.churchRow:is(:hover, :focus-visible) .rowArrow { transform: translate(2px, -2px); }
+@media (hover: hover) and (pointer: fine) {
+  .churchRow:hover .rowArrow { transform: translate(2px, -2px); }
+}
+.churchRow:focus-visible .rowArrow { transform: translate(2px, -2px); }
 
-.empty { padding: 24px 0; color: var(--muted); font-size: 15px; }
+.empty { display: grid; align-content: center; min-height: 73px; padding: 8px 0; color: var(--muted); font-size: 15px; }
 .textButton, .footer a {
   display: inline-flex;
   align-items: center;
@@ -198,7 +171,7 @@
   cursor: pointer;
 }
 .textButton { text-decoration: underline; }
-.footer { margin-top: auto; padding-top: 28px; }
+.footer { text-align: center; margin-top: 14px; font-size: 14px; }
 .footer a:hover { text-decoration: underline; }
 
 .dialog {
@@ -260,7 +233,13 @@
 .authPage { min-height: 100dvh; display: grid; align-content: center; padding: 72px 16px 38px; }
 .authShell { width: min(100%, 440px); margin-inline: auto; }
 .authBrand { margin-bottom: 20px; }
-.authPanel { padding: clamp(20px, 5vw, 32px); background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px; }
+.authPanel {
+  padding: clamp(20px, 5vw, 32px);
+  background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--surface-solid) 60%, var(--border));
+  border-radius: 18px;
+  box-shadow: var(--shadow-sheet);
+}
 .authPage .authHeading { font-size: 31px; }
 .authBack { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; margin-top: 12px; color: var(--gold); font-weight: 650; }
 .authBack:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -276,19 +255,13 @@
 .authLinks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
 
 @media (max-width: 760px) {
-  .page { padding: 60px 16px 24px; }
-  .masthead { margin-bottom: 16px; }
-  .layout { grid-template-columns: minmax(0, 1fr); min-height: auto; border-radius: 16px; }
-  .intro { min-height: 180px; padding: 26px 22px 30px; }
-  .page .intro h1 { font-size: clamp(28px, 8.5vw, 36px); }
-  .intro p { font-size: 15px; margin-top: 12px; max-width: 28ch; }
-  .arches { width: 265px; height: 225px; inset: auto -90px -110px auto; }
-  .directory { padding: 26px 18px 16px; }
-  .page .directory h2 { font-size: 30px; }
+  .masthead { min-height: 64px; }
+  .page .intro h1 { font-size: clamp(31px, 9.5vw, 56px); }
+  .intro p { max-width: 35ch; margin-top: 14px; }
+  .directory { padding: 20px 18px 12px; border-radius: 18px; }
+  .page .directory h2 { font-size: 22px; }
   .hint { font-size: 15px; }
-  .search { margin-top: 20px; }
   .churchRow { gap: 10px; padding-inline: 5px; }
-  .footer { padding-top: 16px; }
 }
 
 @media (max-width: 380px) {

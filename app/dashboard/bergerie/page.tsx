@@ -20,6 +20,7 @@ import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import CustomSelect from "@/components/ui/CustomSelect";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import { compareTableMembers, memberLeadershipRank, MEMBER_STATUS_MARKS, PCNC_CODES, type MemberExportIndicatorId, type MemberExportSource, type MemberStatusColumn } from "@/lib/bergerie-export";
 import MemberStatusMark from "./MemberStatusMark";
 import MemberTableExport from "./MemberTableExport";
@@ -982,11 +983,7 @@ function BergeriePage() {
   };
 
   if (!mounted || loading) {
-    return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 50 }}>
-        <Loader2 className="animate-spin" size={32} style={{ color: "var(--gold)" }} />
-      </div>
-    );
+    return <PoimenLoader variant="page" label="Chargement des membres…" />;
   }
 
   return (
@@ -2656,5 +2653,5 @@ function BergeriePage() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<p role="status">Chargement…</p>}><BergeriePage /></Suspense>;
+  return <Suspense fallback={<PoimenLoader variant="page" label="Chargement des membres…" />}><BergeriePage /></Suspense>;
 }

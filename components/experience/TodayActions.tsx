@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Bell, CalendarDays, FileText, Phone, UserPlus, Users } from "lucide-react";
 import { getNavigation } from "@/lib/navigation";
 import { useWorkspace } from "@/lib/use-workspace";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./Experience.module.css";
 
 export type TodayData = {
@@ -35,7 +36,7 @@ export default function TodayActions({ data, upcoming, onRetry }: { data: TodayD
           <h2 id="today-title">Aujourd’hui</h2>
         </header>
         {data.status === "loading" ? (
-          <p className={styles.help} role="status">Chargement…</p>
+          <PoimenLoader size="sm" label="Chargement…" />
         ) : data.status === "error" ? (
           <div className={styles.actions}>
             <p role="alert">Impossible de charger vos priorités.</p>
@@ -78,7 +79,7 @@ export default function TodayActions({ data, upcoming, onRetry }: { data: TodayD
 
   return <section className={`${styles.today} ${styles.ui}`} aria-labelledby="today-title">
     <header className={styles.sectionHeading}><div><h2 id="today-title">L’essentiel, aujourd’hui.</h2><p>Retrouvez les personnes et les actions qui vous attendent.</p></div></header>
-    {data.status === "loading" ? <p className={styles.help} role="status">Chargement de vos priorités…</p> : data.status === "error" ? <div className={styles.actions}><p role="alert">Vos priorités n’ont pas pu être chargées.</p><button type="button" className={styles.secondary} onClick={onRetry}>Réessayer</button></div> : <>
+    {data.status === "loading" ? <PoimenLoader size="sm" label="Chargement de vos priorités…" /> : data.status === "error" ? <div className={styles.actions}><p role="alert">Vos priorités n’ont pas pu être chargées.</p><button type="button" className={styles.secondary} onClick={onRetry}>Réessayer</button></div> : <>
       <div className={styles.priorityGrid}>
         <Link href={`${peopleRoute}?view=contact`} className={styles.priorityRow}>
           <span className={styles.priorityIcon}><Phone size={19} aria-hidden="true" /></span>

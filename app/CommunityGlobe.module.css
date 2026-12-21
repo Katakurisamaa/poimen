@@ -1,0 +1,53 @@
+.globe {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  color: var(--accent);
+  opacity: 1;
+  transition: opacity 420ms var(--ease-ui);
+}
+
+.globe[data-mode="portal"] {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 28%,
+    color-mix(in srgb, currentColor 7%, transparent) 90%,
+    transparent 148%
+  );
+}
+
+.globe[data-mode="soft"] {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 34%,
+    color-mix(in srgb, currentColor 5%, transparent) 92%,
+    transparent 148%
+  );
+}
+
+.globe[data-mode="ambient"] {
+  background: none;
+}
+
+.globe[data-mode="off"] {
+  opacity: 0;
+}
+
+.globe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Keep the top centered Poimén wordmark crisp on the landing portal */
+.globe[data-mode="portal"][data-route="/"] canvas {
+  mask-image: radial-gradient(ellipse 146px 76px at 50% 34px, transparent 10%, #000 100%);
+  -webkit-mask-image: radial-gradient(ellipse 146px 76px at 50% 34px, transparent 10%, #000 100%);
+}
+
+@media print {
+  .globe {
+    display: none !important;
+  }
+}

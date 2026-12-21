@@ -111,7 +111,7 @@ export default function CellulesLoginPage() {
   };
 
   return <main className={styles.page}>
-    <section className={styles.card}>
+    <section className={styles.card} data-poimen-reveal="">
       <Link className={styles.backLink} href={requestedChurchId ? "/dashboard" : "/login"}><ArrowLeft size={15} />{requestedChurchId ? "Retour aux espaces" : "Connexion Poimén"}</Link>
       <div className={styles.mark}><ShieldCheck size={23} /></div>
       <span className={styles.kicker}>ESPACE INDÉPENDANT</span>

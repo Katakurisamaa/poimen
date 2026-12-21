@@ -8,7 +8,7 @@
   --invite-gold: var(--accent);
   --invite-danger: var(--red);
   min-height: 100dvh;
-  background: var(--invite-bg);
+  background: transparent;
   color: var(--invite-text);
   padding: 76px 24px 32px;
   font-family: var(--font-body);

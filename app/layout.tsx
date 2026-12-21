@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import ThemeToggle from "@/components/ThemeToggle";
 import PwaRegister from "@/components/PwaRegister";
+import CommunityGlobe from "./CommunityGlobe";
 import { siteMetadataBase } from "@/lib/site-metadata";
 import "./globals.css";
 import "./design-system.css";
@@ -60,11 +61,12 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var v=localStorage.getItem("poimen_theme_v");if(v!=="celadon-1"){localStorage.setItem("poimen_theme","light");localStorage.setItem("poimen_theme_v","celadon-1");}var s=localStorage.getItem("poimen_theme");var t=(s==="dark"||s==="light")?s:"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;document.documentElement.classList.toggle("dark",t==="dark");document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=t;document.body.style.colorScheme=t;document.body.classList.toggle("dark",t==="dark");});}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme="light";document.body.style.colorScheme="light";});}`,
+            __html: `try{var v=localStorage.getItem("poimen_theme_v");if(v!=="celadon-1"){localStorage.setItem("poimen_theme","light");localStorage.setItem("poimen_theme_v","celadon-1");}var s=localStorage.getItem("poimen_theme");var t=(s==="dark"||s==="light")?s:"light";document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;document.documentElement.classList.toggle("dark",t==="dark");var p=location.pathname;var isPortal=p==="/"||p==="/login"||p==="/login/admin"||p==="/cellules"||p==="/cellules/connexion"||p==="/cellules/activer"||p==="/setup-church";var rm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;document.documentElement.dataset.poimenIntro=(isPortal&&!rm)?"active":"done";document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme=t;document.body.style.colorScheme=t;document.body.classList.toggle("dark",t==="dark");});}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";document.documentElement.dataset.poimenIntro="done";document.addEventListener("DOMContentLoaded",function(){document.body.dataset.theme="light";document.body.style.colorScheme="light";});}`,
           }}
         />
       </head>
       <body suppressHydrationWarning>
+        <CommunityGlobe />
         {children}
         <ThemeToggle />
         <PwaRegister />

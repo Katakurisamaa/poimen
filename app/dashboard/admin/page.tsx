@@ -7,10 +7,11 @@ import { supabase } from "@/lib/supabase";
 import { createChurchInvitation } from "@/app/actions/church";
 import { listHouseCellAdminOptions } from "@/app/actions/cellules";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 
 export default function SuperAdminDashboard() {
   return (
-    <Suspense fallback={<div className="loading-state" style={{ padding: 40, textAlign: "center", color: "var(--gold-light)", fontSize: 18 }}>Chargement de la console d'administration...</div>}>
+    <Suspense fallback={<PoimenLoader variant="page" label="Chargement de la console d’administration…" />}>
       <AdminContent />
     </Suspense>
   );
@@ -278,14 +279,7 @@ function AdminContent() {
   };
 
   if (loading) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh", gap: 16 }}>
-        <div className="spinner" style={{ width: 40, height: 40 }} />
-        <div style={{ color: "var(--gold-light)", fontSize: 16, letterSpacing: "0.05em" }}>
-          Chargement des données...
-        </div>
-      </div>
-    );
+    return <PoimenLoader variant="page" label="Chargement des données…" />;
   }
 
   return (

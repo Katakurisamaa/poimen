@@ -371,7 +371,7 @@ export default function LoginPage() {
 
   return (
     <main className={styles.authPage}>
-      <div className={styles.authShell}>
+      <div className={styles.authShell} data-poimen-reveal="">
         <div className={styles.authBrand}><PoimenLogo size="lg" /></div>
         <section className={styles.authPanel} aria-labelledby="login-title">
           <h1 id="login-title" className={styles.authHeading}>Connexion</h1>

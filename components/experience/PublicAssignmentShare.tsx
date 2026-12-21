@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, CircleAlert, Eye, Loader2, Phone, Mail, Users } from "lucide-react";
+import { CalendarDays, CircleAlert, Eye, Phone, Mail, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import CustomSelect from "@/components/ui/CustomSelect";
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import GuestArrivalDetailsModal, { type GuestFullProfile } from "@/components/experience/GuestArrivalDetailsModal";
 import type { AssignmentShareDateBasis } from "@/lib/assignment-history";
 import styles from "./PublicAssignmentShare.module.css";
@@ -176,7 +177,7 @@ export default function PublicAssignmentShare() {
             </section>
 
             {isLoading ? (
-              <div className={styles.loading}><Loader2 size={22} className={styles.spinner} /><span>Chargement des affectations…</span></div>
+              <PoimenLoader variant="section" label="Chargement des affectations…" />
             ) : !selectedCounselor ? (
               counselors.length === 0 ? (
                 <div className={styles.empty}><Users size={25} /><p>Aucun conseiller n’est disponible pour cette liste.</p></div>

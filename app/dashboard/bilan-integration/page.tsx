@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { getIntegrationMonthlyReportPlan, getIntegrationMonthlySummary, saveIntegrationMonthlyReportPlan } from "@/app/actions/auth";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import { getActiveContext, getActiveUserInfo, readJsonStorage } from "@/lib/client-session";
 import { getFreshAccessToken } from "@/lib/supabase";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -373,7 +374,7 @@ export default function IntegrationMonthlyReportPage() {
     setPresentationOpen(true);
   };
 
-  if (!workspace.ready) return <div className={styles.loading}><LoaderCircle size={24} /> Chargement du bilan…</div>;
+  if (!workspace.ready) return <PoimenLoader variant="page" label="Chargement du bilan…" />;
 
   if (!canView) {
     return (
@@ -470,7 +471,7 @@ export default function IntegrationMonthlyReportPage() {
         )}
 
         {loading ? (
-          <div className={styles.loading}><LoaderCircle size={22} /> Chargement des indicateurs…</div>
+          <PoimenLoader variant="section" label="Chargement des indicateurs…" />
         ) : report && (
           <>
             {totals.guestsReceived === 0 && (

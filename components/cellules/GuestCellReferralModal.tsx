@@ -19,6 +19,7 @@ import { listCellsForIntegrationReferral, referGuestToHouseCell } from "@/app/ac
 import { belgianLocality } from "@/lib/belgian-locality";
 import { rankedCells, type AddressMatch, type Point } from "@/lib/cellules-proximity";
 import { geocodeAddressQuery } from "@/lib/geocode-address";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./GuestCellReferralModal.module.css";
 
 export interface ReferralGuestTarget {
@@ -412,8 +413,7 @@ function GuestCellReferralModalContent({
 
             {loading ? (
               <div className={styles.loading}>
-                <Loader2 size={18} className={styles.spin} />
-                Chargement des cellules disponibles…
+                <PoimenLoader size="sm" label="Chargement des cellules disponibles…" />
               </div>
             ) : cells.length === 0 ? (
               <div className={styles.empty}>

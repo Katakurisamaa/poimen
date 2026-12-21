@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import {
   Archive,
   ArchiveRestore,
@@ -991,7 +992,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   });
 
   if (loading && !payload) {
-    return <main className={styles.loading}><LoaderCircle className={styles.spin} size={24} />Chargement…</main>;
+    return <PoimenLoader variant="page" label="Chargement de vos cellules…" />;
   }
   if (!churchId || !payload) {
     return (

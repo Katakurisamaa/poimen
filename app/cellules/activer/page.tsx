@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { CheckCircle2, KeyRound, LoaderCircle, ShieldCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./Activation.module.css";
 
 export default function ActivateHouseCellAccountPage() {
@@ -72,7 +73,7 @@ export default function ActivateHouseCellAccountPage() {
   return <main className={styles.page}>
     <section className={styles.card}>
       <div className={styles.brand}><span className={styles.mark}><ShieldCheck size={23} /></span><span>POIMÉN · CELLULES DE MAISON</span></div>
-      {checking ? <div className={styles.state}><LoaderCircle className={styles.spin} size={24} /><p>Vérification de votre invitation…</p></div> : activated ? <div className={styles.state}><CheckCircle2 className={styles.successIcon} size={36} /><h1>Accès activé</h1><p>Votre mot de passe est enregistré. Vous pouvez maintenant vous connecter à votre espace Cellules de maison.</p><Link className={styles.primaryButton} href="/login">Aller à la connexion</Link></div> : !hasInviteSession ? <div className={styles.state}><KeyRound className={styles.errorIcon} size={32} /><h1>Invitation indisponible</h1><p>{error || "Ouvrez le lien reçu par email ou demandez une nouvelle invitation au responsable des Cellules de maison."}</p><Link className={styles.primaryButton} href="/login">Retour à la connexion</Link></div> : <>
+      {checking ? <div className={styles.state}><PoimenLoader size="md" label="Vérification de votre invitation…" /></div> : activated ? <div className={styles.state}><CheckCircle2 className={styles.successIcon} size={36} /><h1>Accès activé</h1><p>Votre mot de passe est enregistré. Vous pouvez maintenant vous connecter à votre espace Cellules de maison.</p><Link className={styles.primaryButton} href="/login">Aller à la connexion</Link></div> : !hasInviteSession ? <div className={styles.state}><KeyRound className={styles.errorIcon} size={32} /><h1>Invitation indisponible</h1><p>{error || "Ouvrez le lien reçu par email ou demandez une nouvelle invitation au responsable des Cellules de maison."}</p><Link className={styles.primaryButton} href="/login">Retour à la connexion</Link></div> : <>
         <div className={styles.intro}><span className={styles.kicker}>BIENVENUE</span><h1>Activez votre accès</h1><p>Choisissez un mot de passe pour rejoindre votre espace Cellules de maison.</p></div>
         <form className={styles.form} onSubmit={event => void activate(event)}>
           <label>Nouveau mot de passe<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required /></label>

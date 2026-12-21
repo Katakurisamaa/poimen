@@ -38,6 +38,38 @@ html[data-theme] body :is(button, [role="button"]) {
 html[data-theme] {
   --font-body: var(--type-ui, 'Segoe UI'), system-ui, sans-serif;
   --font-display: var(--type-heading, 'Segoe UI'), system-ui, sans-serif;
+  background-color: var(--bg-frame) !important;
+  background-image: var(--bg-mesh) !important;
+  background-attachment: fixed;
+  min-height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-poimen-intro="active"] [data-poimen-reveal]:not(:focus-within) {
+    animation: poimen-wait-for-mark 1.8s linear;
+  }
+
+  html[data-poimen-intro="done"] [data-poimen-reveal] {
+    animation: poimen-reveal-content 420ms var(--ease-ui) backwards;
+  }
+}
+
+@keyframes poimen-wait-for-mark {
+  from, to {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@keyframes poimen-reveal-content {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 :root, html[data-theme="light"], html[data-theme="light"] body {
@@ -155,9 +187,8 @@ html[data-theme] body {
   --orange-glow: color-mix(in srgb, var(--orange) 12%, transparent);
   --sky-glow: color-mix(in srgb, var(--sky) 12%, transparent);
   --violet-glow: color-mix(in srgb, var(--violet) 12%, transparent);
-  background-color: var(--bg-frame) !important;
-  background-image: var(--bg-mesh) !important;
-  background-attachment: fixed !important;
+  background-color: transparent !important;
+  background-image: none !important;
   color: var(--cream) !important;
   caret-color: var(--accent);
   line-height: 1.5;

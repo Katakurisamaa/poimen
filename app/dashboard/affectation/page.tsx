@@ -23,6 +23,7 @@ import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { getAssignmentPeriod, isAssignmentDate, type AssignmentShareDateBasis } from "@/lib/assignment-history";
 import { assignedCounselorId, resolveAssignedCounselor } from "@/lib/counselor-assignment";
 import { saveCounselorAssignment } from "@/lib/save-counselor-assignment";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import { DEFAULT_DISCIPLE_FAMILIES } from "@/lib/default-disciple-families";
 import { FAMILY_SERVICE_FAMILIES } from "@/lib/family-service-families";
 import { PersonButton } from "@/components/experience/PersonPanel";
@@ -2356,14 +2357,7 @@ function AffectationPage() {
   const avgParticipationCulte = Math.round(filtered.reduce((acc, g) => acc + calculateRate(g, sundays), 0) / (filtered.length || 1));
 
   if (loading && guests.length === 0) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh", gap: 16 }}>
-        <div className="spinner" style={{ width: 40, height: 40 }} />
-        <div style={{ color: "var(--gold-light)", fontFamily: "var(--font-display)", fontSize: 16, letterSpacing: "0.05em" }}>
-          Chargement de vos affectations...
-        </div>
-      </div>
-    );
+    return <PoimenLoader variant="page" label="Chargement de vos affectations…" />;
   }
 
 
@@ -4076,5 +4070,5 @@ function SuiviToggle({ label, checked, onChange, disabled }: { label: string; ch
 
 
 export default function Page() {
-  return <Suspense fallback={<p role="status">Chargement…</p>}><AffectationPage /></Suspense>;
+  return <Suspense fallback={<PoimenLoader variant="page" label="Chargement de vos affectations…" />}><AffectationPage /></Suspense>;
 }

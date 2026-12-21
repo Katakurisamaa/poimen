@@ -10,6 +10,7 @@ import { contextToUserInfo } from "@/lib/auth-contexts";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./Equipe.module.css";
 
 const NEW_ROLE_OPTIONS = [
@@ -355,9 +356,8 @@ export default function IntegrationTeamPage() {
     return (
       <div className={styles.page}>
         <IntegrationSubNav group="operations" />
-        <div className={styles.state} role="status">
-          <Loader2 className="animate-spin" size={18} aria-hidden="true" />
-          Chargement de l’équipe…
+        <div className={styles.state}>
+          <PoimenLoader size="sm" label="Chargement de l’équipe…" />
         </div>
       </div>
     );

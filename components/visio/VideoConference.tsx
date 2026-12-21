@@ -14,6 +14,7 @@ import { transitionTheme } from "@/lib/theme-transition";
 import { getPublicVisioUrl, getWhatsAppShareUrl, matchesLobbyAdmission, wasLobbyAdmissionDelivered } from "@/lib/visio";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import InteractivePollPanel from "./InteractivePollPanel";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import CallToolsPanel, { type CallToolsTab } from "./CallToolsPanel";
 import { useCallTools } from "./useCallTools";
 import { adaptVideoSender, emptyDiagnostics, readMediaSample, type MediaSample } from "@/lib/visio-call-media";
@@ -2954,7 +2955,7 @@ export default function VideoConference({
         </div>}
         {isLoading && (
           <div className={styles.noticeBanner}>
-            <div className={styles.spinner} />
+            <PoimenLoader size="md" ariaLabel="Connexion à la visioconférence Poimén" />
             <strong>Connexion à la visioconférence Poimén...</strong>
             <p style={{ fontSize: 13, color: "var(--ux-muted)", margin: 0 }}>
               Activation de votre flux audio et vidéo direct.

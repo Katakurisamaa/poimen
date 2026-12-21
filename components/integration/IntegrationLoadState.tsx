@@ -1,4 +1,5 @@
-import { AlertCircle, LoaderCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./IntegrationLoadState.module.css";
 
 export default function IntegrationLoadState({ title, loading, onRetry }: {
@@ -10,7 +11,7 @@ export default function IntegrationLoadState({ title, loading, onRetry }: {
     <section className={styles.state} aria-labelledby="integration-load-title">
       <h1 className="page-title" id="integration-load-title">{title}</h1>
       {loading ? (
-        <p role="status"><LoaderCircle size={18} className={styles.spinner} aria-hidden="true" /> Chargement…</p>
+        <PoimenLoader size="sm" label="Chargement…" />
       ) : (
         <>
           <p role="alert"><AlertCircle size={18} aria-hidden="true" /> Impossible de charger les données pour la période choisie.</p>

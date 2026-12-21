@@ -20,6 +20,7 @@ import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import CustomMonthPicker from "@/components/ui/CustomMonthPicker";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 
 // Types
 interface Activity {
@@ -971,12 +972,7 @@ export default function ActivitiesPage() {
   }, [activeMembersOnDate, selectedActivityId, selectedDate, presenceFilter]);
 
   if (!isMounted || isLoading) {
-    return (
-      <div style={{ padding: 40, textAlign: "center", color: "var(--muted)" }}>
-        <div className="loader" style={{ marginBottom: 15 }}></div>
-        Chargement des activités et des membres...
-      </div>
-    );
+    return <PoimenLoader variant="page" label="Chargement des activités et des membres…" />;
   }
 
   if (error) {

@@ -7,6 +7,7 @@ import { listPublicHouseCells } from "@/app/actions/cellules";
 import { belgianLocality } from "@/lib/belgian-locality";
 import { addressMatches, rankedCells, type AddressMatch, type Point } from "@/lib/cellules-proximity";
 import CellulesMap from "@/components/cellules/CellulesMap";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./PublicCellules.module.css";
 
 type Cell = {
@@ -149,7 +150,7 @@ export default function PublicCellulesPage() {
           </div>
         )}
       </div>
-      {loading ? <div className={styles.loading}><span />Chargement…</div> : visibleCells.length === 0 ? <div className={styles.empty}><MapPin size={22} /><strong>Aucune cellule trouvée</strong><span>Aucune cellule n’est proposée pour le moment.</span></div> : viewMode === "map" ? (
+      {loading ? <PoimenLoader variant="section" label="Chargement des cellules…" /> : visibleCells.length === 0 ? <div className={styles.empty}><MapPin size={22} /><strong>Aucune cellule trouvée</strong><span>Aucune cellule n’est proposée pour le moment.</span></div> : viewMode === "map" ? (
         <CellulesMap
           mode="public"
           origin={position}

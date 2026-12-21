@@ -1,6 +1,7 @@
 "use client";
 
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -233,8 +234,8 @@ function SetupChurchContent() {
 export default function SetupChurchPage() {
   return (
     <Suspense fallback={
-      <div style={{ minHeight: "100dvh", background: "var(--bg)", color: "var(--cream)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Loader2 className="animate-spin" size={32} style={{ color: "var(--gold)" }} />
+      <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <PoimenLoader variant="page" label="Chargement de l’installation…" />
       </div>
     }>
       <SetupChurchContent />

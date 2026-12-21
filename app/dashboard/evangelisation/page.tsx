@@ -11,6 +11,7 @@ import { supabase, getSafeSession } from "@/lib/supabase";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./Evangelisation.module.css";
 
 interface Evangelisation {
@@ -896,9 +897,7 @@ export default function EvangelisationPage() {
 
       {/* Main List */}
       {loading ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 40 }}>
-          <Loader2 className="spinner" size={32} />
-        </div>
+        <PoimenLoader variant="section" label="Chargement des rapports d’évangélisation…" />
       ) : filteredList.length === 0 ? (
         <div className={styles.empty}>
           <Search size={20} aria-hidden="true" />

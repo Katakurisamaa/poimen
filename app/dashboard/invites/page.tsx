@@ -23,6 +23,7 @@ import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import PeopleNavigation from "@/components/experience/PeopleNavigation";
 import PeopleStatistics from "@/components/experience/PeopleStatistics";
 import FamilyAssignment from "@/components/experience/FamilyAssignment";
@@ -1641,11 +1642,7 @@ function InvitesPage() {
   };
 
   if (!mounted || loading) {
-    return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 50 }}>
-        <Loader2 className="animate-spin" size={32} style={{ color: "var(--gold)" }} />
-      </div>
-    );
+    return <PoimenLoader variant="page" label="Chargement des invités…" />;
   }
 
   // Permissions logic for integration roles:
@@ -2623,5 +2620,5 @@ function SuiviToggle({ label, checked, onChange, disabled }: { label: string; ch
 }
 
 export default function Page() {
-  return <Suspense fallback={<p role="status">Chargement…</p>}><InvitesPage /></Suspense>;
+  return <Suspense fallback={<PoimenLoader variant="page" label="Chargement des invités…" />}><InvitesPage /></Suspense>;
 }

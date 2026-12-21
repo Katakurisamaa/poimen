@@ -8,6 +8,7 @@ import { supabase, getSafeUser } from "@/lib/supabase";
 import { type UserContextRecord } from "@/lib/auth-contexts";
 import styles from "@/components/experience/Experience.module.css";
 import NotificationCenter from "@/components/layout/NotificationCenter";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 
 export default function Header({ onMenuClick }: { bergerieName?: string; onMenuClick?: () => void }) {
   const workspace = useWorkspace();
@@ -116,8 +117,8 @@ export default function Header({ onMenuClick }: { bergerieName?: string; onMenuC
 
       <div style={{ marginTop: 20 }}>
         {loadingContexts ? (
-          <div style={{ padding: "16px 0", textAlign: "center", color: "var(--muted)", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-            <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> Chargement de vos espaces...
+          <div style={{ padding: "18px 0", display: "flex", justifyContent: "center" }}>
+            <PoimenLoader size="sm" label="Chargement de vos espaces…" />
           </div>
         ) : otherContexts.length > 0 ? (
           <div>

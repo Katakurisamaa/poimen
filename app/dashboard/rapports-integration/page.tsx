@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileText, Loader2, MessageSquare, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { FileText, MessageSquare, RotateCcw, SlidersHorizontal } from "lucide-react";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import { getIntegrationInvites, listIntegrationTeam } from "@/app/actions/auth";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
 import PeopleStatistics from "@/components/experience/PeopleStatistics";
@@ -372,9 +373,7 @@ export default function RapportsIntegrationPage() {
       )}
 
       {loading ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
-          <Loader2 className="animate-spin" size={28} style={{ color: "var(--gold)" }} />
-        </div>
+        <PoimenLoader variant="section" label="Chargement des rapports…" />
       ) : (
         <PeopleStatistics
           compact

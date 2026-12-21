@@ -1,6 +1,6 @@
 .page {
   min-height: 100dvh;
-  background: var(--bg);
+  background: transparent;
   color: var(--cream);
   font-family: var(--font-body), sans-serif;
   position: relative;

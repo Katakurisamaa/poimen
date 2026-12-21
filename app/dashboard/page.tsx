@@ -15,6 +15,7 @@ import TodayActions, { type TodayData } from "@/components/experience/TodayActio
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
 import PoimenLogo from "@/components/brand/PoimenLogo";
+import PoimenLoader from "@/components/brand/PoimenLoader";
 import styles from "./WorkspaceHub.module.css";
 
 const STATS = [
@@ -1274,8 +1275,8 @@ export default function DashboardPage() {
 
   if (loading && !church) {
     return (
-      <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--bg)" }}>
-        <Loader2 className="animate-spin" style={{ color: "var(--gold)" }} size={36} />
+      <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <PoimenLoader variant="page" label="Chargement de votre espace…" />
       </div>
     );
   }
