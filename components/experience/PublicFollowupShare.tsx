@@ -1,17 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
+  AlertCircle,
+  Bell,
+  CalendarClock,
   Check,
   CheckCircle2,
-  ChevronDown,
+  ChevronRight,
   Church,
   CircleAlert,
   Eye,
   KeyRound,
   Lock,
   MessageCircle,
+  MoreHorizontal,
   Phone,
+  PhoneOff,
   RotateCcw,
   Search,
   UserMinus,
@@ -30,6 +36,18 @@ import {
   loyaltyToday,
   loyaltyWindow,
 } from "@/lib/guest-loyalty";
+import {
+  addCalendarDays,
+  defaultRetryDay,
+  dueToday,
+  followupQueue,
+  formatFollowupMotif,
+  formatRetryBadge,
+  isFailedCallMotif,
+  isFollowupClosed,
+  SANS_SUITE_MOTIFS,
+  type FollowupQueue,
+} from "@/lib/followup-queue";
 import styles from "./PublicFollowupShare.module.css";
 
 interface PortalCounselor {
@@ -42,6 +60,7 @@ interface PortalGuest extends GuestFullProfile {
   choisiNotreEglise: boolean;
   statutAffectation?: string | null;
   motifRetrait?: string | null;
+  retryOn?: string | null;
   appelAbouti: boolean;
   neDecrochePas: boolean;
   fauxNumero: boolean;
@@ -90,18 +109,63 @@ interface PortalResponse {
   guests?: PortalGuest[];
 }
 
-type StatusFilter = "all" | "pending" | "active" | "fidelized";
+type StatusFilter = FollowupQueue | "fidelized";
 type LocalChurchFilter = "all" | "chosen" | "not_yet";
 
-const RETIRE_MOTIFS = [
-  { value: "ne_decroche_pas", label: "Ne décroche pas après plusieurs relances" },
-  { value: "faux_numero", label: "Faux numéro / erroné" },
-  { value: "pas_de_numero", label: "Pas de numéro joignable" },
-  { value: "autre_eglise", label: "Rattaché à une autre église" },
-  { value: "pas_interesse", label: "Ne souhaite pas de suivi" },
-  { value: "demenagement", label: "Déménagement / de passage" },
-  { value: "autre", label: "Autre motif" },
+const STATUS_TABS: ReadonlyArray<{ id: FollowupQueue; label: string; dot: "red" | "amber" | "celadon" | "green" }> = [
+  { id: "pending", label: "À contacter", dot: "red" },
+  { id: "retry", label: "À recontacter", dot: "amber" },
+  { id: "active", label: "En suivi", dot: "celadon" },
+  { id: "completed", label: "Terminés", dot: "green" },
 ];
+
+const STAGE_LABEL: Record<FollowupQueue, string> = {
+  pending: "À contacter",
+  retry: "À recontacter",
+  active: "En suivi",
+  completed: "Terminés",
+};
+
+const DRAFT_BOOLEAN_MAP: ReadonlyArray<[keyof PortalGuest, string]> = [
+  ["aps", "aps"],
+  ["choisiNotreEglise", "choisi_notre_eglise"],
+  ["appelAbouti", "appel_abouti"],
+  ["neDecrochePas", "ne_decroche_pas"],
+  ["fauxNumero", "faux_numero"],
+  ["souhaitSuivi", "souhait_suivi"],
+  ["groupeWhatsapp", "groupe_whatsapp"],
+  ["prevuRevenir", "prevu_revenir"],
+  ["estRevenuCulte", "est_revenu_culte"],
+  ["interetFormation", "interet_formation"],
+  ["prierePartage", "priere_partage"],
+  ["interetCDM", "interet_cdm"],
+  ["integreCDM", "integre_cdm"],
+  ["dansFamilleDisciple", "dans_famille_disciple"],
+  ["interetBapteme", "interet_bapteme"],
+  ["rdvPastoral", "rdv_pastoral"],
+  ["visiteDomicile", "visite_domicile"],
+  ["cocktailBienvenue", "cocktail_bienvenue"],
+  ["pcnc", "pcnc"],
+  ["p101", "p101"],
+  ["p201", "p201"],
+  ["p301", "p301"],
+  ["terminePCNC", "termine_pcnc"],
+  ["baptemeEau", "bapteme_eau"],
+  ["veutServir", "veut_servir"],
+  ["devenuStar", "devenu_star"],
+  ["piliers1", "piliers_1"],
+  ["piliers2", "piliers_2"],
+  ["piliers3", "piliers_3"],
+  ["piliers4", "piliers_4"],
+  ["termine12Piliers", "termine_12_piliers"],
+];
+
+const MOTIF_ICONS = {
+  faux_numero: PhoneOff,
+  numero_errone: AlertCircle,
+  autre_eglise: Church,
+  autre: MoreHorizontal,
+} as const;
 
 function counselorKey(c: PortalCounselor) {
   return c.id ? `id:${c.id}` : `name:${c.name.toLocaleLowerCase("fr")}`;
@@ -135,13 +199,90 @@ function formatWhatsAppPhone(phone?: string | null) {
 function cleanDisplayComment(raw?: string | null) {
   if (!raw) return "";
   return raw
-    .replace(/\[STATUT:[^\]]+\]\s*/gi, "")
-    .replace(/\[MOTIF_RETRAIT:[^\]]+\]\s*/gi, "")
-    .replace(/\[RAISON_ECHEC:[^\]]+\]\s*/gi, "")
-    .replace(/\[HOTE_CDM:[^\]]+\]\s*/gi, "")
-    .replace(/\[DEPARTEMENT_STAR:[^\]]+\]\s*/gi, "")
-    .replace(/\[CHOISI_NOTRE_EGLISE\]\s*/gi, "")
+    .replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "")
+    .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE)\]\s*/gi, "")
     .trim();
+}
+
+function buildGuestDiffPayload(
+  original: PortalGuest,
+  draft: PortalGuest,
+  draftAttempt: boolean,
+  today: string
+): { payload: Record<string, unknown>; optimistic: Partial<PortalGuest>; hasChanges: boolean } {
+  const payload: Record<string, unknown> = {};
+  const optimistic: Partial<PortalGuest> = {};
+
+  for (const [prop, dbCol] of DRAFT_BOOLEAN_MAP) {
+    const before = Boolean(original[prop]);
+    const after = Boolean(draft[prop]);
+    if (before !== after) {
+      payload[dbCol] = after;
+      (optimistic as Record<string, unknown>)[prop] = after;
+    }
+  }
+
+  const origContactable = original.souhaiteEtreContacte !== false;
+  const nextContactable = draft.souhaiteEtreContacte !== false;
+  if (origContactable !== nextContactable) {
+    payload.souhaite_etre_contacte = nextContactable;
+    optimistic.souhaiteEtreContacte = nextContactable;
+  }
+
+  const origFam = (original.familleDisciple || "AUCUNE").trim();
+  const nextFam = (draft.familleDisciple || "AUCUNE").trim();
+  if (origFam !== nextFam) {
+    payload.famille_disciple = nextFam;
+    optimistic.familleDisciple = nextFam;
+    optimistic.dansFamilleDisciple = nextFam.toUpperCase() !== "AUCUNE";
+  }
+
+  const origCdmHost = (original.cdmHostFirstName || "").trim();
+  const nextCdmHost = draft.integreCDM ? (draft.cdmHostFirstName || "").trim() : "";
+  if (origCdmHost !== nextCdmHost || (draft.integreCDM && !original.integreCDM)) {
+    payload.prenom_hote_cdm = nextCdmHost;
+    optimistic.cdmHostFirstName = nextCdmHost;
+  }
+
+  const origStarDept = (original.departementStar || "").trim().toLocaleUpperCase("fr-BE");
+  const nextStarDept = draft.devenuStar ? (draft.departementStar || "").trim().toLocaleUpperCase("fr-BE") : "";
+  if (origStarDept !== nextStarDept || (draft.devenuStar && !original.devenuStar)) {
+    payload.departement_star = nextStarDept;
+    optimistic.departementStar = nextStarDept;
+  }
+
+  const origReason = (original.raisonEchec || "").trim();
+  const nextReason = (draft.raisonEchec || "").trim();
+  if (!draft.appelAbouti && origReason !== nextReason) {
+    payload.raison_echec = nextReason;
+    optimistic.raisonEchec = nextReason;
+  }
+
+  const origNote = (original.commentaireSuivi || "").trim();
+  const nextNote = (draft.commentaireSuivi || "").trim();
+  if (origNote !== nextNote) {
+    payload.commentaire_suivi = nextNote;
+    optimistic.commentaireSuivi = nextNote;
+  }
+
+  const origRetry = original.retryOn || null;
+  const nextRetry = draft.retryOn || null;
+  if (draftAttempt) {
+    const day = nextRetry || defaultRetryDay(today);
+    payload.action = "attempt";
+    payload.retryOn = day;
+    optimistic.retryOn = day;
+  } else if (origRetry !== nextRetry) {
+    payload.action = "schedule";
+    payload.retryOn = nextRetry;
+    optimistic.retryOn = nextRetry;
+  }
+
+  if (draft.appelAbouti && !original.appelAbouti && original.statutAffectation !== "conserve") {
+    optimistic.statutAffectation = "conserve";
+  }
+
+  return { payload, optimistic, hasChanges: Object.keys(payload).length > 0 };
 }
 
 function ToggleRow({
@@ -191,69 +332,101 @@ export default function PublicFollowupShare() {
   const [isLoading, setIsLoading] = useState(true);
   const [fatalError, setFatalError] = useState("");
 
-  // Search & 3 coherent filters
+  // Search, 4 MECE tabs + 1-click Fidélisés view + 2 orthogonal filters
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
   const [familyFilter, setFamilyFilter] = useState<string>("all");
   const [localChurchFilter, setLocalChurchFilter] = useState<LocalChurchFilter>("all");
 
-  // Expanded guest state & inline prompts
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Batch-save modal state
+  const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<PortalGuest | null>(null);
+  const [draftAttempt, setDraftAttempt] = useState(false);
+  const [isSavingModal, setIsSavingModal] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [showRetireBox, setShowRetireBox] = useState(false);
+  const [retireMotif, setRetireMotif] = useState("");
+
+  // Arrival details modal & subtle confirmation toast
   const [arrivalModalGuest, setArrivalModalGuest] = useState<GuestFullProfile | null>(null);
-  const [saveFeedback, setSaveFeedback] = useState<Record<string, { state: "saving" | "saved" | "error"; message?: string }>>({});
-  const [dirtyNotes, setDirtyNotes] = useState<Record<string, boolean>>({});
-
-  // Inline CDM host prompt
-  const [cdmPromptGuestId, setCdmPromptGuestId] = useState<string | null>(null);
-  const [cdmHostDraft, setCdmHostDraft] = useState("");
-
-  // Inline STAR department prompt
-  const [starPromptGuestId, setStarPromptGuestId] = useState<string | null>(null);
-  const [starDeptDraft, setStarDeptDraft] = useState("");
-
-  // Inline retire disclosure
-  const [retireGuestId, setRetireGuestId] = useState<string | null>(null);
-  const [retireMotif, setRetireMotif] = useState("ne_decroche_pas");
+  const [toast, setToast] = useState<{ text: string; tone: "ok" | "err" } | null>(null);
 
   const requestSeq = useRef(0);
-  const savedTimers = useRef<Record<string, number>>({});
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = useCallback((text: string, tone: "ok" | "err" = "ok") => {
+    setToast({ text, tone });
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800);
+  }, []);
 
   const selectedCounselor = useMemo(
     () => counselors.find(c => counselorKey(c) === selectedKey) || null,
     [counselors, selectedKey]
   );
 
+  const editingOriginal = useMemo(
+    () => (editingGuestId ? guests.find(g => g.id === editingGuestId) || null : null),
+    [editingGuestId, guests]
+  );
+
   const today = loyaltyToday();
   const period = useMemo(() => loyaltyWindow(today), [today]);
 
-  const guestStatus = useCallback((guest: PortalGuest) => {
-    const closed = guest.motifRetrait === "suivi_termine";
-    const pending = !closed && guest.statutAffectation !== "conserve" && !guest.appelAbouti;
-    return { pending, active: !closed && !pending, fidelized: isGuestFidelized(guest, period) };
-  }, [period]);
+  const guestStage = useCallback((guest: PortalGuest): FollowupQueue => {
+    return followupQueue(guest, today);
+  }, [today]);
 
-  const markSaveState = useCallback((guestId: string, state: "saving" | "saved" | "error", message?: string) => {
-    setSaveFeedback(prev => ({ ...prev, [guestId]: { state, message } }));
-    if (savedTimers.current[guestId]) {
-      window.clearTimeout(savedTimers.current[guestId]);
-    }
-    if (state === "saved") {
-      savedTimers.current[guestId] = window.setTimeout(() => {
-        setSaveFeedback(prev => {
-          const next = { ...prev };
-          if (next[guestId]?.state === "saved") delete next[guestId];
-          return next;
-        });
-      }, 2200);
-    }
+  const pickDefaultTab = useCallback((list: PortalGuest[]): FollowupQueue => {
+    const counts: Record<FollowupQueue, number> = { pending: 0, retry: 0, active: 0, completed: 0 };
+    for (const g of list) counts[followupQueue(g, today)]++;
+    if (counts.pending > 0) return "pending";
+    if (counts.retry > 0) return "retry";
+    if (counts.active > 0) return "active";
+    return "completed";
+  }, [today]);
+
+  const openEditModal = useCallback((guest: PortalGuest, retire = false) => {
+    setEditingGuestId(guest.id);
+    setDraft({ ...guest });
+    setDraftAttempt(false);
+    setModalError("");
+    setShowRetireBox(retire);
+    setRetireMotif("");
   }, []);
 
-  const loadPortal = useCallback(async (params: {
+  const closeEditModal = useCallback(() => {
+    if (isSavingModal) return;
+    setEditingGuestId(null);
+    setDraft(null);
+    setDraftAttempt(false);
+    setModalError("");
+    setShowRetireBox(false);
+  }, [isSavingModal]);
+
+  // Body scroll lock & Escape shortcut while modal is open
+  useEffect(() => {
+    if (!draft) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !arrivalModalGuest && !isSavingModal) {
+        closeEditModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [arrivalModalGuest, closeEditModal, draft, isSavingModal]);
+
+  const loadPortal = useCallback(async function loadPortalData(params: {
     portalToken: string;
     pin: string | null;
     counselor: PortalCounselor | null;
     prefix: string;
-  }) => {
+  }) {
     const seq = ++requestSeq.current;
     setIsLoading(true);
     setFatalError("");
@@ -319,14 +492,14 @@ export default function PublicFollowupShare() {
           familleDisciple: g.familleDisciple || "AUCUNE",
         }));
         setGuests(cleaned);
+        setStatusFilter(pickDefaultTab(cleaned));
       } else if (params.prefix && loadedCounselors.length > 0) {
-        // Auto-restore last counselor selected on this device
         let savedKey = "";
         try { savedKey = localStorage.getItem(`${params.prefix}:counselor`) || ""; } catch {}
         const matched = loadedCounselors.find(c => counselorKey(c) === savedKey) || null;
         if (matched) {
           setSelectedKey(savedKey);
-          void loadPortal({
+          void loadPortalData({
             portalToken: params.portalToken,
             pin: params.pin,
             counselor: matched,
@@ -345,7 +518,7 @@ export default function PublicFollowupShare() {
         setUnlocking(false);
       }
     }
-  }, []);
+  }, [pickDefaultTab]);
 
   useEffect(() => {
     let active = true;
@@ -402,7 +575,7 @@ export default function PublicFollowupShare() {
     }
   };
 
-  const handleLock = () => {
+  const handleLock = useCallback(() => {
     if (storagePrefix) {
       try { localStorage.removeItem(`${storagePrefix}:pin`); } catch {}
     }
@@ -411,14 +584,16 @@ export default function PublicFollowupShare() {
     setRequiresPin(true);
     setGuests([]);
     setSelectedKey("");
-    setExpandedId(null);
-  };
+    setEditingGuestId(null);
+    setDraft(null);
+  }, [storagePrefix]);
 
   const handleSelectCounselor = (key: string) => {
     setSelectedKey(key);
-    setExpandedId(null);
+    setEditingGuestId(null);
+    setDraft(null);
     setSearch("");
-    setStatusFilter("all");
+    setStatusFilter("pending");
     setFamilyFilter("all");
     setLocalChurchFilter("all");
     if (storagePrefix) {
@@ -438,17 +613,12 @@ export default function PublicFollowupShare() {
   const commitUpdate = useCallback(async (
     guestId: string,
     payload: Record<string, unknown>,
-    optimisticPatch?: Partial<PortalGuest>,
-    removeOnSuccess?: boolean
-  ) => {
-    if (!token || !verifiedPin || !selectedCounselor) return false;
+    optimisticPatch?: Partial<PortalGuest>
+  ): Promise<{ ok: boolean; guest?: PortalGuest; error?: string }> => {
+    if (!token || !verifiedPin || !selectedCounselor) return { ok: false, error: "Session expirée." };
     const previous = guests.find(g => g.id === guestId);
-    if (!previous) return false;
-
-    if (optimisticPatch) {
-      setGuests(prev => prev.map(g => g.id === guestId ? { ...g, ...optimisticPatch } : g));
-    }
-    markSaveState(guestId, "saving");
+    if (!previous) return { ok: false, error: "Fiche introuvable." };
+    const wasClosed = isFollowupClosed(previous);
 
     try {
       const response = await fetch("/api/followup-portal", {
@@ -471,160 +641,243 @@ export default function PublicFollowupShare() {
         error?: string;
         statutAffectation?: string | null;
         motifRetrait?: string | null;
+        retryOn?: string | null;
+        appelAbouti?: boolean;
+        neDecrochePas?: boolean;
+        fauxNumero?: boolean;
+        choisiNotreEglise?: boolean;
+        souhaiteEtreContacte?: boolean;
+        commentaireSuivi?: string;
         familleDisciple?: string;
         dansFamilleDisciple?: boolean;
       } | null;
+
       if (!result?.ok) {
         if (result?.invalidPin) {
           handleLock();
           setPinError("Le code PIN a été modifié par le responsable. Saisissez le nouveau code.");
-          return false;
+          return { ok: false, error: "Code PIN expiré." };
         }
-        throw new Error(result?.error || "Échec de l’enregistrement.");
+        return { ok: false, error: result?.error || "Échec de l’enregistrement." };
       }
 
-      if (removeOnSuccess) {
-        setGuests(prev => prev.filter(g => g.id !== guestId));
+      const nextGuest: PortalGuest = {
+        ...previous,
+        ...(optimisticPatch || {}),
+        statutAffectation: result.statutAffectation !== undefined ? result.statutAffectation : (optimisticPatch?.statutAffectation ?? previous.statutAffectation),
+        motifRetrait: result.motifRetrait !== undefined ? result.motifRetrait : (optimisticPatch?.motifRetrait ?? previous.motifRetrait),
+        retryOn: result.retryOn !== undefined ? result.retryOn : (optimisticPatch?.retryOn ?? previous.retryOn),
+        appelAbouti: result.appelAbouti !== undefined ? result.appelAbouti : (optimisticPatch?.appelAbouti ?? previous.appelAbouti),
+        neDecrochePas: result.neDecrochePas !== undefined ? result.neDecrochePas : (optimisticPatch?.neDecrochePas ?? previous.neDecrochePas),
+        fauxNumero: result.fauxNumero !== undefined ? result.fauxNumero : (optimisticPatch?.fauxNumero ?? previous.fauxNumero),
+        choisiNotreEglise: result.choisiNotreEglise !== undefined ? result.choisiNotreEglise : (optimisticPatch?.choisiNotreEglise ?? previous.choisiNotreEglise),
+        souhaiteEtreContacte: result.souhaiteEtreContacte !== undefined ? result.souhaiteEtreContacte : (optimisticPatch?.souhaiteEtreContacte ?? previous.souhaiteEtreContacte),
+        commentaireSuivi: result.commentaireSuivi !== undefined ? result.commentaireSuivi : (optimisticPatch?.commentaireSuivi ?? previous.commentaireSuivi),
+        familleDisciple: result.familleDisciple ?? (optimisticPatch?.familleDisciple ?? previous.familleDisciple),
+        dansFamilleDisciple: result.dansFamilleDisciple ?? (optimisticPatch?.dansFamilleDisciple ?? previous.dansFamilleDisciple),
+      };
+      const isNowClosed = isFollowupClosed(nextGuest);
+
+      setGuests(prev => prev.map(g => g.id === guestId ? nextGuest : g));
+      if (wasClosed !== isNowClosed) {
         setCounselors(prev => prev.map(c => counselorKey(c) === selectedKey
-          ? { ...c, assignedCount: Math.max(0, c.assignedCount - 1) }
+          ? { ...c, assignedCount: Math.max(0, c.assignedCount + (isNowClosed ? -1 : 1)) }
           : c
         ));
-        setExpandedId(prev => prev === guestId ? null : prev);
-      } else {
-        setGuests(prev => prev.map(g => g.id === guestId ? {
-          ...g,
-          statutAffectation: result.statutAffectation !== undefined ? result.statutAffectation : g.statutAffectation,
-          motifRetrait: result.motifRetrait !== undefined ? result.motifRetrait : g.motifRetrait,
-          familleDisciple: result.familleDisciple ?? g.familleDisciple,
-          dansFamilleDisciple: result.dansFamilleDisciple ?? g.dansFamilleDisciple,
-        } : g));
-        markSaveState(guestId, "saved");
       }
-      return true;
+      return { ok: true, guest: nextGuest };
     } catch (err) {
-      // Revert optimistic patch cleanly
-      setGuests(prev => prev.map(g => g.id === guestId ? previous : g));
-      markSaveState(guestId, "error", (err as Error)?.message || "Impossible d’enregistrer.");
-      return false;
+      return { ok: false, error: (err as Error)?.message || "Impossible d’enregistrer." };
     }
-  }, [guests, markSaveState, token, selectedCounselor, selectedKey, verifiedPin]);
+  }, [guests, handleLock, token, selectedCounselor, selectedKey, verifiedPin]);
 
-  const handleToggleBoolean = (guest: PortalGuest, prop: keyof PortalGuest, dbColumn: string) => {
-    const nextValue = !Boolean(guest[prop]);
+  // Draft mutators (purely local — zero network call until "Enregistrer")
+  const toggleDraftBoolean = (prop: keyof PortalGuest) => {
+    if (!draft || isSavingModal || isFollowupClosed(draft)) return;
+    if (prop === "appelAbouti" && !draft.appelAbouti) setDraftAttempt(false);
+    setModalError("");
+    setDraft(prev => {
+      if (!prev) return prev;
+      const nextVal = !Boolean(prev[prop]);
+      const next: PortalGuest = { ...prev, [prop]: nextVal } as PortalGuest;
+      if (prop === "integreCDM" && !nextVal) next.cdmHostFirstName = "";
+      if (prop === "devenuStar" && !nextVal) next.departementStar = "";
+      if (prop === "appelAbouti" && nextVal && !prev.appelAbouti) {
+        next.retryOn = null;
+        next.fauxNumero = false;
+        next.neDecrochePas = false;
+      }
+      return next;
+    });
+  };
 
-    // Special inline prompts for CDM host & STAR department
-    if (prop === "integreCDM" && nextValue) {
-      setCdmPromptGuestId(guest.id);
-      setCdmHostDraft(guest.cdmHostFirstName || "");
+  const modalDiff = useMemo(() => {
+    if (!editingOriginal || !draft) return { payload: {}, optimistic: {}, hasChanges: false };
+    return buildGuestDiffPayload(editingOriginal, draft, draftAttempt, today);
+  }, [draft, draftAttempt, editingOriginal, today]);
+
+  const handleSaveModal = async (action: "save" | "complete_followup" | "retire", next?: PortalGuest) => {
+    if (!editingOriginal || !draft || isSavingModal) return;
+    if (action === "retire" && !retireMotif) return;
+    if (action === "save" && draft.integreCDM && !draft.cdmHostFirstName.trim()) {
+      setModalError("Indiquez le nom du pilote de la cellule de maison avant d’enregistrer.");
       return;
     }
-    if (prop === "devenuStar" && nextValue) {
-      setStarPromptGuestId(guest.id);
-      setStarDeptDraft(guest.departementStar || "");
+    if (action === "save" && draft.devenuStar && !draft.departementStar.trim()) {
+      setModalError("Indiquez le département de service S.T.A.R avant d’enregistrer.");
+      return;
+    }
+    if (action === "save" && !modalDiff.hasChanges) {
+      closeEditModal();
       return;
     }
 
-    const extraPatch: Partial<PortalGuest> = { [prop]: nextValue } as Partial<PortalGuest>;
-    if (prop === "integreCDM" && !nextValue) {
-      extraPatch.cdmHostFirstName = "";
-      if (cdmPromptGuestId === guest.id) setCdmPromptGuestId(null);
+    setIsSavingModal(true);
+    setModalError("");
+    // Save the current CR and its outcome together, including notes written before closing.
+    const payload = { ...modalDiff.payload };
+    if (action !== "save") {
+      payload.action = action;
+      delete payload.retryOn;
+      if (action === "retire") payload.motif_retrait = retireMotif;
     }
-    if (prop === "devenuStar" && !nextValue) {
-      extraPatch.departementStar = "";
-      if (starPromptGuestId === guest.id) setStarPromptGuestId(null);
+    const res = await commitUpdate(editingOriginal.id, payload, modalDiff.optimistic);
+    setIsSavingModal(false);
+    if (!res.ok) {
+      setModalError(res.error || "Impossible d’enregistrer les modifications.");
+      return;
     }
-    if (prop === "appelAbouti" && nextValue && guest.statutAffectation !== "conserve") {
-      extraPatch.statutAffectation = "conserve";
+    const name = editingOriginal.firstName || "cet invité";
+    if (next) {
+      setStatusFilter(guestStage(next));
+      openEditModal(next);
+    } else {
+      closeEditModal();
     }
-
-    void commitUpdate(guest.id, { [dbColumn]: nextValue }, extraPatch);
+    const destination = res.guest ? STAGE_LABEL[guestStage(res.guest)] : "";
+    showToast(`Suivi enregistré pour ${name} · ${destination}`);
   };
 
-  const handleSaveCdmHost = async (guest: PortalGuest) => {
-    const trimmed = cdmHostDraft.trim();
-    if (!trimmed) return;
-    const ok = await commitUpdate(
-      guest.id,
-      { integre_cdm: true, prenom_hote_cdm: trimmed },
-      { integreCDM: true, cdmHostFirstName: trimmed }
-    );
-    if (ok) {
-      setCdmPromptGuestId(null);
-      setCdmHostDraft("");
+  const handleReopenGuest = async (guest: PortalGuest, keepModalOpen = false) => {
+    if (isSavingModal) return;
+    if (keepModalOpen) setIsSavingModal(true);
+    setModalError("");
+    const optimistic: Partial<PortalGuest> = {
+      statutAffectation: guest.appelAbouti ? "conserve" : "en_attente_contact",
+      motifRetrait: null,
+      retryOn: null,
+    };
+    const res = await commitUpdate(guest.id, { action: "reopen_followup" }, optimistic);
+    if (keepModalOpen) setIsSavingModal(false);
+    if (!res.ok) {
+      if (keepModalOpen) setModalError(res.error || "Réactivation impossible.");
+      else showToast(res.error || "Réactivation impossible.", "err");
+      return;
     }
-  };
-
-  const handleSaveStarDept = async (guest: PortalGuest) => {
-    const trimmed = starDeptDraft.trim().toLocaleUpperCase("fr-BE");
-    if (!trimmed) return;
-    const ok = await commitUpdate(
-      guest.id,
-      { devenu_star: true, departement_star: trimmed },
-      { devenuStar: true, departementStar: trimmed }
-    );
-    if (ok) {
-      setStarPromptGuestId(null);
-      setStarDeptDraft("");
+    if (keepModalOpen && res.guest) {
+      setDraft({ ...res.guest });
+      setDraftAttempt(false);
     }
+    showToast(`Suivi réactivé pour ${guest.firstName || "cet invité"}.`);
   };
 
-  const handleFamilyChange = (guest: PortalGuest, nextFamily: string) => {
-    const normalized = nextFamily || "AUCUNE";
-    const inFamily = normalized.toUpperCase() !== "AUCUNE";
-    void commitUpdate(
-      guest.id,
-      { famille_disciple: normalized, dans_famille_disciple: inFamily },
-      { familleDisciple: normalized, dansFamilleDisciple: inFamily }
-    );
-  };
-
-  const handleSaveComment = async (guest: PortalGuest, commentValue: string) => {
-    const ok = await commitUpdate(
-      guest.id,
-      { commentaire_suivi: commentValue.trim() },
-      { commentaireSuivi: commentValue.trim() }
-    );
-    if (ok) {
-      setDirtyNotes(prev => ({ ...prev, [guest.id]: false }));
-    }
-  };
-
-  // Counts & filtered list
+  // Exact MECE counts + orthogonal Fidélisés total
   const statusCounts = useMemo(() => {
-    let pending = 0;
-    let active = 0;
-    let fidelized = 0;
+    const counts: Record<FollowupQueue, number> & { open: number; due: number; fidelized: number } = {
+      pending: 0,
+      retry: 0,
+      active: 0,
+      completed: 0,
+      open: 0,
+      due: 0,
+      fidelized: 0,
+    };
     for (const g of guests) {
-      const s = guestStatus(g);
-      if (s.pending) pending++;
-      if (s.active) active++;
-      if (s.fidelized) fidelized++;
+      const stage = guestStage(g);
+      counts[stage]++;
+      if (dueToday(g, today)) counts.due++;
+      if (stage !== "completed") counts.open++;
+      if (isGuestFidelized(g, period)) counts.fidelized++;
     }
-    return { all: guests.length, pending, active, fidelized };
-  }, [guests, guestStatus]);
+    return counts;
+  }, [guests, guestStage, period, today]);
+
+  const matchesSecondaryFilters = useCallback((guest: PortalGuest, q: string) => {
+    if (familyFilter === "AUCUNE") {
+      if (guest.familleDisciple && guest.familleDisciple.toUpperCase() !== "AUCUNE") return false;
+    } else if (familyFilter !== "all") {
+      if (normalizeText(guest.familleDisciple || "") !== normalizeText(familyFilter)) return false;
+    }
+    if (localChurchFilter === "chosen" && !guest.choisiNotreEglise) return false;
+    if (localChurchFilter === "not_yet" && guest.choisiNotreEglise) return false;
+    if (q) {
+      const hay = normalizeText(`${guest.firstName || ""} ${guest.lastName || ""} ${guest.phone || ""} ${guest.email || ""} ${guest.familleDisciple || ""}`);
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }, [familyFilter, localChurchFilter]);
 
   const filteredGuests = useMemo(() => {
     const q = normalizeText(search);
-    return guests.filter(guest => {
-      if (statusFilter !== "all" && !guestStatus(guest)[statusFilter]) return false;
-      if (familyFilter === "AUCUNE") {
-        if (guest.familleDisciple && guest.familleDisciple.toUpperCase() !== "AUCUNE") return false;
-      } else if (familyFilter !== "all") {
-        if (normalizeText(guest.familleDisciple || "") !== normalizeText(familyFilter)) return false;
+    const list = guests.filter(guest => {
+      if (statusFilter === "fidelized") {
+        if (!isGuestFidelized(guest, period)) return false;
+      } else {
+        if (guestStage(guest) !== statusFilter) return false;
       }
-      if (localChurchFilter === "chosen" && !guest.choisiNotreEglise) return false;
-      if (localChurchFilter === "not_yet" && guest.choisiNotreEglise) return false;
-      if (q) {
-        const hay = normalizeText(`${guest.firstName || ""} ${guest.lastName || ""} ${guest.phone || ""} ${guest.email || ""} ${guest.familleDisciple || ""}`);
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+      return matchesSecondaryFilters(guest, q);
     });
-  }, [familyFilter, guestStatus, guests, localChurchFilter, search, statusFilter]);
+    if (statusFilter === "retry") {
+      return [...list].sort((a, b) => {
+        const ra = a.retryOn || today;
+        const rb = b.retryOn || today;
+        if (ra !== rb) return ra.localeCompare(rb);
+        return (b.arrivalDate || "").localeCompare(a.arrivalDate || "");
+      });
+    }
+    return list;
+  }, [guests, guestStage, matchesSecondaryFilters, period, search, statusFilter, today]);
 
-  const hasActiveFilters = Boolean(search.trim()) || statusFilter !== "all" || familyFilter !== "all" || localChurchFilter !== "all";
+  const otherTabSearchMatches = useMemo(() => {
+    const q = normalizeText(search);
+    if (!q && familyFilter === "all" && localChurchFilter === "all") return [];
+    const counts: Record<FollowupQueue, number> = { pending: 0, retry: 0, active: 0, completed: 0 };
+    for (const g of guests) {
+      const stage = guestStage(g);
+      if (stage !== statusFilter && matchesSecondaryFilters(g, q)) {
+        counts[stage]++;
+      }
+    }
+    return STATUS_TABS.filter(t => counts[t.id] > 0).map(t => ({ ...t, count: counts[t.id] }));
+  }, [familyFilter, guestStage, guests, localChurchFilter, matchesSecondaryFilters, search, statusFilter]);
+
+  const hasActiveFilters = Boolean(search.trim()) || familyFilter !== "all" || localChurchFilter !== "all";
   const chosenLocalChurchQuestion = formatChosenLocalChurchQuestion(churchName);
   const chosenLocalChurchShort = formatChosenLocalChurchShort(churchName);
+
+  // Modal preview calculations (computed strictly on local draft)
+  const modalPreview = useMemo(() => {
+    if (!editingOriginal || !draft) return null;
+    const prevStage = guestStage(editingOriginal);
+    const previewGuest: PortalGuest = {
+      ...draft,
+      statutAffectation: draft.appelAbouti && draft.statutAffectation !== "sans_suite" ? "conserve" : draft.statutAffectation,
+    };
+    const nextStage = followupQueue(previewGuest, today);
+    const prevFid = isGuestFidelized(editingOriginal, period);
+    const nextFid = isGuestFidelized(previewGuest, period);
+    return {
+      stageChanged: prevStage !== nextStage,
+      resolved: dueToday(editingOriginal, today) && !dueToday(previewGuest, today),
+      nextStageLabel: STAGE_LABEL[nextStage],
+      becomesFidelized: !prevFid && nextFid,
+    };
+  }, [draft, editingOriginal, guestStage, period, today]);
+
+  const nextTask = modalPreview?.resolved && (statusFilter === "pending" || statusFilter === "retry")
+    ? filteredGuests.find(g => g.id !== editingGuestId && dueToday(g, today))
+      ?? guests.find(g => g.id !== editingGuestId && dueToday(g, today) && matchesSecondaryFilters(g, normalizeText(search)))
+    : undefined;
 
   return (
     <main className={styles.page}>
@@ -645,6 +898,13 @@ export default function PublicFollowupShare() {
             )}
           </div>
         </header>
+
+        {toast && (
+          <div className={`${styles.toast} ${toast.tone === "err" ? styles.toastErr : styles.toastOk}`} role="status" aria-live="polite">
+            {toast.tone === "err" ? <CircleAlert size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+            <span>{toast.text}</span>
+          </div>
+        )}
 
         {fatalError ? (
           <section className={styles.notice} role="alert">
@@ -712,7 +972,7 @@ export default function PublicFollowupShare() {
             <section className={styles.hero}>
               <h1>Suivi des invités</h1>
               <p>
-                Sélectionnez votre nom pour consulter toutes les personnes qui vous sont confiées et mettre à jour leur suivi en temps réel.
+                Sélectionnez votre nom, cliquez sur une personne pour renseigner son suivi, puis validez sur Enregistrer.
               </p>
             </section>
 
@@ -721,9 +981,9 @@ export default function PublicFollowupShare() {
                 <span className={styles.selectorLabel}>Votre nom</span>
                 {selectedCounselor && !isLoading && (
                   <div className={styles.summaryStrip} aria-live="polite">
-                    <span><strong>{statusCounts.all}</strong> personne{statusCounts.all === 1 ? "" : "s"}</span>
+                    <span><strong>{statusCounts.open}</strong> en cours</span>
                     <span className={styles.summaryDot} aria-hidden="true">·</span>
-                    <span><strong>{statusCounts.pending}</strong> à contacter</span>
+                    <span><strong>{statusCounts.due}</strong> à appeler aujourd’hui</span>
                     <span className={styles.summaryDot} aria-hidden="true">·</span>
                     <span><strong>{statusCounts.fidelized}</strong> fidélisée{statusCounts.fidelized === 1 ? "" : "s"}</span>
                   </div>
@@ -750,7 +1010,7 @@ export default function PublicFollowupShare() {
               <section className={styles.empty}>
                 <Users size={26} aria-hidden="true" />
                 <h2>Choisissez votre nom pour commencer</h2>
-                <p>Vous retrouverez ici l’ensemble des personnes qui vous sont affectées, avec recherche et mise à jour directe.</p>
+                <p>Vous retrouverez ici l’ensemble des personnes qui vous sont affectées, classées par étape d’action.</p>
               </section>
             ) : (
               <>
@@ -805,16 +1065,16 @@ export default function PublicFollowupShare() {
                     </div>
                   </div>
 
+                  {!hasActiveFilters && guests.length > 0 && statusCounts.due === 0 && (
+                    <div className={styles.upToDate} role="status">
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      Bravo, {selectedCounselor.name} ! Aucun appel en attente aujourd’hui.
+                    </div>
+                  )}
+
                   <div className={styles.statusRow}>
-                    <div className={styles.statusTabs} role="tablist" aria-label="Filtrer par avancement du suivi">
-                      {(
-                        [
-                          { id: "all", label: "Tous", count: statusCounts.all },
-                          { id: "pending", label: "À contacter", count: statusCounts.pending },
-                          { id: "active", label: "En suivi", count: statusCounts.active },
-                          { id: "fidelized", label: "Fidélisés", count: statusCounts.fidelized },
-                        ] as const
-                      ).map(tab => (
+                    <div className={styles.statusTabs} role="tablist" aria-label="Filtrer par étape du suivi">
+                      {STATUS_TABS.map(tab => (
                         <button
                           key={tab.id}
                           type="button"
@@ -823,10 +1083,26 @@ export default function PublicFollowupShare() {
                           className={`${styles.statusTab} ${statusFilter === tab.id ? styles.statusTabActive : ""}`}
                           onClick={() => setStatusFilter(tab.id)}
                         >
+                          <span className={styles.statusDot} data-tone={tab.dot} aria-hidden="true" />
                           <span>{tab.label}</span>
-                          <span className={styles.tabCount}>{tab.count}</span>
+                          <span className={styles.tabCount}>{statusCounts[tab.id]}</span>
                         </button>
                       ))}
+
+                      <span className={styles.tabDivider} aria-hidden="true" />
+
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={statusFilter === "fidelized"}
+                        className={`${styles.fidelizedTab} ${statusFilter === "fidelized" ? styles.fidelizedTabActive : ""}`}
+                        onClick={() => setStatusFilter("fidelized")}
+                        title="Afficher toutes les personnes déjà fidélisées (en suivi et terminées)"
+                      >
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                        <span>Fidélisés</span>
+                        <span className={styles.tabCount}>{statusCounts.fidelized}</span>
+                      </button>
                     </div>
 
                     {hasActiveFilters && (
@@ -835,7 +1111,6 @@ export default function PublicFollowupShare() {
                         className={styles.resetFiltersBtn}
                         onClick={() => {
                           setSearch("");
-                          setStatusFilter("all");
                           setFamilyFilter("all");
                           setLocalChurchFilter("all");
                         }}
@@ -844,6 +1119,23 @@ export default function PublicFollowupShare() {
                       </button>
                     )}
                   </div>
+
+                  {otherTabSearchMatches.length > 0 && (
+                    <div className={styles.crossTabHint} role="status">
+                      <span>Aussi trouvé dans :</span>
+                      {otherTabSearchMatches.map(match => (
+                        <button
+                          key={match.id}
+                          type="button"
+                          className={styles.crossTabBtn}
+                          onClick={() => setStatusFilter(match.id)}
+                        >
+                          <span className={styles.statusDot} data-tone={match.dot} aria-hidden="true" />
+                          {match.label} ({match.count})
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </section>
 
                 {filteredGuests.length === 0 ? (
@@ -851,13 +1143,29 @@ export default function PublicFollowupShare() {
                     <Users size={26} aria-hidden="true" />
                     <h2>
                       {hasActiveFilters
-                        ? "Aucun invité ne correspond à ces filtres"
-                        : "Aucune personne en charge pour le moment"}
+                        ? "Aucun invité ne correspond dans cet onglet"
+                        : statusFilter === "pending"
+                          ? "Personne à contacter pour le moment"
+                          : statusFilter === "retry"
+                            ? "Aucune personne à recontacter"
+                            : statusFilter === "active"
+                              ? "Aucun suivi en cours"
+                              : statusFilter === "fidelized"
+                                ? "Aucune personne fidélisée pour le moment"
+                                : "Aucun accompagnement terminé"}
                     </h2>
                     <p>
                       {hasActiveFilters
-                        ? "Modifiez votre recherche ou réinitialisez les filtres pour afficher toute votre liste."
-                        : `Aucune fiche active n’est actuellement affectée à ${selectedCounselor.name}.`}
+                        ? "Modifiez votre recherche, changez d’onglet ou réinitialisez les filtres."
+                        : statusFilter === "pending"
+                          ? "Tous vos nouveaux invités ont déjà été contactés ou placés dans À recontacter."
+                          : statusFilter === "retry"
+                            ? "Les personnes marquées « À recontacter » et les rappels échus apparaissent automatiquement ici."
+                            : statusFilter === "active"
+                              ? "Les personnes contactées apparaissent ici dès que l’appel aboutit."
+                              : statusFilter === "fidelized"
+                                ? "Toutes les personnes fidélisées (en suivi ou terminées) s’affichent ici."
+                                : "L’historique des suivis terminés et dossiers sans suite s’affiche ici."}
                     </p>
                     {hasActiveFilters && (
                       <button
@@ -865,52 +1173,65 @@ export default function PublicFollowupShare() {
                         className={styles.secondaryBtn}
                         onClick={() => {
                           setSearch("");
-                          setStatusFilter("all");
                           setFamilyFilter("all");
                           setLocalChurchFilter("all");
                         }}
                       >
-                        <RotateCcw size={14} /> Afficher toute ma liste
+                        <RotateCcw size={14} /> Effacer les filtres
                       </button>
                     )}
                   </section>
                 ) : (
                   <section className={styles.list} aria-label="Liste de vos invités en suivi">
                     {filteredGuests.map(guest => {
-                      const status = guestStatus(guest);
-                      const isExpanded = expandedId === guest.id;
+                      const stage = guestStage(guest);
+                      const closed = stage === "completed";
+                      const fidelized = isGuestFidelized(guest, period);
+                      const retryBadge = !closed ? formatRetryBadge(guest.retryOn, today) : null;
                       const fullName = [guest.firstName, guest.lastName].filter(Boolean).join(" ").trim() || "Invité sans nom";
                       const initials = `${guest.firstName?.[0] || ""}${guest.lastName?.[0] || ""}`.toUpperCase() || "?";
                       const waPhone = formatWhatsAppPhone(guest.phone);
-                      const fb = saveFeedback[guest.id];
                       const hasFamily = Boolean(guest.familleDisciple && guest.familleDisciple.toUpperCase() !== "AUCUNE");
-                      const isCompleted = guest.motifRetrait === "suivi_termine";
+                      const isCompletedSuccess = guest.motifRetrait === "suivi_termine";
 
                       return (
-                        <article
-                          key={guest.id}
-                          className={styles.entry}
-                          data-expanded={isExpanded ? "true" : "false"}
-                        >
+                        <article key={guest.id} className={styles.entry}>
                           <div className={styles.entryHeader}>
                             <button
                               type="button"
                               className={styles.entryMainBtn}
-                              aria-expanded={isExpanded}
-                              onClick={() => setExpandedId(isExpanded ? null : guest.id)}
+                              onClick={() => openEditModal(guest)}
                             >
                               <span className={styles.avatar} aria-hidden="true">{initials}</span>
                               <span className={styles.identity}>
                                 <span className={styles.nameRow}>
                                   <h2>{fullName}</h2>
-                                  {status.fidelized && (
-                                    <span className={styles.badgeFidelized}>{isCompleted ? "Fidélisé · suivi terminé" : "Fidélisé"}</span>
+                                  {stage === "pending" && (
+                                    <span className={styles.badgeToContact}>À contacter</span>
                                   )}
-                                  {status.pending && (
-                                    <span className={styles.badgePending}>À contacter</span>
+                                  {stage === "retry" && (
+                                    <span className={retryBadge?.overdue ? styles.badgeOverdue : styles.badgePending}>
+                                      <Bell size={11} aria-hidden="true" />
+                                      {retryBadge ? retryBadge.label : "À recontacter"}
+                                    </span>
                                   )}
-                                  {status.active && (
-                                    <span className={styles.badgeActive}>En suivi</span>
+                                  {stage === "active" && (
+                                    <>
+                                      <span className={styles.badgeActive}>En suivi</span>
+                                      {retryBadge && (
+                                        <span className={styles.badgeReminder}>
+                                          <CalendarClock size={11} aria-hidden="true" /> {retryBadge.label}
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
+                                  {stage === "completed" && (
+                                    <span className={isCompletedSuccess ? styles.badgeFidelized : styles.badgeClosedMotif}>
+                                      {isCompletedSuccess ? "Suivi terminé" : `Sans suite · ${formatFollowupMotif(guest.motifRetrait)}`}
+                                    </span>
+                                  )}
+                                  {fidelized && !isCompletedSuccess && (
+                                    <span className={styles.badgeFidelized}>Fidélisé</span>
                                   )}
                                   {guest.choisiNotreEglise && (
                                     <span className={styles.badgeLocalChurch}>
@@ -929,12 +1250,12 @@ export default function PublicFollowupShare() {
                             </button>
 
                             <div className={styles.rowActions}>
-                              {guest.phone && (
+                              {!closed && guest.phone && (
                                 <a href={`tel:${guest.phone}`} className={styles.actionChip} title="Appeler">
                                   <Phone size={14} aria-hidden="true" /> Appeler
                                 </a>
                               )}
-                              {waPhone && (
+                              {!closed && waPhone && (
                                 <a
                                   href={`https://wa.me/${waPhone}`}
                                   target="_blank"
@@ -944,6 +1265,15 @@ export default function PublicFollowupShare() {
                                 >
                                   <MessageCircle size={14} aria-hidden="true" /> WhatsApp
                                 </a>
+                              )}
+                              {closed && (
+                                <button
+                                  type="button"
+                                  className={styles.actionChip}
+                                  onClick={() => void handleReopenGuest(guest, false)}
+                                >
+                                  <RotateCcw size={14} aria-hidden="true" /> Réactiver
+                                </button>
                               )}
                               <button
                                 type="button"
@@ -955,315 +1285,13 @@ export default function PublicFollowupShare() {
                               <button
                                 type="button"
                                 className={styles.expandChip}
-                                aria-expanded={isExpanded}
-                                onClick={() => setExpandedId(isExpanded ? null : guest.id)}
+                                onClick={() => openEditModal(guest)}
                               >
-                                <span>{isExpanded ? "Fermer" : "Suivi"}</span>
-                                <ChevronDown size={15} className={styles.chevron} aria-hidden="true" />
+                                <span>{closed ? "Détails" : stage === "active" ? "Suivi" : "Faire le CR"}</span>
+                                <ChevronRight size={15} aria-hidden="true" />
                               </button>
                             </div>
                           </div>
-
-                          {isExpanded && (
-                            <div className={styles.panel}>
-                              {/* Anchor bar: Local Church choice + Disciple Family */}
-                              <div className={styles.keyBlock}>
-                                <button
-                                  type="button"
-                                  className={styles.localChurchToggle}
-                                  data-checked={guest.choisiNotreEglise ? "true" : "false"}
-                                  aria-pressed={guest.choisiNotreEglise}
-                                  onClick={() => handleToggleBoolean(guest, "choisiNotreEglise", "choisi_notre_eglise")}
-                                >
-                                  <span className={styles.localChurchCopy}>
-                                    <strong>{chosenLocalChurchQuestion}</strong>
-                                    <small>Pris en compte automatiquement dans la fidélisation.</small>
-                                  </span>
-                                  <span className={styles.checkBox} aria-hidden="true">
-                                    {guest.choisiNotreEglise && <Check size={13} strokeWidth={2.8} />}
-                                  </span>
-                                </button>
-
-                                <div className={styles.familyField}>
-                                  <span className={styles.familyFieldLabel}>Famille de disciples rattachée</span>
-                                  <CustomSelect
-                                    value={hasFamily ? guest.familleDisciple : "AUCUNE"}
-                                    onChange={val => handleFamilyChange(guest, val)}
-                                    options={[
-                                      { value: "AUCUNE", label: "Aucune famille rattachée" },
-                                      ...families.map(f => ({ value: f, label: f })),
-                                    ]}
-                                    ariaLabel={`Famille de disciples de ${fullName}`}
-                                    searchable={families.length >= 8}
-                                    style={{ width: "100%" }}
-                                  />
-                                </div>
-                              </div>
-
-                              {/* Drawer 1: Suivi et accompagnement */}
-                              <details className={styles.drawer} open>
-                                <summary>
-                                  <span className={styles.drawerSummaryTitle}>
-                                    <strong>Suivi et accompagnement</strong>
-                                    <small>Premier contact, culte et intégration</small>
-                                  </span>
-                                  <ChevronDown size={17} className={styles.drawerChevron} aria-hidden="true" />
-                                </summary>
-                                <div className={styles.drawerBody}>
-                                  <div className={styles.groupColumns}>
-                                    <div className={styles.groupSection}>
-                                      <h3 className={styles.groupHeading}>Premier contact</h3>
-                                      <ToggleRow label="Appel abouti" checked={guest.appelAbouti} onToggle={() => handleToggleBoolean(guest, "appelAbouti", "appel_abouti")} />
-                                      <ToggleRow label="Ne décroche pas suite à plusieurs relances" checked={guest.neDecrochePas} onToggle={() => handleToggleBoolean(guest, "neDecrochePas", "ne_decroche_pas")} />
-                                      <ToggleRow label="Faux numéro / Erroné" checked={guest.fauxNumero} onToggle={() => handleToggleBoolean(guest, "fauxNumero", "faux_numero")} />
-                                      <ToggleRow label="Souhait suivi" checked={guest.souhaitSuivi} onToggle={() => handleToggleBoolean(guest, "souhaitSuivi", "souhait_suivi")} />
-
-                                      {!guest.appelAbouti && (
-                                        <div className={styles.textField}>
-                                          <label htmlFor={`echec-${guest.id}`}>Raison de l’échec d’appel</label>
-                                          <textarea
-                                            id={`echec-${guest.id}`}
-                                            className={styles.textarea}
-                                            style={{ minHeight: 62 }}
-                                            placeholder="Ex. répondeur, numéro injoignable, rappel demandé…"
-                                            value={guest.raisonEchec || ""}
-                                            onChange={e => {
-                                              const val = e.target.value;
-                                              setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, raisonEchec: val } : g));
-                                            }}
-                                            onBlur={e => void commitUpdate(guest.id, { raison_echec: e.target.value.trim() })}
-                                          />
-                                        </div>
-                                      )}
-
-                                      <ToggleRow label="Groupe WhatsApp" checked={guest.groupeWhatsapp} onToggle={() => handleToggleBoolean(guest, "groupeWhatsapp", "groupe_whatsapp")} />
-                                      <ToggleRow label="Prévu de revenir" checked={guest.prevuRevenir} onToggle={() => handleToggleBoolean(guest, "prevuRevenir", "prevu_revenir")} />
-                                      <ToggleRow label="Revenu au culte" checked={guest.estRevenuCulte} onToggle={() => handleToggleBoolean(guest, "estRevenuCulte", "est_revenu_culte")} />
-                                    </div>
-
-                                    <div className={styles.groupSection}>
-                                      <h3 className={styles.groupHeading}>Intégration & C.D.M</h3>
-                                      <ToggleRow label="Intérêt PCNC" checked={guest.interetFormation} onToggle={() => handleToggleBoolean(guest, "interetFormation", "interet_formation")} />
-                                      <ToggleRow label="Sujet Prière / Partage" checked={guest.prierePartage} onToggle={() => handleToggleBoolean(guest, "prierePartage", "priere_partage")} />
-                                      <ToggleRow label="Intérêt C.D.M" checked={guest.interetCDM} onToggle={() => handleToggleBoolean(guest, "interetCDM", "interet_cdm")} />
-                                      <ToggleRow label="A intégré C.D.M" checked={guest.integreCDM} onToggle={() => handleToggleBoolean(guest, "integreCDM", "integre_cdm")} />
-                                      {guest.integreCDM && guest.cdmHostFirstName && (
-                                        <span className={styles.inlineDetail}>
-                                          Hôte : <strong>{guest.cdmHostFirstName}</strong>
-                                        </span>
-                                      )}
-                                      {cdmPromptGuestId === guest.id && (
-                                        <div className={styles.inlinePrompt}>
-                                          <label htmlFor={`cdm-host-${guest.id}`}>Prénom de l’hôte de la cellule *</label>
-                                          <input
-                                            id={`cdm-host-${guest.id}`}
-                                            type="text"
-                                            value={cdmHostDraft}
-                                            onChange={e => setCdmHostDraft(e.target.value)}
-                                            onKeyDown={e => {
-                                              if (e.key === "Enter" && cdmHostDraft.trim()) {
-                                                e.preventDefault();
-                                                void handleSaveCdmHost(guest);
-                                              }
-                                            }}
-                                            placeholder="Prénom de l’hôte"
-                                          />
-                                          <div className={styles.inlinePromptActions}>
-                                            <button type="button" className={styles.secondaryBtn} onClick={() => setCdmPromptGuestId(null)}>Annuler</button>
-                                            <button type="button" className={styles.primaryBtn} style={{ minHeight: 38, padding: "6px 14px", fontSize: 13 }} disabled={!cdmHostDraft.trim()} onClick={() => void handleSaveCdmHost(guest)}>Confirmer l’intégration</button>
-                                          </div>
-                                        </div>
-                                      )}
-                                      {!guest.baptemeEau && (
-                                        <ToggleRow label="Intérêt Baptême" checked={guest.interetBapteme} onToggle={() => handleToggleBoolean(guest, "interetBapteme", "interet_bapteme")} />
-                                      )}
-                                      <ToggleRow label="RDV pastoral" checked={guest.rdvPastoral} onToggle={() => handleToggleBoolean(guest, "rdvPastoral", "rdv_pastoral")} />
-                                      <ToggleRow label="Visite à domicile" checked={guest.visiteDomicile} onToggle={() => handleToggleBoolean(guest, "visiteDomicile", "visite_domicile")} />
-                                      <ToggleRow label="Cocktail de bienvenue" checked={guest.cocktailBienvenue} onToggle={() => handleToggleBoolean(guest, "cocktailBienvenue", "cocktail_bienvenue")} />
-                                    </div>
-                                  </div>
-                                </div>
-                              </details>
-
-                              {/* Drawer 2: Parcours et commentaires */}
-                              <details className={styles.drawer}>
-                                <summary>
-                                  <span className={styles.drawerSummaryTitle}>
-                                    <strong>Parcours et commentaires</strong>
-                                    <small>PCNC, 12 Piliers, service S.T.A.R et notes d’accompagnement</small>
-                                  </span>
-                                  <ChevronDown size={17} className={styles.drawerChevron} aria-hidden="true" />
-                                </summary>
-                                <div className={styles.drawerBody}>
-                                  <div className={styles.groupSection} style={{ paddingTop: 12 }}>
-                                    <h3 className={styles.groupHeading}>PCNC & engagement spirituel</h3>
-                                    <div className={styles.toggleGrid}>
-                                      <ToggleRow label="PCNC 001" checked={guest.pcnc} onToggle={() => handleToggleBoolean(guest, "pcnc", "pcnc")} />
-                                      <ToggleRow label="PCNC 101" checked={guest.p101} onToggle={() => handleToggleBoolean(guest, "p101", "p101")} />
-                                      <ToggleRow label="PCNC 201" checked={guest.p201} onToggle={() => handleToggleBoolean(guest, "p201", "p201")} />
-                                      <ToggleRow label="PCNC 301" checked={guest.p301} onToggle={() => handleToggleBoolean(guest, "p301", "p301")} />
-                                      <ToggleRow label="PCNC Terminé" checked={guest.terminePCNC} onToggle={() => handleToggleBoolean(guest, "terminePCNC", "termine_pcnc")} />
-                                      <ToggleRow label="Baptême par immersion" checked={guest.baptemeEau} onToggle={() => handleToggleBoolean(guest, "baptemeEau", "bapteme_eau")} />
-                                      <ToggleRow label="Veut servir" checked={guest.veutServir} onToggle={() => handleToggleBoolean(guest, "veutServir", "veut_servir")} />
-                                      <ToggleRow label="Devenu S.T.A.R" checked={guest.devenuStar} onToggle={() => handleToggleBoolean(guest, "devenuStar", "devenu_star")} />
-                                    </div>
-                                    {guest.devenuStar && guest.departementStar && (
-                                      <span className={styles.inlineDetail}>
-                                        Département : <strong>{guest.departementStar}</strong>
-                                      </span>
-                                    )}
-                                    {starPromptGuestId === guest.id && (
-                                      <div className={styles.inlinePrompt}>
-                                        <label htmlFor={`star-dept-${guest.id}`}>Département de service S.T.A.R *</label>
-                                        <input
-                                          id={`star-dept-${guest.id}`}
-                                          type="text"
-                                          value={starDeptDraft}
-                                          onChange={e => setStarDeptDraft(e.target.value.toLocaleUpperCase("fr-BE"))}
-                                          onKeyDown={e => {
-                                            if (e.key === "Enter" && starDeptDraft.trim()) {
-                                              e.preventDefault();
-                                              void handleSaveStarDept(guest);
-                                            }
-                                          }}
-                                          placeholder="Nom du département"
-                                        />
-                                        <div className={styles.inlinePromptActions}>
-                                          <button type="button" className={styles.secondaryBtn} onClick={() => setStarPromptGuestId(null)}>Annuler</button>
-                                          <button type="button" className={styles.primaryBtn} style={{ minHeight: 38, padding: "6px 14px", fontSize: 13 }} disabled={!starDeptDraft.trim()} onClick={() => void handleSaveStarDept(guest)}>Confirmer le département</button>
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  <div className={styles.groupSection}>
-                                    <h3 className={styles.groupHeading}>12 Piliers (4 séances)</h3>
-                                    <div className={styles.toggleGrid}>
-                                      <ToggleRow label="Séance 1" checked={guest.piliers1} onToggle={() => handleToggleBoolean(guest, "piliers1", "piliers_1")} />
-                                      <ToggleRow label="Séance 2" checked={guest.piliers2} onToggle={() => handleToggleBoolean(guest, "piliers2", "piliers_2")} />
-                                      <ToggleRow label="Séance 3" checked={guest.piliers3} onToggle={() => handleToggleBoolean(guest, "piliers3", "piliers_3")} />
-                                      <ToggleRow label="Séance 4" checked={guest.piliers4} onToggle={() => handleToggleBoolean(guest, "piliers4", "piliers_4")} />
-                                      <ToggleRow label="12 Piliers Terminé" checked={guest.termine12Piliers} onToggle={() => handleToggleBoolean(guest, "termine12Piliers", "termine_12_piliers")} />
-                                    </div>
-                                  </div>
-
-                                  <div className={styles.textField}>
-                                    <label htmlFor={`notes-${guest.id}`}>Commentaires de suivi / Notes d’accompagnement</label>
-                                    <textarea
-                                      id={`notes-${guest.id}`}
-                                      className={styles.textarea}
-                                      placeholder="Notes sur son parcours spirituel, ses défis, ses sujets de prière…"
-                                      value={guest.commentaireSuivi || ""}
-                                      onChange={e => {
-                                        const val = e.target.value;
-                                        setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, commentaireSuivi: val } : g));
-                                        setDirtyNotes(prev => ({ ...prev, [guest.id]: true }));
-                                      }}
-                                      onBlur={e => {
-                                        if (dirtyNotes[guest.id]) {
-                                          void handleSaveComment(guest, e.target.value);
-                                        }
-                                      }}
-                                    />
-                                    {dirtyNotes[guest.id] && (
-                                      <div className={styles.notesFooter}>
-                                        <span className={styles.saveStatus}>Modifications non enregistrées</span>
-                                        <button
-                                          type="button"
-                                          className={styles.secondaryBtn}
-                                          onClick={() => void handleSaveComment(guest, guest.commentaireSuivi || "")}
-                                        >
-                                          <Check size={14} /> Enregistrer les notes
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </details>
-
-                              {retireGuestId === guest.id && (
-                                <div className={styles.retireBox}>
-                                  <p>Classer {fullName} sans suite</p>
-                                  <CustomSelect
-                                    value={retireMotif}
-                                    onChange={setRetireMotif}
-                                    options={RETIRE_MOTIFS}
-                                    ariaLabel="Motif de classement sans suite"
-                                    style={{ width: "100%" }}
-                                  />
-                                  <div className={styles.inlinePromptActions}>
-                                    <button type="button" className={styles.secondaryBtn} onClick={() => setRetireGuestId(null)}>Annuler</button>
-                                    <button
-                                      type="button"
-                                      className={`${styles.secondaryBtn} ${styles.dangerBtn}`}
-                                      onClick={async () => {
-                                        const ok = await commitUpdate(
-                                          guest.id,
-                                          { action: "retire", motif_retrait: retireMotif },
-                                          undefined,
-                                          true
-                                        );
-                                        if (ok) setRetireGuestId(null);
-                                      }}
-                                    >
-                                      <UserMinus size={14} /> Confirmer le classement
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              <div className={styles.panelFooter}>
-                                <span
-                                  className={`${styles.saveStatus} ${fb?.state === "saved" ? styles.saveStatusOk : fb?.state === "error" ? styles.saveStatusErr : ""}`}
-                                  aria-live="polite"
-                                >
-                                  {fb?.state === "saving" && "Enregistrement…"}
-                                  {fb?.state === "saved" && <><Check size={14} aria-hidden="true" /> Synchronisé dans Poimén</>}
-                                  {fb?.state === "error" && (fb.message || "Erreur d’enregistrement")}
-                                </span>
-
-                                <div className={styles.panelFooterActions}>
-                                  {!isCompleted ? (
-                                    <button
-                                      type="button"
-                                      className={`${styles.secondaryBtn} ${styles.completeBtn}`}
-                                      onClick={() => void commitUpdate(
-                                        guest.id,
-                                        { action: "complete_followup" },
-                                        { statutAffectation: "sans_suite", motifRetrait: "suivi_termine" }
-                                      )}
-                                    >
-                                      <CheckCircle2 size={14} aria-hidden="true" /> Terminer le suivi
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className={styles.secondaryBtn}
-                                      onClick={() => void commitUpdate(
-                                        guest.id,
-                                        { action: "reopen_followup" },
-                                        { statutAffectation: "conserve", motifRetrait: null }
-                                      )}
-                                    >
-                                      <RotateCcw size={14} aria-hidden="true" /> Réouvrir le suivi
-                                    </button>
-                                  )}
-                                  {retireGuestId !== guest.id && !isCompleted && (
-                                    <button
-                                      type="button"
-                                      className={`${styles.secondaryBtn} ${styles.dangerBtn}`}
-                                      onClick={() => {
-                                        setRetireMotif("ne_decroche_pas");
-                                        setRetireGuestId(guest.id);
-                                      }}
-                                    >
-                                      <UserMinus size={14} aria-hidden="true" /> Sans suite
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          )}
                         </article>
                       );
                     })}
@@ -1278,6 +1306,768 @@ export default function PublicFollowupShare() {
           <span>Synchronisé en temps réel avec Poimén{churchName ? ` · ${churchName}` : ""}.</span>
         </footer>
       </div>
+
+      {/* Batch-save edit modal */}
+      {typeof document !== "undefined" && draft && editingOriginal && createPortal(
+        (() => {
+          const closed = isFollowupClosed(draft);
+          const isFirstContactCR = !closed && !editingOriginal.appelAbouti && editingOriginal.statutAffectation !== "conserve";
+          const isRecontactSelected = !draft.appelAbouti && (
+            draftAttempt ||
+            Boolean(draft.retryOn) ||
+            draft.neDecrochePas ||
+            Boolean(draft.raisonEchec?.trim())
+          );
+          const isCompletedSuccess = draft.motifRetrait === "suivi_termine";
+          const fullName = [draft.firstName, draft.lastName].filter(Boolean).join(" ").trim() || "Invité sans nom";
+          const initials = `${draft.firstName?.[0] || ""}${draft.lastName?.[0] || ""}`.toUpperCase() || "?";
+          const waPhone = formatWhatsAppPhone(draft.phone);
+          const hasFamily = Boolean(draft.familleDisciple && draft.familleDisciple.toUpperCase() !== "AUCUNE");
+          const draftRetryBadge = !closed ? formatRetryBadge(draft.retryOn, today) : null;
+
+          return (
+            <div
+              className={styles.modalOverlay}
+              onClick={e => {
+                if (e.target === e.currentTarget) closeEditModal();
+              }}
+            >
+              <div
+                className={styles.modalDialog}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="followup-modal-title"
+              >
+                <header className={styles.modalHeader}>
+                  <div className={styles.modalIdentity}>
+                    <span className={styles.avatar} aria-hidden="true">{initials}</span>
+                    <div className={styles.modalIdentityText}>
+                      <h2 id="followup-modal-title">{fullName}</h2>
+                      <span>
+                        Arrivée le {formatDateShort(draft.arrivalDate)}
+                        {draft.phone ? ` · ${draft.phone}` : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div className={styles.modalHeaderActions}>
+                    {!closed && draft.phone && (
+                      <a href={`tel:${draft.phone}`} className={styles.modalIconBtn} title="Appeler" aria-label="Appeler">
+                        <Phone size={15} />
+                      </a>
+                    )}
+                    {!closed && waPhone && (
+                      <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer" className={styles.modalIconBtn} title="WhatsApp" aria-label="Écrire sur WhatsApp">
+                        <MessageCircle size={15} />
+                      </a>
+                    )}
+                    <button type="button" className={styles.modalIconBtn} onClick={() => setArrivalModalGuest(draft)} title="Fiche d’arrivée" aria-label="Voir la fiche d’arrivée">
+                      <Eye size={15} />
+                    </button>
+                    <button type="button" className={styles.modalCloseBtn} onClick={closeEditModal} disabled={isSavingModal} aria-label="Fermer la fenêtre">
+                      <X size={18} />
+                    </button>
+                  </div>
+                </header>
+
+                <div key={draft.id} className={styles.modalBody} inert={isSavingModal}>
+                  {closed && (
+                    <div className={styles.closedBanner}>
+                      <span>
+                        Dossier clôturé ({isCompletedSuccess ? "suivi terminé" : formatFollowupMotif(draft.motifRetrait)}). Réactivez-le pour modifier le suivi.
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.secondaryBtn}
+                        disabled={isSavingModal}
+                        onClick={() => void handleReopenGuest(editingOriginal, true)}
+                      >
+                        <RotateCcw size={14} aria-hidden="true" /> Réactiver le suivi
+                      </button>
+                    </div>
+                  )}
+
+                  {!closed && !showRetireBox && (
+                    <div className={styles.outcomeRow}>
+                      <ToggleRow label="Appel abouti" checked={draft.appelAbouti} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("appelAbouti")} />
+                      {isFirstContactCR && (
+                        <ToggleRow
+                          label="À recontacter"
+                          checked={isRecontactSelected}
+                          disabled={isSavingModal}
+                          onToggle={() => {
+                            setModalError("");
+                            if (isRecontactSelected) {
+                              setDraftAttempt(false);
+                              setDraft(prev => prev ? { ...prev, retryOn: null, neDecrochePas: false, raisonEchec: "" } : prev);
+                            } else {
+                              setDraftAttempt(true);
+                              setDraft(prev => prev ? {
+                                ...prev,
+                                appelAbouti: false,
+                                fauxNumero: false,
+                                retryOn: prev.retryOn || defaultRetryDay(today),
+                              } : prev);
+                            }
+                          }}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className={`${styles.secondaryBtn} ${styles.dangerBtn}`}
+                        disabled={isSavingModal}
+                        onClick={() => {
+                          setModalError("");
+                          setRetireMotif("");
+                          setShowRetireBox(true);
+                        }}
+                      >
+                        <UserMinus size={14} aria-hidden="true" /> Sans suite
+                      </button>
+                    </div>
+                  )}
+
+                  {showRetireBox && (
+                    <div className={styles.retireBox}>
+                      <div className={styles.retireBoxHead}>
+                        <span className={styles.retireBoxTitle}>Motif du classement sans suite *</span>
+                        <p>La fiche de {fullName} passera dans « Terminés ». Vous pourrez la réactiver depuis cet onglet.</p>
+                      </div>
+                      <div className={styles.motifGrid} role="radiogroup" aria-label="Motif du classement sans suite">
+                        {SANS_SUITE_MOTIFS
+                          .filter(motif => !draft.appelAbouti || !isFailedCallMotif(motif.value))
+                          .map(motif => {
+                            const Icon = MOTIF_ICONS[motif.value];
+                            const active = retireMotif === motif.value;
+                            return (
+                              <button
+                                key={motif.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                disabled={isSavingModal}
+                                className={`${styles.motifCard} ${active ? styles.motifCardActive : ""}`}
+                                onClick={() => {
+                                  setRetireMotif(motif.value);
+                                  if (modalError) setModalError("");
+                                }}
+                              >
+                                <span className={styles.motifIconWrap} aria-hidden="true">
+                                  <Icon size={16} />
+                                </span>
+                                <span className={styles.motifCardLabel}>{motif.label}</span>
+                                <span className={styles.motifRadio} aria-hidden="true">
+                                  {active && <Check size={12} strokeWidth={3} />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {!closed && !showRetireBox && isFirstContactCR && isRecontactSelected && (
+                    <div className={styles.failedCallStrip}>
+                      <ToggleRow label="Ne décroche pas suite à plusieurs relances" checked={draft.neDecrochePas} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("neDecrochePas")} />
+                    </div>
+                  )}
+
+                  {!closed && !showRetireBox && (!isFirstContactCR || isRecontactSelected || draft.appelAbouti) && (
+                    <div className={styles.retryBar}>
+                      <div className={styles.retryBarInfo}>
+                        <CalendarClock size={16} aria-hidden="true" />
+                        <div>
+                          <strong>{draft.appelAbouti ? "Prochain échange" : "Date pour recontacter"}</strong>
+                          <small>
+                            {draftRetryBadge
+                              ? draftRetryBadge.dueNow || !draft.appelAbouti && draft.statutAffectation !== "conserve"
+                                ? `${draftRetryBadge.label} · À recontacter`
+                                : `${draftRetryBadge.label} · En suivi jusqu’au rappel`
+                              : draft.appelAbouti
+                                ? "Programmez un rappel si nécessaire."
+                                : "Choisissez une date pour placer la fiche dans « À recontacter »."}
+                          </small>
+                        </div>
+                      </div>
+                      <div className={styles.retryBarActions}>
+                        <button
+                          type="button"
+                          className={styles.quickDateBtn}
+                          onClick={() => {
+                            if (!draft.appelAbouti) setDraftAttempt(true);
+                            setDraft(prev => prev ? { ...prev, retryOn: addCalendarDays(today, 1) } : prev);
+                          }}
+                        >
+                          Demain
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.quickDateBtn}
+                          onClick={() => {
+                            if (!draft.appelAbouti) setDraftAttempt(true);
+                            setDraft(prev => prev ? { ...prev, retryOn: addCalendarDays(today, 3) } : prev);
+                          }}
+                        >
+                          +3 j
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.quickDateBtn}
+                          onClick={() => {
+                            if (!draft.appelAbouti) setDraftAttempt(true);
+                            setDraft(prev => prev ? { ...prev, retryOn: addCalendarDays(today, 7) } : prev);
+                          }}
+                        >
+                          +7 j
+                        </button>
+                        <input
+                          type="date"
+                          min={today}
+                          value={draft.retryOn || ""}
+                          aria-label={`Date pour recontacter ${fullName}`}
+                          className={styles.retryDateInput}
+                          onChange={e => {
+                            const val = e.target.value || null;
+                            if (!val) setDraftAttempt(false);
+                            else if (!draft.appelAbouti) setDraftAttempt(true);
+                            setDraft(prev => prev ? { ...prev, retryOn: val } : prev);
+                          }}
+                        />
+                        {draft.retryOn && (
+                          <button
+                            type="button"
+                            className={styles.quickDateClear}
+                            onClick={() => {
+                              setDraftAttempt(false);
+                              setDraft(prev => prev ? { ...prev, retryOn: null } : prev);
+                            }}
+                          >
+                            <Check size={13} aria-hidden="true" /> Rappel fait
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {!isFirstContactCR && (
+                  <div className={styles.textField}>
+                    <label htmlFor="modal-notes">Compte rendu et notes de suivi</label>
+                    <textarea
+                      id="modal-notes"
+                      className={styles.textarea}
+                      disabled={closed || isSavingModal}
+                      placeholder="Résumé de l’échange, prochaine étape…"
+                      value={draft.commentaireSuivi || ""}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setDraft(prev => prev ? { ...prev, commentaireSuivi: val } : prev);
+                      }}
+                    />
+                  </div>
+                  )}
+
+                  {isFirstContactCR && showRetireBox && (
+                    <div className={styles.textField}>
+                      <label htmlFor="modal-retire-notes">Note (facultatif)</label>
+                      <textarea
+                        id="modal-retire-notes"
+                        className={styles.textarea}
+                        style={{ minHeight: 68 }}
+                        disabled={isSavingModal}
+                        placeholder="Précision éventuelle sur le motif…"
+                        value={draft.commentaireSuivi || ""}
+                        onChange={e => {
+                          const val = e.target.value;
+                          setDraft(prev => prev ? { ...prev, commentaireSuivi: val } : prev);
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {isFirstContactCR && !showRetireBox ? (
+                    <div className={styles.shortCrStack}>
+                      {!draft.appelAbouti && !isRecontactSelected && (
+                        <p className={styles.saveStatus}>
+                          Sélectionnez le résultat de l’appel (<strong>Appel abouti</strong>, <strong>À recontacter</strong> ou <strong>Sans suite</strong>) pour afficher les champs correspondants.
+                        </p>
+                      )}
+
+                      {isRecontactSelected && (
+                        <div className={styles.textField}>
+                          <label htmlFor="modal-short-echec">Raison de l’échec d’appel / Note</label>
+                          <textarea
+                            id="modal-short-echec"
+                            className={styles.textarea}
+                            style={{ minHeight: 68 }}
+                            disabled={isSavingModal}
+                            placeholder="Ex. répondeur, occupé, numéro injoignable, rappel demandé…"
+                            value={draft.raisonEchec || ""}
+                            onChange={e => {
+                              const val = e.target.value;
+                              setDraft(prev => prev ? { ...prev, raisonEchec: val } : prev);
+                            }}
+                          />
+                        </div>
+                      )}
+
+                      {draft.appelAbouti && (
+                        <>
+                      <section className={styles.modalSection} aria-labelledby="short-sec-culte">
+                        <div className={styles.modalSectionHeader}>
+                          <h3 id="short-sec-culte">Culte &amp; Présence</h3>
+                        </div>
+                        <div className={styles.drawerBody}>
+                          <div className={styles.toggleGrid}>
+                            <ToggleRow label="Prévoit de revenir au culte" checked={draft.prevuRevenir} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("prevuRevenir")} />
+                            <ToggleRow label="Est déjà revenu(e)" checked={draft.estRevenuCulte} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("estRevenuCulte")} />
+                            <ToggleRow label="Groupe WhatsApp" checked={draft.groupeWhatsapp} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("groupeWhatsapp")} />
+                            <ToggleRow label={chosenLocalChurchQuestion} checked={draft.choisiNotreEglise} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("choisiNotreEglise")} />
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className={styles.modalSection} aria-labelledby="short-sec-parcours">
+                        <div className={styles.modalSectionHeader}>
+                          <h3 id="short-sec-parcours">Intégration &amp; Parcours</h3>
+                        </div>
+                        <div className={styles.drawerBody}>
+                          <div className={styles.conditionalStack}>
+                            <div className={styles.conditionalBlock}>
+                              <ToggleRow
+                                label="Intérêt pour le PCNC"
+                                checked={draft.interetFormation}
+                                disabled={isSavingModal}
+                                onToggle={() => {
+                                  setModalError("");
+                                  setDraft(prev => {
+                                    if (!prev) return prev;
+                                    const nextVal = !prev.interetFormation;
+                                    return { ...prev, interetFormation: nextVal, pcnc: nextVal ? prev.pcnc : false };
+                                  });
+                                }}
+                              />
+                              {(draft.interetFormation || draft.pcnc) && (
+                                <div className={styles.conditionalChild}>
+                                  <ToggleRow
+                                    label="Enregistré pour la prochaine session"
+                                    checked={draft.pcnc}
+                                    disabled={isSavingModal}
+                                    onToggle={() => toggleDraftBoolean("pcnc")}
+                                  />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className={styles.conditionalBlock}>
+                              <ToggleRow
+                                label="Intérêt Cellule (CDM)"
+                                checked={draft.interetCDM}
+                                disabled={isSavingModal}
+                                onToggle={() => {
+                                  setModalError("");
+                                  setDraft(prev => {
+                                    if (!prev) return prev;
+                                    const nextVal = !prev.interetCDM;
+                                    return {
+                                      ...prev,
+                                      interetCDM: nextVal,
+                                      integreCDM: nextVal ? prev.integreCDM : false,
+                                      cdmHostFirstName: nextVal ? prev.cdmHostFirstName : "",
+                                    };
+                                  });
+                                }}
+                              />
+                              {(draft.interetCDM || draft.integreCDM) && (
+                                <div className={styles.conditionalChild}>
+                                  <ToggleRow
+                                    label="A intégré une CDM"
+                                    checked={draft.integreCDM}
+                                    disabled={isSavingModal}
+                                    onToggle={() => toggleDraftBoolean("integreCDM")}
+                                  />
+                                  {draft.integreCDM && (
+                                    <div className={styles.inlinePrompt}>
+                                      <label htmlFor="modal-short-cdm-host">Nom du pilote *</label>
+                                      <input
+                                        id="modal-short-cdm-host"
+                                        type="text"
+                                        disabled={isSavingModal}
+                                        value={draft.cdmHostFirstName || ""}
+                                        onChange={e => {
+                                          const val = e.target.value;
+                                          setModalError("");
+                                          setDraft(prev => prev ? { ...prev, cdmHostFirstName: val } : prev);
+                                        }}
+                                        placeholder="Nom du pilote de la cellule"
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <ToggleRow label="Inscrit 12 Piliers" checked={draft.piliers1} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("piliers1")} />
+
+                            <div className={styles.familyField}>
+                              <span className={styles.familyFieldLabel}>Famille de disciples rattachée</span>
+                              <CustomSelect
+                                value={hasFamily ? draft.familleDisciple : "AUCUNE"}
+                                onChange={val => {
+                                  const normalized = val || "AUCUNE";
+                                  setDraft(prev => prev ? {
+                                    ...prev,
+                                    familleDisciple: normalized,
+                                    dansFamilleDisciple: normalized.toUpperCase() !== "AUCUNE",
+                                  } : prev);
+                                }}
+                                disabled={isSavingModal}
+                                options={[
+                                  { value: "AUCUNE", label: "Aucune famille rattachée" },
+                                  ...families.map(f => ({ value: f, label: f })),
+                                ]}
+                                ariaLabel={`Famille de disciples de ${fullName}`}
+                                searchable={families.length >= 8}
+                                style={{ width: "100%" }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className={styles.modalSection} aria-labelledby="short-sec-pastoral">
+                        <div className={styles.modalSectionHeader}>
+                          <h3 id="short-sec-pastoral">Accompagnement Pastoral</h3>
+                        </div>
+                        <div className={styles.drawerBody}>
+                          <div className={styles.toggleGrid}>
+                            <ToggleRow
+                              label="Souhait de suivi"
+                              checked={draft.souhaitSuivi}
+                              disabled={isSavingModal}
+                              onToggle={() => {
+                                setDraft(prev => {
+                                  if (!prev) return prev;
+                                  const next = !prev.souhaitSuivi;
+                                  return { ...prev, souhaitSuivi: next, ...(next ? { souhaiteEtreContacte: true } : {}) };
+                                });
+                              }}
+                            />
+                            <ToggleRow
+                              label="Ne souhaite plus être contacté"
+                              checked={draft.souhaiteEtreContacte === false}
+                              disabled={isSavingModal}
+                              onToggle={() => {
+                                setDraft(prev => {
+                                  if (!prev) return prev;
+                                  const optOut = prev.souhaiteEtreContacte !== false;
+                                  return { ...prev, souhaiteEtreContacte: !optOut, ...(optOut ? { souhaitSuivi: false } : {}) };
+                                });
+                              }}
+                            />
+                            <ToggleRow label="RDV Pastoral demandé" checked={draft.rdvPastoral} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("rdvPastoral")} />
+                            <ToggleRow label="Visite à domicile" checked={draft.visiteDomicile} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("visiteDomicile")} />
+                            <ToggleRow label="Fiche APS" checked={Boolean(draft.aps)} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("aps")} />
+                          </div>
+                        </div>
+                      </section>
+
+                      <div className={styles.textField}>
+                        <label htmlFor="modal-notes">Note de premier échange</label>
+                        <textarea
+                          id="modal-notes"
+                          className={styles.textarea}
+                          disabled={isSavingModal}
+                          placeholder="Ex : Échange chaleureux, prochaine étape, sujet de prière…"
+                          value={draft.commentaireSuivi || ""}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setDraft(prev => prev ? { ...prev, commentaireSuivi: val } : prev);
+                          }}
+                        />
+                      </div>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                  <div className={styles.moreDetails} hidden={showRetireBox}>
+                  {/* Anchor block: Local Church choice + Disciple Family */}
+                  <div className={styles.keyBlock} data-readonly={closed ? "true" : "false"}>
+                    <button
+                      type="button"
+                      className={styles.localChurchToggle}
+                      data-checked={draft.choisiNotreEglise ? "true" : "false"}
+                      aria-pressed={draft.choisiNotreEglise}
+                      disabled={closed}
+                      onClick={() => toggleDraftBoolean("choisiNotreEglise")}
+                    >
+                      <span className={styles.localChurchCopy}>
+                        <strong>{chosenLocalChurchQuestion}</strong>
+                        <small>Pris en compte dans la fidélisation lors de l’enregistrement.</small>
+                      </span>
+                      <span className={styles.checkBox} aria-hidden="true">
+                        {draft.choisiNotreEglise && <Check size={13} strokeWidth={2.8} />}
+                      </span>
+                    </button>
+
+                    <div className={styles.familyField}>
+                      <span className={styles.familyFieldLabel}>Famille de disciples rattachée</span>
+                      <CustomSelect
+                        value={hasFamily ? draft.familleDisciple : "AUCUNE"}
+                        onChange={val => {
+                          const normalized = val || "AUCUNE";
+                          setDraft(prev => prev ? {
+                            ...prev,
+                            familleDisciple: normalized,
+                            dansFamilleDisciple: normalized.toUpperCase() !== "AUCUNE",
+                          } : prev);
+                        }}
+                        disabled={closed}
+                        options={[
+                          { value: "AUCUNE", label: "Aucune famille rattachée" },
+                          ...families.map(f => ({ value: f, label: f })),
+                        ]}
+                        ariaLabel={`Famille de disciples de ${fullName}`}
+                        searchable={families.length >= 8}
+                        style={{ width: "100%" }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Section 1: Suivi et accompagnement */}
+                  <section className={styles.modalSection} data-readonly={closed ? "true" : "false"} aria-labelledby="modal-sec-suivi">
+                    <div className={styles.modalSectionHeader}>
+                      <h3 id="modal-sec-suivi">Suivi et accompagnement</h3>
+                      <small>Premier contact, culte et intégration</small>
+                    </div>
+                    <div className={styles.drawerBody}>
+                      <div className={styles.groupColumns}>
+                        <div className={styles.groupSection}>
+                          <h4 className={styles.groupHeading}>Premier contact</h4>
+                          {closed && <ToggleRow label="Appel abouti" checked={draft.appelAbouti} disabled onToggle={() => {}} />}
+                          {!draft.appelAbouti && (
+                            <>
+                              <ToggleRow label="Ne décroche pas suite à plusieurs relances" checked={draft.neDecrochePas} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("neDecrochePas")} />
+                              <ToggleRow label="Faux numéro / Erroné" checked={draft.fauxNumero} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("fauxNumero")} />
+                            </>
+                          )}
+                          <ToggleRow label="Souhait suivi" checked={draft.souhaitSuivi} disabled={closed || isSavingModal} onToggle={() => {
+                            setDraft(prev => {
+                              if (!prev) return prev;
+                              const next = !prev.souhaitSuivi;
+                              return { ...prev, souhaitSuivi: next, ...(next ? { souhaiteEtreContacte: true } : {}) };
+                            });
+                          }} />
+                          {draft.appelAbouti && (
+                            <ToggleRow
+                              label="Ne souhaite plus être contacté"
+                              checked={draft.souhaiteEtreContacte === false}
+                              disabled={closed || isSavingModal}
+                              onToggle={() => {
+                                setDraft(prev => {
+                                  if (!prev) return prev;
+                                  const optOut = prev.souhaiteEtreContacte !== false;
+                                  return { ...prev, souhaiteEtreContacte: !optOut, ...(optOut ? { souhaitSuivi: false } : {}) };
+                                });
+                              }}
+                            />
+                          )}
+
+                          {!draft.appelAbouti && (
+                            <div className={styles.textField}>
+                              <label htmlFor="modal-raison-echec">Raison de l’échec d’appel</label>
+                              <textarea
+                                id="modal-raison-echec"
+                                className={styles.textarea}
+                                style={{ minHeight: 62 }}
+                                disabled={closed || isSavingModal}
+                                placeholder="Ex. répondeur, numéro injoignable, rappel demandé…"
+                                value={draft.raisonEchec || ""}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  setDraft(prev => prev ? { ...prev, raisonEchec: val } : prev);
+                                }}
+                              />
+                            </div>
+                          )}
+
+                          <ToggleRow label="Groupe WhatsApp" checked={draft.groupeWhatsapp} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("groupeWhatsapp")} />
+                          <ToggleRow label="Prévu de revenir" checked={draft.prevuRevenir} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("prevuRevenir")} />
+                          <ToggleRow label="Revenu au culte" checked={draft.estRevenuCulte} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("estRevenuCulte")} />
+                        </div>
+
+                        <div className={styles.groupSection}>
+                          <h4 className={styles.groupHeading}>Intégration & C.D.M</h4>
+                          <ToggleRow label="Intérêt pour le PCNC" checked={draft.interetFormation} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("interetFormation")} />
+                          {(draft.interetFormation || draft.pcnc) && (
+                            <div className={styles.conditionalChild}>
+                              <ToggleRow label="Enregistré pour la prochaine session" checked={draft.pcnc} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("pcnc")} />
+                            </div>
+                          )}
+                          <ToggleRow label="Sujet Prière / Partage" checked={draft.prierePartage} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("prierePartage")} />
+                          <ToggleRow label="Intérêt C.D.M" checked={draft.interetCDM} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("interetCDM")} />
+                          {(draft.interetCDM || draft.integreCDM) && (
+                            <div className={styles.conditionalChild}>
+                              <ToggleRow label="A intégré une CDM" checked={draft.integreCDM} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("integreCDM")} />
+                              {draft.integreCDM && (
+                                <div className={styles.inlinePrompt}>
+                                  <label htmlFor="modal-cdm-host">Nom du pilote *</label>
+                                  <input
+                                    id="modal-cdm-host"
+                                    type="text"
+                                    disabled={closed || isSavingModal}
+                                    value={draft.cdmHostFirstName || ""}
+                                    onChange={e => {
+                                      const val = e.target.value;
+                                      setModalError("");
+                                      setDraft(prev => prev ? { ...prev, cdmHostFirstName: val } : prev);
+                                    }}
+                                    placeholder="Nom du pilote de la cellule"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {!draft.baptemeEau && (
+                            <ToggleRow label="Intérêt Baptême" checked={draft.interetBapteme} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("interetBapteme")} />
+                          )}
+                          <ToggleRow label="RDV pastoral" checked={draft.rdvPastoral} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("rdvPastoral")} />
+                          <ToggleRow label="Visite à domicile" checked={draft.visiteDomicile} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("visiteDomicile")} />
+                          <ToggleRow label="Cocktail de bienvenue" checked={draft.cocktailBienvenue} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("cocktailBienvenue")} />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Parcours et commentaires */}
+                  <section className={styles.modalSection} data-readonly={closed ? "true" : "false"} aria-labelledby="modal-sec-parcours">
+                    <div className={styles.modalSectionHeader}>
+                      <h3 id="modal-sec-parcours">Parcours et commentaires</h3>
+                      <small>PCNC, 12 Piliers, service S.T.A.R et notes d’accompagnement</small>
+                    </div>
+                    <div className={styles.drawerBody}>
+                      <div className={styles.groupSection} style={{ paddingTop: 12 }}>
+                        <h4 className={styles.groupHeading}>PCNC & engagement spirituel</h4>
+                        <div className={styles.toggleGrid}>
+                          <ToggleRow label="PCNC 001" checked={draft.pcnc} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("pcnc")} />
+                          <ToggleRow label="PCNC 101" checked={draft.p101} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("p101")} />
+                          <ToggleRow label="PCNC 201" checked={draft.p201} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("p201")} />
+                          <ToggleRow label="PCNC 301" checked={draft.p301} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("p301")} />
+                          <ToggleRow label="PCNC Terminé" checked={draft.terminePCNC} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("terminePCNC")} />
+                          <ToggleRow label="Baptême par immersion" checked={draft.baptemeEau} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("baptemeEau")} />
+                          <ToggleRow label="Veut servir" checked={draft.veutServir} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("veutServir")} />
+                          <ToggleRow label="Devenu S.T.A.R" checked={draft.devenuStar} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("devenuStar")} />
+                        </div>
+                        {draft.devenuStar && (
+                          <div className={styles.inlinePrompt}>
+                            <label htmlFor="modal-star-dept">Département de service S.T.A.R *</label>
+                            <input
+                              id="modal-star-dept"
+                              type="text"
+                              disabled={closed || isSavingModal}
+                              value={draft.departementStar || ""}
+                              onChange={e => {
+                                const val = e.target.value.toLocaleUpperCase("fr-BE");
+                                setModalError("");
+                                setDraft(prev => prev ? { ...prev, departementStar: val } : prev);
+                              }}
+                              placeholder="Nom du département"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className={styles.groupSection}>
+                        <h4 className={styles.groupHeading}>12 Piliers (4 séances)</h4>
+                        <div className={styles.toggleGrid}>
+                          <ToggleRow label="Séance 1" checked={draft.piliers1} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("piliers1")} />
+                          <ToggleRow label="Séance 2" checked={draft.piliers2} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("piliers2")} />
+                          <ToggleRow label="Séance 3" checked={draft.piliers3} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("piliers3")} />
+                          <ToggleRow label="Séance 4" checked={draft.piliers4} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("piliers4")} />
+                          <ToggleRow label="12 Piliers Terminé" checked={draft.termine12Piliers} disabled={closed || isSavingModal} onToggle={() => toggleDraftBoolean("termine12Piliers")} />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Secondary closure block */}
+                  {!closed && (
+                    <div className={styles.closureBlock}>
+                      <span className={styles.closureLabel}>Clôture du dossier</span>
+                      <div className={styles.closureActions}>
+                        <button
+                          type="button"
+                          className={`${styles.secondaryBtn} ${styles.completeBtn}`}
+                          disabled={isSavingModal}
+                          onClick={() => void handleSaveModal("complete_followup")}
+                        >
+                          <CheckCircle2 size={14} aria-hidden="true" /> Terminer le suivi
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  </div>
+                  )}
+                </div>
+
+                <footer className={styles.modalFooter}>
+                  <div className={styles.modalFooterInfo} aria-live="polite">
+                    {modalError ? (
+                      <span className={styles.saveStatusErr}>{modalError}</span>
+                    ) : showRetireBox ? (
+                      <span className={styles.saveStatus}>{retireMotif ? "Le compte rendu sera enregistré avec le motif." : "Choisissez un motif pour confirmer."}</span>
+                    ) : !closed && modalDiff.hasChanges && modalPreview && (modalPreview.stageChanged || modalPreview.becomesFidelized) ? (
+                      <span className={styles.modalPreviewHint}>
+                        À l’enregistrement
+                        {modalPreview.stageChanged ? ` → ${modalPreview.nextStageLabel}` : ""}
+                        {modalPreview.becomesFidelized ? " · Fidélisé" : ""}
+                      </span>
+                    ) : !closed && modalDiff.hasChanges ? (
+                      <span className={styles.saveStatus}>Modifications non enregistrées</span>
+                    ) : (
+                      <span className={styles.saveStatus}>Aucune modification en attente</span>
+                    )}
+                  </div>
+
+                  <div className={styles.modalFooterActions}>
+                    {showRetireBox ? (
+                      <>
+                        <button type="button" className={styles.secondaryBtn} disabled={isSavingModal} onClick={() => {
+                          setShowRetireBox(false);
+                          setModalError("");
+                        }}>Annuler</button>
+                        <button type="button" className={`${styles.secondaryBtn} ${styles.dangerBtn}`} disabled={isSavingModal || !retireMotif} onClick={() => void handleSaveModal("retire")}>
+                          <UserMinus size={14} aria-hidden="true" /> Confirmer sans suite
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {nextTask ? (
+                          <button type="button" className={styles.secondaryBtn} disabled={isSavingModal} onClick={() => void handleSaveModal("save")}>Enregistrer</button>
+                        ) : (
+                          <button type="button" className={styles.secondaryBtn} onClick={closeEditModal} disabled={isSavingModal}>
+                            {closed ? "Fermer" : "Annuler"}
+                          </button>
+                        )}
+                        {!closed && (
+                          <button
+                            type="button"
+                            className={styles.modalSaveBtn}
+                            disabled={isSavingModal || !modalDiff.hasChanges}
+                            onClick={() => void handleSaveModal("save", nextTask)}
+                          >
+                            <Check size={15} aria-hidden="true" />
+                            {isSavingModal ? "Enregistrement…" : nextTask ? "Enregistrer et suivant" : "Enregistrer"}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </footer>
+              </div>
+            </div>
+          );
+        })(),
+        document.body
+      )}
 
       <GuestArrivalDetailsModal
         isOpen={Boolean(arrivalModalGuest)}

@@ -5,11 +5,11 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { 
   Search, Plus, CheckCircle2, XCircle, X,
-  Calendar, CalendarDays, MapPin, Mail, Phone, User as UserIcon,
+  Calendar, CalendarDays, CalendarClock, Check, MapPin, Mail, Phone, User as UserIcon,
   ChevronDown, Loader2, Pencil,
   Eye,
-  ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, Bell, Share2, Copy,
-  Home, RefreshCw, KeyRound, Lock
+  ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, MessageCircle, Bell, Share2, Copy,
+  Home, RefreshCw, KeyRound, Lock, RotateCcw
 } from "lucide-react";
 import { supabase, getFreshAccessToken } from "@/lib/supabase";
 import { 
@@ -40,6 +40,17 @@ import {
   loyaltyWindow,
   stripChosenLocalChurchMarker,
 } from "@/lib/guest-loyalty";
+import {
+  addCalendarDays,
+  clearClosedMetadataTags,
+  defaultRetryDay,
+  followupQueue,
+  formatRetryBadge,
+  dismissRetry,
+  readRetryDay,
+  replaceFollowupNote,
+  setRetryDay,
+} from "@/lib/followup-queue";
 import { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
@@ -60,7 +71,7 @@ import CountryPickerModal from "@/components/ui/CountryPickerModal";
 import CrCallCenterModal from "@/components/experience/CrCallCenterModal";
 import ArrivalDateFilterModal from "@/components/experience/ArrivalDateFilterModal";
 import GuestArrivalDetailsModal from "@/components/experience/GuestArrivalDetailsModal";
-import QualifyGuestModal from "@/components/experience/QualifyGuestModal";
+import QualifyGuestModal, { type RecontactGuestPayload } from "@/components/experience/QualifyGuestModal";
 import RetireGuestModal, { type RetirePayload } from "@/components/experience/RetireGuestModal";
 import TriageListView from "@/components/experience/TriageListView";
 import CounselorCrWhatsAppModal from "@/components/experience/CounselorCrWhatsAppModal";
@@ -76,6 +87,17 @@ import {
   type GuestNotificationTarget
 } from "@/lib/counselor-whatsapp-notifications";
 import { useCounselorWhatsAppReminderLog } from "@/lib/use-counselor-whatsapp-reminder-log";
+
+const formatWhatsAppPhone = (phone?: string): string | null => {
+  if (!phone) return null;
+  let cleaned = phone.replace(/[^\d+]/g, "");
+  if (cleaned.startsWith("+")) cleaned = cleaned.slice(1);
+  else if (cleaned.startsWith("00")) cleaned = cleaned.slice(2);
+  else if (cleaned.startsWith("0") && cleaned.length >= 9 && cleaned.length <= 10) {
+    cleaned = `32${cleaned.slice(1)}`;
+  }
+  return cleaned.length >= 8 ? cleaned : null;
+};
 
 const formatDisplayDate = (d?: string) => {
   if (!d) return "—";
@@ -218,6 +240,7 @@ interface Guest {
   retirePar?: string;
   retireAt?: string;
   suiviTermine?: boolean;
+  retryOn?: string | null;
 }
 
 const MOCK_RESPONSIBLES = ["Non assigné"];
@@ -228,6 +251,13 @@ function mapDbGuestToGuest(g: any): Guest {
   const motifRetrait = g.motif_retrait || g.commentaire_suivi?.match(/\[MOTIF_RETRAIT:\s*([^\]]+)\]/i)?.[1]?.trim() || g.raison_echec || "";
   const hadPastFollowup = rawStatut === 'sans_suite' || rawStatut === 'conserve' || Boolean(g.appel_abouti) || Boolean(g.statut_affectation && g.statut_affectation !== 'a_affecter');
   const isFreshUnassigned = !isAssigned && !hadPastFollowup;
+  const normalizedStatut = (() => {
+    if (rawStatut === 'sans_suite') return 'sans_suite';
+    if (rawStatut === 'conserve' || (isAssigned && !isFreshUnassigned && Boolean(g.appel_abouti))) return 'conserve';
+    if (isAssigned) return 'en_attente_contact';
+    return 'a_affecter';
+  })() as 'a_affecter' | 'en_attente_contact' | 'conserve' | 'sans_suite';
+  const rawCommentStr = typeof g.commentaire_suivi === "string" ? g.commentaire_suivi : "";
 
   return {
     id: g.id,
@@ -308,20 +338,18 @@ function mapDbGuestToGuest(g: any): Guest {
     souhaiteEtreContacte: g.souhaite_etre_contacte,
     archived: g.archived || false,
     created_by: g.created_by,
-    statutAffectation: (() => {
-      if (rawStatut === 'sans_suite') return 'sans_suite';
-      if (rawStatut === 'conserve' || (isAssigned && !isFreshUnassigned && Boolean(g.appel_abouti))) return 'conserve';
-      if (isAssigned) return 'en_attente_contact';
-      return 'a_affecter';
-    })() as 'a_affecter' | 'en_attente_contact' | 'conserve' | 'sans_suite',
+    statutAffectation: normalizedStatut,
     motifRetrait,
     retirePar: g.retire_par || (g.commentaire_suivi?.match(/\[RETIRE_PAR:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
     retireAt: g.retire_at || (g.commentaire_suivi?.match(/\[RETIRE_AT:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
-    suiviTermine: motifRetrait === "suivi_termine"
+    suiviTermine: motifRetrait === "suivi_termine",
+    retryOn: normalizedStatut === "sans_suite" || isFreshUnassigned
+      ? null
+      : readRetryDay(rawCommentStr, normalizedStatut === "conserve")
   };
 }
 
-export type ViewTab = 'unassigned' | 'my_assignments' | 'my_souls' | 'all_souls' | 'assignments' | 'reminders' | 'completed' | 'retired' | 'stats';
+export type ViewTab = 'unassigned' | 'my_assignments' | 'my_retries' | 'my_souls' | 'my_closed' | 'my_fidelized' | 'all_souls' | 'assignments' | 'reminders' | 'completed' | 'retired' | 'stats';
 
 function AffectationPage() {
   const { notify, confirm } = useFeedback();
@@ -398,7 +426,10 @@ function AffectationPage() {
   const viewTitle: Record<ViewTab, string> = {
     unassigned: "À affecter",
     my_assignments: "À contacter",
-    my_souls: "Mes âmes",
+    my_retries: "À recontacter",
+    my_souls: "En suivi",
+    my_closed: "Terminés",
+    my_fidelized: "Mes fidélisés",
     all_souls: "Suivi de l’équipe",
     assignments: assignmentSection === "history" ? "Historique des affectations" : "Partager les affectations",
     reminders: "Relances WhatsApp",
@@ -968,6 +999,81 @@ function AffectationPage() {
   const [selectedBergerieId, setSelectedBergerieId] = useState<string>("");
   const [isTransferring, setIsTransferring] = useState(false);
 
+  const activeEnSuiviGuest = useMemo(
+    () => (isMySouls && expandedId ? guests.find(g => g.id === expandedId) || null : null),
+    [isMySouls, expandedId, guests]
+  );
+  const pendingFollowupNoteRef = useRef<{ guestId: string; note: string; rawComment: string } | null>(null);
+
+  const persistFollowupNote = useCallback(async (guestId: string, rawBase: string, value: string) => {
+    const trimmed = value.trim();
+    const fullComment = replaceFollowupNote(rawBase || "", trimmed);
+    if (pendingFollowupNoteRef.current?.guestId === guestId) {
+      pendingFollowupNoteRef.current = null;
+    }
+    setGuests(prev => prev.map(g => g.id === guestId ? { ...g, commentaireSuivi: trimmed, rawCommentaireSuivi: fullComment } : g));
+    const actionRes = await updateGuestRecordAction({
+      guestId,
+      churchId: churchId || undefined,
+      updates: { commentaire_suivi: fullComment }
+    });
+    if (!actionRes.success) {
+      await supabase.from("invites").update({ commentaire_suivi: fullComment }).eq("id", guestId);
+    }
+  }, [churchId]);
+
+  const closeEnSuiviModal = useCallback(() => {
+    const pending = pendingFollowupNoteRef.current;
+    if (pending) {
+      void persistFollowupNote(pending.guestId, pending.rawComment, pending.note);
+    }
+    setCdmHostPromptGuestId(null);
+    setCdmHostFirstNameDraft("");
+    setCdmHostError("");
+    setStarDepartmentPromptGuestId(null);
+    setStarDepartmentDraft("");
+    setStarDepartmentError("");
+    setExpandedId(null);
+  }, [persistFollowupNote]);
+
+  useEffect(() => {
+    if (!activeEnSuiviGuest) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (
+        selectedArrivalGuest ||
+        cellReferralGuest ||
+        isCrWhatsAppOpen ||
+        isAddModalOpen ||
+        counselorWhatsAppState.isOpen ||
+        isTransferModalOpen ||
+        qualifyingGuest ||
+        retiringGuest
+      ) {
+        return;
+      }
+      closeEnSuiviModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [
+    activeEnSuiviGuest,
+    selectedArrivalGuest,
+    cellReferralGuest,
+    isCrWhatsAppOpen,
+    isAddModalOpen,
+    counselorWhatsAppState.isOpen,
+    isTransferModalOpen,
+    qualifyingGuest,
+    retiringGuest,
+    closeEnSuiviModal,
+  ]);
+
   const availableFamilies = useMemo(() => {
     const list: string[] = [...DEFAULT_DISCIPLE_FAMILIES];
     activeBergeries.forEach(b => {
@@ -1382,7 +1488,7 @@ function AffectationPage() {
     }
     const finalAppelAbouti = typeof payload.appelAbouti === "boolean"
       ? payload.appelAbouti
-      : !["ne_decroche_pas", "faux_numero", "pas_de_numero"].includes(payload.motif) && ["autre_eglise", "pas_interesse", "demenagement"].includes(payload.motif);
+      : !["ne_decroche_pas", "faux_numero", "numero_errone", "pas_de_numero"].includes(payload.motif) && ["autre_eglise", "pas_interesse", "demenagement"].includes(payload.motif);
 
     const result = await retireGuestAction({
       churchId,
@@ -1406,15 +1512,17 @@ function AffectationPage() {
       ...current,
       statutAffectation: "sans_suite",
       motifRetrait: payload.motif,
+      retryOn: null,
       retirePar: userId || undefined,
       retireAt: new Date().toISOString(),
       commentaireSuivi: payload.commentaire || current.commentaireSuivi,
       appelAbouti: finalAppelAbouti,
-      fauxNumero: payload.motif === "faux_numero",
+      fauxNumero: payload.motif === "faux_numero" || payload.motif === "numero_errone",
       neDecrochePas: payload.motif === "ne_decroche_pas",
       localChurch: payload.motif === "autre_eglise" ? true : current.localChurch,
       autreEglise: payload.autreEglise || current.autreEglise,
     } : current));
+    setExpandedId(prev => prev === guest.id ? null : prev);
     return true;
   };
 
@@ -1545,7 +1653,9 @@ function AffectationPage() {
     const guest = guests.find(g => g.id === guestId);
     if (!guest) return;
 
-    const newValue = !guest[field];
+    const newValue = field === "souhaiteEtreContacte"
+      ? guest.souhaiteEtreContacte === false
+      : !guest[field];
     if (field === "integreCDM" && newValue) {
       setCdmHostPromptGuestId(guestId);
       setCdmHostFirstNameDraft(guest.cdmHostFirstName || "");
@@ -1571,6 +1681,20 @@ function AffectationPage() {
     const extraUpdates: Partial<Guest> = {};
     const dbExtraUpdates: Record<string, any> = {};
 
+    if (field === "souhaiteEtreContacte" && !newValue) {
+      extraUpdates.souhaitSuivi = false;
+      dbExtraUpdates.souhait_suivi = false;
+    }
+    if (field === "souhaitSuivi" && newValue) {
+      extraUpdates.souhaiteEtreContacte = true;
+      dbExtraUpdates.souhaite_etre_contacte = true;
+    }
+    if (field === "choisiNotreEglise") {
+      const curRaw = stripChosenLocalChurchMarker(guest.rawCommentaireSuivi || guest.commentaireSuivi || "");
+      const nextRaw = newValue ? `${CHOSEN_LOCAL_CHURCH_TAG} ${curRaw}`.trim() : curRaw;
+      extraUpdates.rawCommentaireSuivi = nextRaw;
+      dbExtraUpdates.commentaire_suivi = nextRaw;
+    }
     if (field === "fauxNumero") {
       extraUpdates.appelAbouti = false;
       dbExtraUpdates.appel_abouti = false;
@@ -1594,16 +1718,17 @@ function AffectationPage() {
     if (field === "appelAbouti" && newValue) {
       extraUpdates.fauxNumero = false;
       extraUpdates.neDecrochePas = false;
+      extraUpdates.retryOn = null;
       dbExtraUpdates.faux_numero = false;
       dbExtraUpdates.ne_decroche_pas = false;
       if (guest.statutAffectation !== "conserve") {
         extraUpdates.statutAffectation = "conserve";
         dbExtraUpdates.statut_affectation = "conserve";
       }
-      const cur = guest.commentaireSuivi || "";
-      const cleaned = cur.replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]/g, "").trim();
-      extraUpdates.commentaireSuivi = cleaned;
-      dbExtraUpdates.commentaire_suivi = cleaned;
+      const curRaw = guest.rawCommentaireSuivi || guest.commentaireSuivi || "";
+      const cleanedRaw = setRetryDay(curRaw.replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]/gi, "").trim(), null);
+      extraUpdates.rawCommentaireSuivi = cleanedRaw;
+      dbExtraUpdates.commentaire_suivi = cleanedRaw;
     }
 
     setGuests(prev => prev.map(g => g.id === guestId ? {
@@ -1633,6 +1758,7 @@ function AffectationPage() {
       piliers4: "piliers_4",
       termine12Piliers: "termine_12_piliers",
       souhaitSuivi: "souhait_suivi",
+      souhaiteEtreContacte: "souhaite_etre_contacte",
       rdvPastoral: "rdv_pastoral",
       neDecrochePas: "ne_decroche_pas",
       fauxNumero: "faux_numero",
@@ -1653,10 +1779,6 @@ function AffectationPage() {
     };
     const dbField = dbFieldMap[field as string] || field;
     const updateObj: Record<string, any> = { [dbField]: newValue, ...dbExtraUpdates };
-    if (field === "choisiNotreEglise") {
-      const curRaw = stripChosenLocalChurchMarker(guest.rawCommentaireSuivi || guest.commentaireSuivi || "");
-      dbExtraUpdates.commentaire_suivi = newValue ? `${CHOSEN_LOCAL_CHURCH_TAG} ${curRaw}`.trim() : curRaw;
-    }
     if (field === "dansFamilleDisciple" && !newValue) {
       updateObj.famille_disciple = "AUCUNE";
       updateObj.bergerie_id = null;
@@ -1901,12 +2023,89 @@ function AffectationPage() {
           statutAffectation: 'sans_suite',
           motifRetrait: 'suivi_termine',
           suiviTermine: true,
+          retryOn: null,
           retirePar: userId || undefined,
           retireAt: new Date().toISOString()
         };
       }));
+      setExpandedId(prev => prev === guestId ? null : prev);
     } else {
       notify("Erreur lors du retrait : " + res.error);
+    }
+  };
+
+  const handleLogFailedAttempt = async (guest: Guest, customRetryDay?: string) => {
+    const targetDay = customRetryDay || defaultRetryDay(loyaltyToday());
+    const nextRaw = setRetryDay(guest.rawCommentaireSuivi || guest.commentaireSuivi || "", targetDay, new Date());
+    setGuests(prev => prev.map(g => g.id === guest.id ? {
+      ...g,
+      retryOn: targetDay,
+      rawCommentaireSuivi: nextRaw,
+      lastCallAttemptAt: new Date().toISOString(),
+    } : g));
+    const actionRes = await updateGuestRecordAction({
+      guestId: guest.id,
+      churchId: churchId || undefined,
+      updates: { commentaire_suivi: nextRaw }
+    });
+    if (!actionRes.success) {
+      await supabase.from("invites").update({ commentaire_suivi: nextRaw }).eq("id", guest.id);
+    }
+    notify(`${guest.firstName} placé(e) dans « À recontacter » (rappel le ${formatDisplayDate(targetDay)}).`);
+  };
+
+  const handleScheduleRetry = async (guest: Guest, retryDay: string | null) => {
+    const raw = guest.rawCommentaireSuivi || guest.commentaireSuivi || "";
+    const nextRaw = retryDay ? setRetryDay(raw, retryDay) : dismissRetry(raw);
+    setGuests(prev => prev.map(g => g.id === guest.id ? {
+      ...g,
+      retryOn: retryDay,
+      rawCommentaireSuivi: nextRaw,
+    } : g));
+    const actionRes = await updateGuestRecordAction({
+      guestId: guest.id,
+      churchId: churchId || undefined,
+      updates: { commentaire_suivi: nextRaw }
+    });
+    if (!actionRes.success) {
+      await supabase.from("invites").update({ commentaire_suivi: nextRaw }).eq("id", guest.id);
+    }
+    notify(retryDay ? `Rappel programmé le ${formatDisplayDate(retryDay)}.` : `Rappel marqué comme fait pour ${guest.firstName}.`);
+  };
+
+  const handleReopenGuest = async (guest: Guest) => {
+    const nextStatut: Guest["statutAffectation"] = guest.appelAbouti ? "conserve" : "en_attente_contact";
+    const cleanedRaw = clearClosedMetadataTags(setRetryDay(guest.rawCommentaireSuivi || guest.commentaireSuivi || "", null));
+    setGuests(prev => prev.map(g => g.id === guest.id ? {
+      ...g,
+      statutAffectation: nextStatut,
+      motifRetrait: "",
+      suiviTermine: false,
+      retryOn: null,
+      retirePar: "",
+      retireAt: "",
+      rawCommentaireSuivi: cleanedRaw,
+    } : g));
+    const payload: Record<string, any> = {
+      statut_affectation: nextStatut,
+      motif_retrait: null,
+      retire_at: null,
+      commentaire_suivi: cleanedRaw,
+    };
+    const actionRes = await updateGuestRecordAction({
+      guestId: guest.id,
+      churchId: churchId || undefined,
+      updates: payload,
+    });
+    if (!actionRes.success) {
+      const { error } = await supabase.from("invites").update(payload).eq("id", guest.id);
+      if (error) {
+        await supabase.from("invites").update({ statut_affectation: nextStatut, commentaire_suivi: cleanedRaw }).eq("id", guest.id);
+      }
+    }
+    notify(`Suivi de ${guest.firstName} réactivé.`);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId: guest.id } }));
     }
   };
 
@@ -2185,19 +2384,50 @@ function AffectationPage() {
       .sort(compareGuestsByArrivalDesc);
   }, [guests]);
 
-  // 2. My pending assignments (Mes affectations) - strictly disjoint from "Mes âmes" (appelAbouti === true)
+  // 2. Counselor's 4 strictly disjoint (MECE) queues — identical to /s portal
+  const isAssignedToMe = useCallback((g: Guest) => {
+    return g.assigned_to === userId || (!g.assigned_to && Boolean(userName) && g.responsible === userName);
+  }, [userId, userName]);
+
+  const toQueueInput = (g: Guest) => ({
+    statutAffectation: g.statutAffectation,
+    motifRetrait: g.motifRetrait,
+    suiviTermine: g.suiviTermine,
+    appelAbouti: Boolean(g.appelAbouti),
+    retryOn: g.retryOn ?? null,
+    neDecrochePas: Boolean(g.neDecrochePas),
+    fauxNumero: Boolean(g.fauxNumero),
+    raisonEchec: g.raisonEchec || "",
+  });
+
   const myPendingGuests = useMemo(() => {
     return guests
-      .filter(g => {
-        if (g.archived) return false;
-        const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
-        if (!isAssignedToMe) return false;
-        if (g.statutAffectation === 'sans_suite') return false;
-        if (g.statutAffectation === 'conserve') return false;
-        return !g.appelAbouti;
-      })
+      .filter(g => !g.archived && isAssignedToMe(g) && followupQueue(toQueueInput(g), today) === "pending")
       .sort(compareGuestsByArrivalDesc);
-  }, [guests, userId, userName]);
+  }, [guests, isAssignedToMe, today]);
+
+  const myRetryGuests = useMemo(() => {
+    return guests
+      .filter(g => !g.archived && isAssignedToMe(g) && followupQueue(toQueueInput(g), today) === "retry")
+      .sort((a, b) => {
+        const ra = a.retryOn || "9999-99-99";
+        const rb = b.retryOn || "9999-99-99";
+        if (ra !== rb) return ra.localeCompare(rb);
+        return compareGuestsByArrivalDesc(a, b);
+      });
+  }, [guests, isAssignedToMe, today]);
+
+  const myClosedGuests = useMemo(() => {
+    return guests
+      .filter(g => !g.archived && isAssignedToMe(g) && followupQueue(toQueueInput(g), today) === "completed")
+      .sort(compareGuestsByArrivalDesc);
+  }, [guests, isAssignedToMe, today]);
+
+  const myFidelizedGuests = useMemo(() => {
+    return guests
+      .filter(g => !g.archived && isFidelise(g) && (isAssignedToMe(g) || (g.suiviTermine && g.retirePar === userId)))
+      .sort(compareGuestsByArrivalDesc);
+  }, [guests, isAssignedToMe, isFidelise, userId]);
 
   // 3. Retired guests (Sans suite) - sorted most recent first (descending arrival date)
   const retiredGuests = useMemo(() => {
@@ -2244,14 +2474,19 @@ function AffectationPage() {
           ...g,
           statutAffectation: 'conserve',
           appelAbouti: true,
+          retryOn: null,
           prevuRevenir: Boolean(payload.prevuRevenir),
           estRevenuCulte: Boolean(payload.estRevenuCulte),
           choisiNotreEglise: Boolean(payload.choisiNotreEglise),
           groupeWhatsapp: Boolean(payload.groupeWhatsapp),
           interetFormation: Boolean(payload.interetFormation),
+          pcnc: Boolean(payload.interetFormation && payload.pcnc),
           interetCDM: Boolean(payload.interetCDM),
+          integreCDM: Boolean(payload.interetCDM && payload.integreCDM),
+          cdmHostFirstName: payload.interetCDM && payload.integreCDM ? (payload.cdmHostFirstName || "").trim() : "",
           piliers1: Boolean(payload.piliers1),
-          souhaitSuivi: Boolean(payload.souhaitSuivi),
+          souhaitSuivi: payload.neSouhaitePlusEtreContacte ? false : Boolean(payload.souhaitSuivi),
+          souhaiteEtreContacte: !payload.neSouhaitePlusEtreContacte,
           rdvPastoral: Boolean(payload.rdvPastoral),
           visiteDomicile: Boolean(payload.visiteDomicile),
           aps: Boolean(payload.aps),
@@ -2268,15 +2503,54 @@ function AffectationPage() {
     await executeGuestRetirement(retiringGuest, payload);
   };
 
+  const handleConfirmRecontact = async (payload: RecontactGuestPayload) => {
+    if (!qualifyingGuest || !churchId) return;
+    const guest = qualifyingGuest;
+    const baseRaw = replaceFollowupNote(guest.rawCommentaireSuivi || guest.commentaireSuivi || "", payload.commentaireSuivi);
+    let nextRaw = setRetryDay(baseRaw, payload.retryOn, payload.markAttempt ? new Date() : undefined);
+    nextRaw = nextRaw.replace(/\[RAISON_ECHEC:[^\]]*\]\s*/gi, "").trim();
+    if (payload.raisonEchec) nextRaw = `[RAISON_ECHEC: ${payload.raisonEchec}] ${nextRaw}`.trim();
+
+    const dbUpdates: Record<string, any> = {
+      ne_decroche_pas: Boolean(payload.neDecrochePas),
+      faux_numero: Boolean(payload.fauxNumero),
+      raison_echec: payload.raisonEchec,
+      commentaire_suivi: nextRaw,
+    };
+
+    setGuests(prev => prev.map(g => g.id === guest.id ? {
+      ...g,
+      retryOn: payload.retryOn,
+      neDecrochePas: Boolean(payload.neDecrochePas),
+      fauxNumero: Boolean(payload.fauxNumero),
+      raisonEchec: payload.raisonEchec,
+      commentaireSuivi: payload.commentaireSuivi,
+      rawCommentaireSuivi: nextRaw,
+      lastCallAttemptAt: payload.markAttempt ? new Date().toISOString() : g.lastCallAttemptAt,
+    } : g));
+
+    const actionRes = await updateGuestRecordAction({
+      guestId: guest.id,
+      churchId,
+      updates: dbUpdates,
+    });
+    if (!actionRes.success) {
+      const { error } = await supabase.from("invites").update(dbUpdates).eq("id", guest.id);
+      if (error) {
+        await supabase.from("invites").update({ commentaire_suivi: nextRaw }).eq("id", guest.id);
+      }
+    }
+    notify(`${guest.firstName} placé(e) dans « À recontacter »${payload.retryOn ? ` (${formatDisplayDate(payload.retryOn)})` : ""}.`);
+  };
+
+  const handleConfirmRetireFromCr = async (payload: RetirePayload) => {
+    if (!qualifyingGuest || !churchId) return;
+    await executeGuestRetirement(qualifyingGuest, payload);
+  };
+
   const mySoulsCount = useMemo(() => {
-    return guests.filter(g => {
-      if (g.archived) return false;
-      if (g.statutAffectation === 'sans_suite') return false;
-      const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
-      if (!isAssignedToMe) return false;
-      return g.statutAffectation === 'conserve' || g.appelAbouti;
-    }).length;
-  }, [guests, userId, userName]);
+    return guests.filter(g => !g.archived && isAssignedToMe(g) && followupQueue(toQueueInput(g), today) === "active").length;
+  }, [guests, isAssignedToMe, today]);
 
   const allSoulsCount = useMemo(() => {
     return guests.filter(g => {
@@ -2301,12 +2575,10 @@ function AffectationPage() {
           const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
           if (!isAssignedToMe) return false;
         }
-      // In "Mes âmes" view (strictly the user's personally conserved / followed souls):
+      // In "En suivi" view (strictly the user's active followed souls, excluding due retries):
       } else if (currentView === 'my_souls') {
-        const isAssignedToMe = g.assigned_to === userId || (!g.assigned_to && userName && g.responsible === userName);
-        if (!isAssignedToMe) return false;
-        // Must be conserved or already marked successful
-        if (g.statutAffectation !== 'conserve' && !g.appelAbouti) return false;
+        if (!isAssignedToMe(g)) return false;
+        if (followupQueue(toQueueInput(g), today) !== "active") return false;
       } else if (currentView === 'all_souls') {
         // For leader in "Toutes les âmes": exclude unassigned unless filtered, only show active/conserved or assigned
         if (g.statutAffectation === 'a_affecter' && !g.assigned_to) return false;
@@ -2334,7 +2606,8 @@ function AffectationPage() {
       const matchesLocalChurch = currentView === "reminders" || localChurchFilter === "all" || 
         (localChurchFilter === "yes" && g.localChurch) || 
         (localChurchFilter === "no" && !g.localChurch) ||
-        (localChurchFilter === "chosen" && Boolean(g.choisiNotreEglise));
+        (localChurchFilter === "chosen" && Boolean(g.choisiNotreEglise)) ||
+        (localChurchFilter === "fidelized" && isFidelise(g));
 
       const guestFamily = (g.famille_disciple || "AUCUNE").trim();
       const matchesFamily = currentView === "reminders" || familyFilter === "all" ||
@@ -2623,6 +2896,7 @@ function AffectationPage() {
           searchable={false}
           options={[
             { value: "all", label: "Tous (avec/sans)" },
+            { value: "fidelized", label: "Fidélisés" },
             { value: "chosen", label: chosenLocalChurchShort },
             { value: "no", label: "Sans église à l’arrivée" },
             { value: "yes", label: "Avec église à l’arrivée" }
@@ -2666,13 +2940,17 @@ function AffectationPage() {
   );
 
   const completedQuery = completedSearch.trim().toLocaleLowerCase("fr-BE");
-  const visibleCompleted = completedGuests.filter(guest =>
+  const fidelizedListSource = currentView === "my_fidelized" ? myFidelizedGuests : completedGuests;
+  const visibleCompleted = fidelizedListSource.filter(guest =>
     `${guest.firstName} ${guest.lastName}`.toLocaleLowerCase("fr-BE").includes(completedQuery)
   );
   const personCount = (count: number) => `${count} personne${count === 1 ? "" : "s"}`;
   const viewCounts: Partial<Record<ViewTab, string>> = {
     my_souls: personCount(mySoulsCount),
     my_assignments: personCount(myPendingGuests.length),
+    my_retries: personCount(myRetryGuests.length),
+    my_closed: `${myClosedGuests.length} dossier${myClosedGuests.length === 1 ? "" : "s"}`,
+    my_fidelized: personCount(myFidelizedGuests.length),
     unassigned: personCount(unassignedGuests.length),
     all_souls: selectedCounselorObj
       ? `${personCount(filtered.length)} · ${selectedCounselorObj.display_name}`
@@ -2696,13 +2974,14 @@ function AffectationPage() {
           ? "archive"
           : "mine";
 
+  const myActionableCount = myPendingGuests.length + myRetryGuests.length;
   const drawerTabs: DrawerTabItem[] = [
     {
       id: "mine",
       label: "Mon suivi",
-      count: myPendingGuests.length,
+      count: myActionableCount,
       active: activeDrawer === "mine",
-      onSelect: () => selectView(myPendingGuests.length > 0 ? "my_assignments" : "my_souls"),
+      onSelect: () => selectView(myPendingGuests.length > 0 ? "my_assignments" : myRetryGuests.length > 0 ? "my_retries" : "my_souls"),
     },
     ...(canViewCr
       ? [
@@ -2732,8 +3011,11 @@ function AffectationPage() {
   const subTabs: DrawerTabItem[] =
     activeDrawer === "mine"
       ? [
-          { id: "my_assignments", label: "À contacter", count: myPendingGuests.length, active: currentView === "my_assignments", onSelect: () => selectView("my_assignments") },
-          { id: "my_souls", label: "Mes âmes", count: mySoulsCount, active: currentView === "my_souls", onSelect: () => selectView("my_souls") },
+          { id: "my_assignments", label: "À contacter", dot: "red", count: myPendingGuests.length, showZero: true, active: currentView === "my_assignments", onSelect: () => selectView("my_assignments") },
+          { id: "my_retries", label: "À recontacter", dot: "amber", count: myRetryGuests.length, showZero: true, active: currentView === "my_retries", onSelect: () => selectView("my_retries") },
+          { id: "my_souls", label: "En suivi", dot: "celadon", count: mySoulsCount, showZero: true, active: currentView === "my_souls", onSelect: () => selectView("my_souls") },
+          { id: "my_closed", label: "Terminés", dot: "green", count: myClosedGuests.length, showZero: true, active: currentView === "my_closed", onSelect: () => selectView("my_closed") },
+          { id: "my_fidelized", label: "Fidélisés", accent: "fidelized", dividerBefore: true, count: myFidelizedGuests.length, showZero: true, active: currentView === "my_fidelized", onSelect: () => selectView("my_fidelized") },
         ]
       : activeDrawer === "dispatch"
         ? [
@@ -3427,9 +3709,11 @@ function AffectationPage() {
           followup
           key="my_assignments"
           mode="my_assignments"
+          today={today}
           guests={myPendingGuests}
           counselors={counselors}
           onOpenConserver={setQualifyingGuest}
+          onLogFailedAttempt={handleLogFailedAttempt}
           onOpenRetirer={setRetiringGuest}
           onOpenVoirPlus={setSelectedArrivalGuest}
           onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
@@ -3438,9 +3722,39 @@ function AffectationPage() {
           reminderHistoryLoading={reminderLog.loading}
           reminderHistoryAvailable={reminderLog.available}
         />
-      ) : currentView === 'completed' ? (
+      ) : currentView === 'my_retries' ? (
+        <TriageListView
+          followup
+          key="my_retries"
+          mode="my_retries"
+          today={today}
+          guests={myRetryGuests}
+          counselors={counselors}
+          onOpenConserver={setQualifyingGuest}
+          onLogFailedAttempt={handleLogFailedAttempt}
+          onScheduleRetry={handleScheduleRetry}
+          onOpenRetirer={setRetiringGuest}
+          onOpenVoirPlus={setSelectedArrivalGuest}
+          onNotifyCounselorWhatsApp={handleOpenCounselorWhatsApp}
+          latestReminderByGuest={reminderLog.latestByGuestAndCounselor}
+          latestReminderActorByGuest={reminderLog.latestActorByGuestAndCounselor}
+          reminderHistoryLoading={reminderLog.loading}
+          reminderHistoryAvailable={reminderLog.available}
+        />
+      ) : currentView === 'my_closed' ? (
+        <TriageListView
+          followup
+          key="my_closed"
+          mode="my_closed"
+          today={today}
+          guests={myClosedGuests}
+          counselors={counselors}
+          onReopenGuest={handleReopenGuest}
+          onOpenVoirPlus={setSelectedArrivalGuest}
+        />
+      ) : (currentView === 'completed' || currentView === 'my_fidelized') ? (
         <section className={soulStyles.sectionStack} aria-label="Suivi des personnes fidélisées">
-          {completedGuests.length > 0 && (
+          {fidelizedListSource.length > 0 && (
             <PeopleListToolbar
               compact
               search={completedSearch}
@@ -3582,9 +3896,8 @@ function AffectationPage() {
                         }}
                         onBlur={async event => {
                           const value = event.target.value.trim();
-                          setGuests(prev => prev.map(current => current.id === guest.id ? { ...current, commentaireSuivi: value } : current));
-                          const tag = guest.raisonEchec ? `[RAISON_ECHEC: ${guest.raisonEchec}]` : "";
-                          const fullComment = [tag, value].filter(Boolean).join("\n").trim();
+                          const fullComment = replaceFollowupNote(guest.rawCommentaireSuivi || "", value);
+                          setGuests(prev => prev.map(current => current.id === guest.id ? { ...current, commentaireSuivi: value, rawCommentaireSuivi: fullComment } : current));
                           await supabase.from("invites").update({ commentaire_suivi: fullComment }).eq("id", guest.id);
                         }}
                       />
@@ -3660,27 +3973,32 @@ function AffectationPage() {
               const name = [guest.firstName, guest.lastName].filter(Boolean).join(" ").trim() || "Nom non renseigné";
               const panelId = `followup-${guest.id}`;
               const toggleExpanded = () => setExpandedId(isExpanded ? null : guest.id);
+              const guestRetryBadge = formatRetryBadge(guest.retryOn, today);
 
               return (
                 <article
                   key={guest.id}
                   className={soulStyles.entry}
-                  data-expanded={isExpanded}
+                  data-expanded={!isMySouls && isExpanded}
                 >
                   <SoulListRow
                     name={name}
                     initials={initialsForGuest(guest)}
                     metadata={isMySouls
-                      ? guest.arrivalDate && `Arrivée le ${formatMessageDate(guest.arrivalDate)}`
+                      ? [
+                          guest.arrivalDate && `Arrivée le ${formatMessageDate(guest.arrivalDate)}`,
+                          guestRetryBadge && guestRetryBadge.label,
+                        ].filter(Boolean).join(" · ")
                       : `Conseiller · ${resolveAssignedCounselor(guest, counselors)?.display_name || guest.responsible || "Non assigné"}`}
                     attendance={{ cdm: rateCDM, culte: rateCulte }}
                     status={fidelised ? "Fidélisé" : undefined}
                     expanded={isExpanded}
+                    modal={isMySouls}
                     panelId={panelId}
                     onToggle={toggleExpanded}
                   />
 
-                  {isExpanded && (
+                  {!isMySouls && isExpanded && (
                     <div id={panelId} className={`soul-card-body ${soulStyles.panel}`} style={{ borderTop: "1px solid var(--border)", background: "var(--surface-solid)" }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 24, padding: 24 }}>
                         {/* Info Column */}
@@ -3712,6 +4030,39 @@ function AffectationPage() {
                           </div>
                           
                           <FamilyAssignment value={guest.famille_disciple} families={availableFamilies} person={guest.firstName + " " + guest.lastName} disabled={isRestricted} onChange={value => handleUpdateFamily(guest.id,value)} />
+
+                          {!isRestricted && (
+                            <div style={{ marginTop: 10, padding: "11px 12px", borderRadius: 11, border: "1px solid color-mix(in srgb, var(--orange) 28%, var(--border))", background: "color-mix(in srgb, var(--orange-bg) 38%, var(--surface-solid))", display: "grid", gap: 8 }}>
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "var(--cream)" }}>
+                                  <CalendarClock size={14} style={{ color: "var(--orange)" }} /> Rappel programmé
+                                </span>
+                                {guestRetryBadge && (
+                                  <span style={{ fontSize: 11.5, fontWeight: 700, color: guestRetryBadge.overdue ? "var(--red)" : "var(--orange)" }}>
+                                    {guestRetryBadge.label}
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                                <button type="button" className="btn btn-subtle btn-sm" style={{ minHeight: 32, padding: "4px 9px", fontSize: 12 }} onClick={() => void handleScheduleRetry(guest, addCalendarDays(today, 1))}>Demain</button>
+                                <button type="button" className="btn btn-subtle btn-sm" style={{ minHeight: 32, padding: "4px 9px", fontSize: 12 }} onClick={() => void handleScheduleRetry(guest, addCalendarDays(today, 3))}>+3 j</button>
+                                <button type="button" className="btn btn-subtle btn-sm" style={{ minHeight: 32, padding: "4px 9px", fontSize: 12 }} onClick={() => void handleScheduleRetry(guest, addCalendarDays(today, 7))}>+7 j</button>
+                                <input
+                                  type="date"
+                                  min={today}
+                                  value={guest.retryOn || ""}
+                                  aria-label={`Date de rappel pour ${name}`}
+                                  onChange={e => void handleScheduleRetry(guest, e.target.value || null)}
+                                  style={{ minHeight: 32, padding: "3px 8px", borderRadius: 8, border: "1px solid var(--control-border)", background: "var(--surface-solid)", color: "var(--cream)", fontSize: 12, fontWeight: 600 }}
+                                />
+                                {guest.retryOn && (
+                                  <button type="button" className="btn btn-subtle btn-sm" style={{ minHeight: 32, padding: "4px 9px", fontSize: 12, color: "var(--green)", borderColor: "color-mix(in srgb, var(--green) 38%, var(--border))" }} onClick={() => void handleScheduleRetry(guest, null)}>
+                                    <Check size={13} /> Rappel fait
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
 
                           {guest.bergerie_id && (
                             <button 
@@ -3862,35 +4213,14 @@ function AffectationPage() {
                               );
                             })())}
 
-                            {currentView === 'my_souls' ? (
+                            {(isIntegrationOrCounselor || isAuthorizedLeader) && !isConseiller && (
                               <button 
-                                type="button"
                                 className="btn btn-subtle btn-sm" 
-                                style={{ 
-                                  color: "var(--green)",
-                                  borderColor: "rgba(34, 197, 94, 0.28)",
-                                  background: "rgba(34, 197, 94, 0.06)",
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 6,
-                                  padding: "6px 12px",
-                                  fontSize: 12
-                                }}
-                                onClick={() => handleCompleteFollowup(guest.id)}
-                                title="Terminer votre suivi et classer cette personne comme fidélisée"
+                                style={{ color: "var(--red)", borderColor: "rgba(239, 68, 68, 0.2)" }}
+                                onClick={() => handleDeleteGuest(guest.id)}
                               >
-                                <CheckCircle2 size={14} /> Terminer le suivi
+                                Supprimer définitivement
                               </button>
-                            ) : (
-                              (isIntegrationOrCounselor || isAuthorizedLeader) && !isConseiller && (
-                                <button 
-                                  className="btn btn-subtle btn-sm" 
-                                  style={{ color: "var(--red)", borderColor: "rgba(239, 68, 68, 0.2)" }}
-                                  onClick={() => handleDeleteGuest(guest.id)}
-                                >
-                                  Supprimer définitivement
-                                </button>
-                              )
                             )}
                           </div>
                         </div>
@@ -3977,8 +4307,12 @@ function AffectationPage() {
                             <h4 style={{ fontSize: 10, color: "var(--gold-light)", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4, fontFamily: "var(--font-body)", fontWeight: 700 }}>Premier Contact</h4>
                             <div>
                               <SuiviToggle label="Appel abouti" checked={guest.appelAbouti} onChange={() => toggleSuivi(guest.id, 'appelAbouti')} disabled={isRestricted} />
-                              <SuiviToggle label="Ne décroche pas suite à plusieurs relances" checked={Boolean(guest.neDecrochePas)} onChange={() => toggleSuivi(guest.id, 'neDecrochePas')} disabled={isRestricted} />
-                              <SuiviToggle label="Faux numéro / Erroné" checked={Boolean(guest.fauxNumero)} onChange={() => toggleSuivi(guest.id, 'fauxNumero')} disabled={isRestricted} />
+                              {!guest.appelAbouti && (
+                                <>
+                                  <SuiviToggle label="Ne décroche pas suite à plusieurs relances" checked={Boolean(guest.neDecrochePas)} onChange={() => toggleSuivi(guest.id, 'neDecrochePas')} disabled={isRestricted} />
+                                  <SuiviToggle label="Faux numéro / Erroné" checked={Boolean(guest.fauxNumero)} onChange={() => toggleSuivi(guest.id, 'fauxNumero')} disabled={isRestricted} />
+                                </>
+                              )}
                               <SuiviToggle label="Souhait suivi" checked={Boolean(guest.souhaitSuivi)} onChange={() => toggleSuivi(guest.id, 'souhaitSuivi')} disabled={isRestricted} />
                               {!guest.appelAbouti && !isRestricted && (
                                 <div 
@@ -4001,10 +4335,9 @@ function AffectationPage() {
                                     }}
                                     onBlur={async (e) => {
                                       const val = e.target.value.trim();
-                                      setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, raisonEchec: val } : g));
-                                      const baseComment = (guest.commentaireSuivi || "").replace(/\[RAISON_ECHEC:[^\]]+\]\s*/gi, "").trim();
-                                      const tag = val ? `[RAISON_ECHEC: ${val}]` : "";
-                                      const fullComment = [tag, baseComment].filter(Boolean).join("\n").trim();
+                                      const baseRaw = (guest.rawCommentaireSuivi || "").replace(/\[RAISON_ECHEC:[^\]]*\]\s*/gi, "").trim();
+                                      const fullComment = [val ? `[RAISON_ECHEC: ${val}]` : "", baseRaw].filter(Boolean).join(" ").trim();
+                                      setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, raisonEchec: val, rawCommentaireSuivi: fullComment } : g));
                                       try {
                                         const actionRes = await updateGuestRecordAction({
                                           guestId: guest.id,
@@ -4231,9 +4564,8 @@ function AffectationPage() {
                               }}
                               onBlur={async (e) => {
                                 const val = e.target.value.trim();
-                                setGuests(prev => prev.map(g => g.id === guest.id ? {...g, commentaireSuivi: val} : g));
-                                const tag = guest.raisonEchec ? `[RAISON_ECHEC: ${guest.raisonEchec}]` : "";
-                                const fullComment = [tag, val].filter(Boolean).join("\n").trim();
+                                const fullComment = replaceFollowupNote(guest.rawCommentaireSuivi || "", val);
+                                setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, commentaireSuivi: val, rawCommentaireSuivi: fullComment } : g));
                                 const actionRes = await updateGuestRecordAction({
                                   guestId: guest.id,
                                   churchId: churchId || undefined,
@@ -4317,6 +4649,717 @@ function AffectationPage() {
         </>
       )}
 
+      {/* Modale de suivi complet (vue En suivi) */}
+      {typeof document !== "undefined" && activeEnSuiviGuest && createPortal(
+        (() => {
+          const guest = activeEnSuiviGuest;
+          const rateCDM = calculateRate(guest, thursdays);
+          const rateCulte = calculateRate(guest, sundays);
+          const fidelised = isFidelise(guest);
+          const isLeader = Boolean(isAuthorizedLeader || isIntegrationLeader || canDispatchAll);
+          const isRestricted = isLeader
+            ? false
+            : isIntegrationOrCounselor
+              ? guest.assigned_to !== userId
+              : guest.responsible !== userName;
+          const name = [guest.firstName, guest.lastName].filter(Boolean).join(" ").trim() || "Nom non renseigné";
+          const waPhone = formatWhatsAppPhone(guest.phone);
+          const guestRetryBadge = formatRetryBadge(guest.retryOn, today);
+
+          return (
+            <div
+              className={soulStyles.modalOverlay}
+              onClick={event => {
+                if (event.target === event.currentTarget) closeEnSuiviModal();
+              }}
+            >
+              <div
+                className={soulStyles.modalDialog}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="en-suivi-modal-title"
+              >
+                <header className={soulStyles.modalHeader}>
+                  <div className={soulStyles.modalIdentity}>
+                    <span className={soulStyles.modalAvatar} aria-hidden="true">
+                      {initialsForGuest(guest) || "?"}
+                    </span>
+                    <div className={soulStyles.modalIdentityText}>
+                      <div className={soulStyles.modalTitleRow}>
+                        <h2 id="en-suivi-modal-title">{name}</h2>
+                        {fidelised && (
+                          <span className={soulStyles.modalBadgeFidelized}>
+                            <Check size={11} aria-hidden="true" /> Fidélisé
+                          </span>
+                        )}
+                      </div>
+                      <span>
+                        {guest.arrivalDate ? `Arrivée le ${formatMessageDate(guest.arrivalDate)}` : "Date d’arrivée non précisée"}
+                        {guest.phone ? ` · ${guest.phone}` : ""}
+                      </span>
+                    </div>
+                  </div>
+                  <div className={soulStyles.modalHeaderActions}>
+                    {guest.phone && (
+                      <a href={`tel:${guest.phone}`} className={soulStyles.modalIconBtn} title="Appeler" aria-label="Appeler">
+                        <Phone size={15} />
+                      </a>
+                    )}
+                    {waPhone && (
+                      <a
+                        href={`https://wa.me/${waPhone}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={soulStyles.modalIconBtn}
+                        title="Écrire sur WhatsApp"
+                        aria-label="Écrire sur WhatsApp"
+                      >
+                        <MessageCircle size={15} />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className={soulStyles.modalIconBtn}
+                      onClick={() => setSelectedArrivalGuest(guest)}
+                      title="Fiche d’arrivée complète"
+                      aria-label="Voir la fiche d’arrivée complète"
+                    >
+                      <Eye size={15} />
+                    </button>
+                    {(isIntegrationOrCounselor || isAuthorizedLeader) && (
+                      <button
+                        type="button"
+                        className={soulStyles.modalIconBtn}
+                        onClick={() => openEditModal(guest)}
+                        title="Modifier la fiche"
+                        aria-label="Modifier la fiche"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={soulStyles.modalCloseBtn}
+                      onClick={closeEnSuiviModal}
+                      aria-label="Fermer la fenêtre"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                </header>
+
+                <div key={guest.id} className={soulStyles.modalBody}>
+                  {/* Coordonnées & actions rapides */}
+                  <div className={soulStyles.modalMetaCard}>
+                    <div className={soulStyles.modalMetaGrid}>
+                      {guest.email && (
+                        <span className={soulStyles.modalMetaItem}>
+                          <Mail size={14} aria-hidden="true" /> {guest.email}
+                        </span>
+                      )}
+                      {(guest.address || guest.pays) && (
+                        <span className={soulStyles.modalMetaItem}>
+                          <MapPin size={14} aria-hidden="true" />
+                          {guest.address ? `${guest.address}${guest.pays ? ` (${guest.pays})` : ""}` : `Pays : ${guest.pays}`}
+                        </span>
+                      )}
+                      <div className={soulStyles.modalBadgesRow}>
+                        {guest.event && <span className="badge badge-gold" style={{ fontSize: 10 }}>{guest.event}</span>}
+                        <span className={`badge ${guest.aps ? "badge-green" : "badge-red"}`} style={{ fontSize: 10 }}>
+                          APS : {guest.aps ? "Oui" : "Non"}
+                        </span>
+                        <span className={`badge ${guest.localChurch ? "badge-green" : "badge-red"}`} style={{ fontSize: 10 }}>
+                          Église locale : {guest.localChurch ? "Oui" : "Non"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {guest.commentaire && (
+                      <div className={soulStyles.modalArrivalNote}>
+                        <strong>Commentaire d’arrivée</strong>
+                        {guest.commentaire}
+                      </div>
+                    )}
+
+                    <div className={soulStyles.modalActionStrip}>
+                      <button
+                        type="button"
+                        className="btn btn-subtle btn-sm"
+                        style={{
+                          color: "#25d366",
+                          borderColor: "rgba(37, 211, 102, 0.3)",
+                          background: "rgba(37, 211, 102, 0.08)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "6px 12px",
+                          fontSize: 12,
+                        }}
+                        onClick={() => handleOpenCrWhatsApp(guest)}
+                        title="Générer le CR d’appel WhatsApp"
+                      >
+                        <MessageSquare size={14} /> CR WhatsApp
+                      </button>
+
+                      {churchId && !guest.integreCDM && !isRestricted && (
+                        <button
+                          type="button"
+                          style={{
+                            color: "var(--gold)",
+                            border: "1.5px solid color-mix(in srgb, var(--gold) 45%, var(--border))",
+                            background: "var(--tint)",
+                            borderRadius: 10,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 12px",
+                            minHeight: 36,
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            fontFamily: "inherit",
+                          }}
+                          onClick={() => setCellReferralGuest(guest)}
+                          title="Trouver la cellule de maison la plus proche et prévenir le pilote"
+                        >
+                          <Home size={14} />
+                          {cellReferrals[guest.id]
+                            ? `Cellule : ${cellReferrals[guest.id].cellName}`
+                            : "Orienter vers une cellule"}
+                        </button>
+                      )}
+
+                      {churchId && guest.integreCDM && cellReferrals[guest.id] && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 12px",
+                            minHeight: 34,
+                            borderRadius: 10,
+                            background: "var(--green-bg)",
+                            color: "var(--green)",
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                          }}
+                        >
+                          <CheckCircle2 size={14} />
+                          Cellule : {cellReferrals[guest.id].cellName}
+                        </span>
+                      )}
+
+                      {guest.bergerie_id && (
+                        <button
+                          type="button"
+                          className={`btn ${guest.isInBergerie ? "btn-subtle" : "btn-primary"} btn-sm`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            fontSize: 12,
+                            ...(guest.isInBergerie
+                              ? { color: "var(--red)", borderColor: "color-mix(in srgb, var(--red) 30%, transparent)" }
+                              : { background: "var(--green)", color: "#ffffff", border: "1px solid var(--green)" }),
+                          }}
+                          onClick={() => guest.isInBergerie ? removeFromMember(guest) : promoteToMember(guest)}
+                        >
+                          {guest.isInBergerie ? "Retirer de la Bergerie" : "Ajouter à la Bergerie"}
+                        </button>
+                      )}
+
+                      {(isIntegrationLeader || canDispatchAll || isAuthorizedLeader) && (() => {
+                        if (reminderLog.loading) return null;
+                        const c = resolveAssignedCounselor(guest, counselors);
+                        if (!c?.id) return null;
+                        const historyKey = reminderHistoryKey(guest.id, c.id);
+                        const lastReminderAt = reminderLog.latestByGuestAndCounselor[historyKey];
+                        const lastReminderActor = reminderLog.latestActorByGuestAndCounselor[historyKey];
+                        const readiness = getReminderEligibility(toGuestNotificationTarget({
+                          ...guest,
+                          lastReminderSentAt: lastReminderAt,
+                          lastReminderSentBy: lastReminderActor,
+                        }));
+                        return readiness.eligible ? (
+                          <button
+                            type="button"
+                            className="btn btn-subtle btn-sm"
+                            style={{
+                              color: "#25d366",
+                              borderColor: "rgba(37, 211, 102, 0.35)",
+                              background: "rgba(37, 211, 102, 0.1)",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
+                              padding: "6px 12px",
+                              fontSize: 12,
+                              fontWeight: 600,
+                            }}
+                            onClick={() => handleOpenCounselorWhatsApp(guest, c, "reminder")}
+                            title={lastReminderAt ? `Dernière relance : ${formatReminderTimestamp(lastReminderAt)}` : "Préparer une relance WhatsApp"}
+                          >
+                            <MessageSquare size={14} /> Préparer une relance
+                          </button>
+                        ) : null;
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Rappel programmé */}
+                  {!isRestricted && (
+                    <div className={soulStyles.retryBar}>
+                      <div className={soulStyles.retryBarInfo}>
+                        <CalendarClock size={16} aria-hidden="true" />
+                        <div>
+                          <strong>Rappel programmé</strong>
+                          <small>
+                            {guestRetryBadge
+                              ? `${guestRetryBadge.label}${guestRetryBadge.dueNow ? " · À recontacter" : ""}`
+                              : "Programmez un prochain échange si nécessaire."}
+                          </small>
+                        </div>
+                      </div>
+                      <div className={soulStyles.retryBarActions}>
+                        <button type="button" className={soulStyles.quickDateBtn} onClick={() => void handleScheduleRetry(guest, addCalendarDays(today, 1))}>Demain</button>
+                        <button type="button" className={soulStyles.quickDateBtn} onClick={() => void handleScheduleRetry(guest, addCalendarDays(today, 3))}>+3 j</button>
+                        <button type="button" className={soulStyles.quickDateBtn} onClick={() => void handleScheduleRetry(guest, addCalendarDays(today, 7))}>+7 j</button>
+                        <input
+                          type="date"
+                          min={today}
+                          value={guest.retryOn || ""}
+                          aria-label={`Date de rappel pour ${name}`}
+                          className={soulStyles.retryDateInput}
+                          onChange={e => void handleScheduleRetry(guest, e.target.value || null)}
+                        />
+                        {guest.retryOn && (
+                          <button type="button" className={soulStyles.quickDateClear} onClick={() => void handleScheduleRetry(guest, null)}>
+                            <Check size={13} aria-hidden="true" /> Rappel fait
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bloc clé : Église locale & Famille de disciples */}
+                  <div className={soulStyles.keyBlock}>
+                    <button
+                      type="button"
+                      className={soulStyles.localChurchToggle}
+                      data-checked={guest.choisiNotreEglise ? "true" : "false"}
+                      aria-pressed={Boolean(guest.choisiNotreEglise)}
+                      disabled={isRestricted}
+                      onClick={() => toggleSuivi(guest.id, "choisiNotreEglise")}
+                    >
+                      <span className={soulStyles.localChurchCopy}>
+                        <strong>{chosenLocalChurchQuestion}</strong>
+                        <small>Pris en compte dans la fidélisation.</small>
+                      </span>
+                      <span className={soulStyles.checkBox} aria-hidden="true">
+                        {guest.choisiNotreEglise && <Check size={13} strokeWidth={2.8} />}
+                      </span>
+                    </button>
+
+                    <FamilyAssignment
+                      value={guest.famille_disciple}
+                      families={availableFamilies}
+                      person={name}
+                      disabled={isRestricted}
+                      onChange={value => handleUpdateFamily(guest.id, value)}
+                    />
+                  </div>
+
+                  {/* Section 1 : Présences CDM & Culte */}
+                  <section className={soulStyles.modalSection} aria-labelledby="modal-en-suivi-presences">
+                    <div className={soulStyles.modalSectionHeader}>
+                      <div className={soulStyles.modalSectionHeaderText}>
+                        <h3 id="modal-en-suivi-presences">Présences</h3>
+                        <small>{`${presencePeriod} ${selectedYear}`}</small>
+                      </div>
+                      <div className={soulStyles.modalSectionPills}>
+                        <span className={soulStyles.modalRatePill}>CDM <strong>{rateCDM} %</strong></span>
+                        <span className={soulStyles.modalRatePill}>Culte <strong>{rateCulte} %</strong></span>
+                      </div>
+                    </div>
+                    <div className={soulStyles.modalSectionBody}>
+                      <div className={soulStyles.attendanceStack}>
+                        <div>
+                          <div className={soulStyles.attendanceRowHead}>
+                            <h4 className={soulStyles.groupHeading}>Présences CDM (Jeudi)</h4>
+                            {cellReferrals[guest.id] && (
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  padding: "3px 9px",
+                                  borderRadius: 999,
+                                  background: "var(--green-bg)",
+                                  color: "var(--green)",
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <RefreshCw size={11} />
+                                Synchronisé avec « {cellReferrals[guest.id].cellName} »
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            {thursdays.filter(day => !guest.arrivalDate || day >= guest.arrivalDate).map(day => {
+                              const isBeforeArrival = guest.arrivalDate && day < guest.arrivalDate;
+                              const isSyncedByCell = Boolean(cellSyncedAttendance[guest.id]?.includes(day));
+                              const isPresent = Boolean(guest.attendance && guest.attendance[day]);
+                              return (
+                                <button
+                                  type="button"
+                                  key={day}
+                                  data-present={isPresent ? "true" : "false"}
+                                  className={`attendance-day ${isPresent ? "attendance-day--present" : ""} ${isBeforeArrival ? "attendance-day--not-applicable" : ""} ${isRestricted ? "attendance-day--readonly" : ""}`}
+                                  title={
+                                    isBeforeArrival
+                                      ? "Non applicable (avant l’arrivée)"
+                                      : isSyncedByCell && isPresent
+                                        ? `${day} : Présent(e) — coché automatiquement par la cellule « ${cellReferrals[guest.id]?.cellName || "CDM"} »`
+                                        : `${day} : ${isPresent ? "Présent(e) (cliquer pour retirer)" : "Absent(e) (cliquer pour marquer présent)"}`
+                                  }
+                                  onClick={() => !isRestricted && !isBeforeArrival && toggleAttendance(guest.id, day)}
+                                >
+                                  <span className="attendance-day-num">{parseInt(day.split("-")[2], 10)}</span>
+                                  {isPresent && <span className="attendance-check-icon">✓</span>}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className={soulStyles.attendanceRowHead}>
+                            <h4 className={soulStyles.groupHeading}>Présences Culte (Dimanche)</h4>
+                          </div>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            {sundays.filter(day => !guest.arrivalDate || day >= guest.arrivalDate).map(day => {
+                              const isBeforeArrival = guest.arrivalDate && day < guest.arrivalDate;
+                              const isPresent = Boolean(guest.attendance && guest.attendance[day]);
+                              return (
+                                <button
+                                  type="button"
+                                  key={day}
+                                  data-present={isPresent ? "true" : "false"}
+                                  className={`attendance-day ${isPresent ? "attendance-day--present" : ""} ${isBeforeArrival ? "attendance-day--not-applicable" : ""} ${isRestricted ? "attendance-day--readonly" : ""}`}
+                                  title={isBeforeArrival ? "Non applicable (avant l’arrivée)" : `${day} : ${isPresent ? "Présent(e) (cliquer pour retirer)" : "Absent(e) (cliquer pour marquer présent)"}`}
+                                  onClick={() => !isRestricted && !isBeforeArrival && toggleAttendance(guest.id, day)}
+                                >
+                                  <span className="attendance-day-num">{parseInt(day.split("-")[2], 10)}</span>
+                                  {isPresent && <span className="attendance-check-icon">✓</span>}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2 : Suivi et accompagnement */}
+                  <section className={soulStyles.modalSection} aria-labelledby="modal-en-suivi-accompagnement">
+                    <div className={soulStyles.modalSectionHeader}>
+                      <div className={soulStyles.modalSectionHeaderText}>
+                        <h3 id="modal-en-suivi-accompagnement">Suivi et accompagnement</h3>
+                        <small>Premier contact, culte et intégration</small>
+                      </div>
+                    </div>
+                    <div className={soulStyles.modalSectionBody}>
+                      <div className={soulStyles.groupColumns}>
+                        <div className={soulStyles.groupSection}>
+                          <h4 className={soulStyles.groupHeading}>Premier contact</h4>
+                          <ModalCheckToggle label="Appel abouti" checked={guest.appelAbouti} onChange={() => toggleSuivi(guest.id, "appelAbouti")} disabled={isRestricted} />
+                          {!guest.appelAbouti && (
+                            <>
+                              <ModalCheckToggle label="Ne décroche pas suite à plusieurs relances" checked={Boolean(guest.neDecrochePas)} onChange={() => toggleSuivi(guest.id, "neDecrochePas")} disabled={isRestricted} />
+                              <ModalCheckToggle label="Faux numéro / Erroné" checked={Boolean(guest.fauxNumero)} onChange={() => toggleSuivi(guest.id, "fauxNumero")} disabled={isRestricted} />
+                            </>
+                          )}
+                          <ModalCheckToggle label="Souhait suivi" checked={Boolean(guest.souhaitSuivi)} onChange={() => toggleSuivi(guest.id, "souhaitSuivi")} disabled={isRestricted} />
+                          {guest.appelAbouti && (
+                            <ModalCheckToggle
+                              label="Ne souhaite plus être contacté"
+                              checked={guest.souhaiteEtreContacte === false}
+                              onChange={() => toggleSuivi(guest.id, "souhaiteEtreContacte")}
+                              disabled={isRestricted}
+                            />
+                          )}
+                          {!guest.appelAbouti && !isRestricted && (
+                            <div className={soulStyles.noteField}>
+                              <label htmlFor={`modal-raison-echec-${guest.id}`}>Raison de l’échec d’appel</label>
+                              <textarea
+                                id={`modal-raison-echec-${guest.id}`}
+                                className={soulStyles.noteTextarea}
+                                style={{ minHeight: 62 }}
+                                placeholder="Ex. répondeur, numéro injoignable, rappel demandé…"
+                                value={guest.raisonEchec || ""}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, raisonEchec: val } : g));
+                                }}
+                                onBlur={async e => {
+                                  const val = e.target.value.trim();
+                                  const baseRaw = (guest.rawCommentaireSuivi || "").replace(/\[RAISON_ECHEC:[^\]]*\]\s*/gi, "").trim();
+                                  const fullComment = [val ? `[RAISON_ECHEC: ${val}]` : "", baseRaw].filter(Boolean).join(" ").trim();
+                                  setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, raisonEchec: val, rawCommentaireSuivi: fullComment } : g));
+                                  try {
+                                    const actionRes = await updateGuestRecordAction({
+                                      guestId: guest.id,
+                                      churchId: churchId || undefined,
+                                      updates: { raison_echec: val, commentaire_suivi: fullComment }
+                                    });
+                                    if (!actionRes.success) {
+                                      const { error } = await supabase.from("invites").update({ raison_echec: val, commentaire_suivi: fullComment }).eq("id", guest.id);
+                                      if (error) {
+                                        await supabase.from("invites").update({ commentaire_suivi: fullComment }).eq("id", guest.id);
+                                      }
+                                    }
+                                  } catch {}
+                                }}
+                              />
+                            </div>
+                          )}
+                          <ModalCheckToggle label="Groupe WhatsApp" checked={guest.groupeWhatsapp} onChange={() => toggleSuivi(guest.id, "groupeWhatsapp")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Prévu de revenir" checked={guest.prevuRevenir} onChange={() => toggleSuivi(guest.id, "prevuRevenir")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Revenu au culte" checked={guest.estRevenuCulte} onChange={() => toggleSuivi(guest.id, "estRevenuCulte")} disabled={isRestricted} />
+                        </div>
+
+                        <div className={soulStyles.groupSection}>
+                          <h4 className={soulStyles.groupHeading}>Intégration &amp; C.D.M</h4>
+                          <ModalCheckToggle label="Intérêt pour le PCNC" checked={guest.interetFormation} onChange={() => toggleSuivi(guest.id, "interetFormation")} disabled={isRestricted} />
+                          {(guest.interetFormation || guest.pcnc) && (
+                            <div className={soulStyles.conditionalChild}>
+                              <ModalCheckToggle label="Enregistré pour la prochaine session" checked={guest.pcnc} onChange={() => toggleSuivi(guest.id, "pcnc")} disabled={isRestricted} />
+                            </div>
+                          )}
+                          <ModalCheckToggle label="Sujet Prière / Partage" checked={guest.prierePartage} onChange={() => toggleSuivi(guest.id, "prierePartage")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Intérêt C.D.M" checked={guest.interetCDM} onChange={() => toggleSuivi(guest.id, "interetCDM")} disabled={isRestricted} />
+                          {churchId && (!isRestricted || cellReferrals[guest.id] || guest.integreCDM) && (
+                            <GuestCellReferralCard
+                              guestFirstName={guest.firstName}
+                              guestAddress={guest.address}
+                              interetCDM={guest.interetCDM}
+                              integreCDM={guest.integreCDM}
+                              cdmHostFirstName={guest.cdmHostFirstName}
+                              referral={cellReferrals[guest.id] || null}
+                              syncedAttendanceCount={cellSyncedAttendance[guest.id]?.length || 0}
+                              disabled={isRestricted}
+                              onOpenModal={() => setCellReferralGuest(guest)}
+                            />
+                          )}
+                          <ModalCheckToggle label="A intégré une CDM" checked={guest.integreCDM} onChange={() => toggleSuivi(guest.id, "integreCDM")} disabled={isRestricted} />
+                          {guest.integreCDM && guest.cdmHostFirstName && (
+                            <p className={soulStyles.inlineDetail}>
+                              Pilote : <strong>{guest.cdmHostFirstName}</strong>
+                            </p>
+                          )}
+                          {cdmHostPromptGuestId === guest.id && (
+                            <div role="group" aria-label="Nom du pilote de la cellule de maison" style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border)", borderRadius: 11, background: "var(--surface-solid)" }}>
+                              <label htmlFor={`modal-cdm-host-${guest.id}`} style={{ fontSize: 12.5, fontWeight: 650, color: "var(--cream)" }}>
+                                Nom du pilote <span style={{ color: "var(--gold)" }}>*</span>
+                              </label>
+                              <input
+                                id={`modal-cdm-host-${guest.id}`}
+                                className="input"
+                                type="text"
+                                autoComplete="given-name"
+                                value={cdmHostFirstNameDraft}
+                                onChange={event => {
+                                  setCdmHostFirstNameDraft(event.target.value);
+                                  if (cdmHostError) setCdmHostError("");
+                                }}
+                                onKeyDown={event => {
+                                  if (event.key === "Enter" && cdmHostFirstNameDraft.trim() && !isSavingCdmHost) {
+                                    event.preventDefault();
+                                    void saveCdmHostName(guest.id);
+                                  }
+                                }}
+                                placeholder="Nom du pilote de la cellule"
+                                disabled={isSavingCdmHost}
+                                style={{ width: "100%", fontSize: 13, minHeight: 38, background: "var(--surface)", color: "var(--cream)" }}
+                              />
+                              {cdmHostError && <div role="alert" style={{ color: "var(--red)", fontSize: 12 }}>{cdmHostError}</div>}
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-subtle btn-sm"
+                                  disabled={isSavingCdmHost}
+                                  onClick={() => {
+                                    setCdmHostPromptGuestId(null);
+                                    setCdmHostFirstNameDraft("");
+                                    setCdmHostError("");
+                                  }}
+                                >Annuler</button>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={!cdmHostFirstNameDraft.trim() || isSavingCdmHost}
+                                  onClick={() => saveCdmHostName(guest.id)}
+                                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                                >{isSavingCdmHost && <Loader2 size={13} className="animate-spin" />} Confirmer l’intégration</button>
+                              </div>
+                            </div>
+                          )}
+                          <ModalCheckToggle label="Famille de Disciple" checked={guest.dansFamilleDisciple} onChange={() => toggleSuivi(guest.id, "dansFamilleDisciple")} disabled={isRestricted} />
+                          {guest.famille_disciple && guest.famille_disciple !== "AUCUNE" && (
+                            <p className={soulStyles.inlineDetail}>
+                              ↳ <strong>{guest.famille_disciple}</strong>
+                            </p>
+                          )}
+                          {!guest.baptemeEau && !guest.baptemeEsprit && (
+                            <ModalCheckToggle label="Intérêt Baptême" checked={guest.interetBapteme} onChange={() => toggleSuivi(guest.id, "interetBapteme")} disabled={isRestricted} />
+                          )}
+                          <ModalCheckToggle label="RDV pastoral" checked={Boolean(guest.rdvPastoral)} onChange={() => toggleSuivi(guest.id, "rdvPastoral")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Visite à domicile" checked={Boolean(guest.visiteDomicile)} onChange={() => toggleSuivi(guest.id, "visiteDomicile")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Cocktail de bienvenue" checked={guest.cocktailBienvenue} onChange={() => toggleSuivi(guest.id, "cocktailBienvenue")} disabled={isRestricted} />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3 : Parcours et commentaires */}
+                  <section className={soulStyles.modalSection} aria-labelledby="modal-en-suivi-parcours">
+                    <div className={soulStyles.modalSectionHeader}>
+                      <div className={soulStyles.modalSectionHeaderText}>
+                        <h3 id="modal-en-suivi-parcours">Parcours et commentaires</h3>
+                        <small>PCNC, 12 Piliers, service S.T.A.R et notes d’accompagnement</small>
+                      </div>
+                    </div>
+                    <div className={soulStyles.modalSectionBody}>
+                      <div className={soulStyles.groupSection}>
+                        <h4 className={soulStyles.groupHeading}>PCNC &amp; engagement spirituel</h4>
+                        <div className={soulStyles.toggleGrid}>
+                          <ModalCheckToggle label="PCNC 001" checked={guest.pcnc} onChange={() => toggleSuivi(guest.id, "pcnc")} disabled={isRestricted} />
+                          <ModalCheckToggle label="PCNC 101" checked={guest.p101} onChange={() => toggleSuivi(guest.id, "p101")} disabled={isRestricted} />
+                          <ModalCheckToggle label="PCNC 201" checked={guest.p201} onChange={() => toggleSuivi(guest.id, "p201")} disabled={isRestricted} />
+                          <ModalCheckToggle label="PCNC 301" checked={guest.p301} onChange={() => toggleSuivi(guest.id, "p301")} disabled={isRestricted} />
+                          <ModalCheckToggle label="PCNC Terminé" checked={guest.terminePCNC} onChange={() => toggleSuivi(guest.id, "terminePCNC")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Baptême par immersion" checked={guest.baptemeEau} onChange={() => toggleSuivi(guest.id, "baptemeEau")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Veut servir" checked={guest.veutServir} onChange={() => toggleSuivi(guest.id, "veutServir")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Devenu S.T.A.R" checked={guest.devenuStar} onChange={() => toggleSuivi(guest.id, "devenuStar")} disabled={isRestricted} />
+                        </div>
+                        {guest.devenuStar && guest.departementStar && (
+                          <p className={soulStyles.inlineDetail}>
+                            Département : <strong>{guest.departementStar.toLocaleUpperCase("fr-BE")}</strong>
+                          </p>
+                        )}
+                        {starDepartmentPromptGuestId === guest.id && (
+                          <div role="group" aria-label="Département de service S.T.A.R" style={{ display: "grid", gap: 8, padding: 12, border: "1px solid var(--border)", borderRadius: 11, background: "var(--surface-solid)" }}>
+                            <label htmlFor={`modal-star-department-${guest.id}`} style={{ fontSize: 12.5, fontWeight: 650, color: "var(--cream)" }}>
+                              Département de service <span style={{ color: "var(--gold)" }}>*</span>
+                            </label>
+                            <input
+                              id={`modal-star-department-${guest.id}`}
+                              className="input"
+                              type="text"
+                              value={starDepartmentDraft}
+                              onChange={event => {
+                                setStarDepartmentDraft(event.target.value.toLocaleUpperCase("fr-BE"));
+                                if (starDepartmentError) setStarDepartmentError("");
+                              }}
+                              onKeyDown={event => {
+                                if (event.key === "Enter" && starDepartmentDraft.trim() && !isSavingStarDepartment) {
+                                  event.preventDefault();
+                                  void saveStarDepartment(guest.id);
+                                }
+                              }}
+                              placeholder="Nom du département"
+                              disabled={isSavingStarDepartment}
+                              style={{ width: "100%", fontSize: 13, minHeight: 38, background: "var(--surface)", color: "var(--cream)" }}
+                            />
+                            {starDepartmentError && <div role="alert" style={{ color: "var(--red)", fontSize: 12 }}>{starDepartmentError}</div>}
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                              <button
+                                type="button"
+                                className="btn btn-subtle btn-sm"
+                                disabled={isSavingStarDepartment}
+                                onClick={() => {
+                                  setStarDepartmentPromptGuestId(null);
+                                  setStarDepartmentDraft("");
+                                  setStarDepartmentError("");
+                                }}
+                              >Annuler</button>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={!starDepartmentDraft.trim() || isSavingStarDepartment}
+                                onClick={() => saveStarDepartment(guest.id)}
+                                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                              >{isSavingStarDepartment && <Loader2 size={13} className="animate-spin" />} Confirmer le département</button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className={soulStyles.subsectionDivider}>
+                        <h4 className={soulStyles.groupHeading}>12 Piliers (formation — 4 séances)</h4>
+                        <div className={soulStyles.toggleGrid}>
+                          <ModalCheckToggle label="Séance 1" checked={Boolean(guest.piliers1)} onChange={() => toggleSuivi(guest.id, "piliers1")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Séance 2" checked={Boolean(guest.piliers2)} onChange={() => toggleSuivi(guest.id, "piliers2")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Séance 3" checked={Boolean(guest.piliers3)} onChange={() => toggleSuivi(guest.id, "piliers3")} disabled={isRestricted} />
+                          <ModalCheckToggle label="Séance 4" checked={Boolean(guest.piliers4)} onChange={() => toggleSuivi(guest.id, "piliers4")} disabled={isRestricted} />
+                          <ModalCheckToggle label="12 Piliers Terminé" checked={Boolean(guest.termine12Piliers)} onChange={() => toggleSuivi(guest.id, "termine12Piliers")} disabled={isRestricted} />
+                        </div>
+                      </div>
+
+                      <div className={soulStyles.subsectionDivider}>
+                        <div className={soulStyles.noteField}>
+                          <label htmlFor={`modal-followup-notes-${guest.id}`}>Commentaires de suivi / Notes d’accompagnement</label>
+                          <textarea
+                            id={`modal-followup-notes-${guest.id}`}
+                            className={soulStyles.noteTextarea}
+                            rows={3}
+                            value={guest.commentaireSuivi || ""}
+                            disabled={isRestricted}
+                            placeholder="Notes détaillées sur son parcours spirituel, ses défis, ses besoins de prière…"
+                            onChange={e => {
+                              const val = e.target.value;
+                              pendingFollowupNoteRef.current = {
+                                guestId: guest.id,
+                                note: val,
+                                rawComment: guest.rawCommentaireSuivi || "",
+                              };
+                              setGuests(prev => prev.map(g => g.id === guest.id ? { ...g, commentaireSuivi: val } : g));
+                            }}
+                            onBlur={e => {
+                              void persistFollowupNote(guest.id, guest.rawCommentaireSuivi || "", e.target.value);
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <footer className={soulStyles.modalFooter}>
+                  <div className={soulStyles.modalFooterLeft}>
+                    <button
+                      type="button"
+                      className={soulStyles.modalCompleteBtn}
+                      onClick={() => handleCompleteFollowup(guest.id)}
+                      title="Terminer votre suivi et classer cette personne comme fidélisée"
+                    >
+                      <CheckCircle2 size={15} aria-hidden="true" /> Terminer le suivi
+                    </button>
+                    <span className={soulStyles.modalFooterStatus}>Enregistrement automatique</span>
+                  </div>
+                  <div className={soulStyles.modalFooterActions}>
+                    <button type="button" className={soulStyles.modalClosePrimaryBtn} onClick={closeEnSuiviModal}>
+                      Fermer
+                    </button>
+                  </div>
+                </footer>
+              </div>
+            </div>
+          );
+        })(),
+        document.body
+      )}
+
       {/* Modales pour le workflow de triage et qualification */}
       <GuestArrivalDetailsModal
         isOpen={Boolean(selectedArrivalGuest)}
@@ -4355,6 +5398,8 @@ function AffectationPage() {
         churchName={churchName}
         guest={qualifyingGuest}
         onConfirm={handleConfirmConserve}
+        onRecontact={handleConfirmRecontact}
+        onRetire={handleConfirmRetireFromCr}
       />
 
       <RetireGuestModal
@@ -4384,6 +5429,24 @@ function AffectationPage() {
         onRecordReminderSent={handleRecordWhatsAppReminderSent}
       />
     </div>
+  );
+}
+
+function ModalCheckToggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={soulStyles.toggleItem}
+      data-checked={checked ? "true" : "false"}
+      aria-pressed={checked}
+      disabled={disabled}
+      onClick={onChange}
+    >
+      <span className={soulStyles.checkBox} aria-hidden="true">
+        {checked && <Check size={13} strokeWidth={2.8} />}
+      </span>
+      <span>{label}</span>
+    </button>
   );
 }
 

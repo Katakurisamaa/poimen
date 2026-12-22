@@ -34,11 +34,15 @@ const {
 test("formatChosenLocalChurchQuestion builds exact personalized church wording", () => {
   assert.equal(
     formatChosenLocalChurchQuestion("ICC Charleroi"),
-    "A-t-il choisi ICC Charleroi comme église locale ?"
+    "A choisi de faire d’ICC Charleroi son église locale"
+  );
+  assert.equal(
+    formatChosenLocalChurchQuestion("Charleroi"),
+    "A choisi de faire de Charleroi son église locale"
   );
   assert.equal(
     formatChosenLocalChurchQuestion("  "),
-    "A-t-il choisi notre église comme église locale ?"
+    "A choisi de faire de notre église son église locale"
   );
   assert.equal(formatChosenLocalChurchShort("ICC Charleroi"), "A choisi ICC Charleroi");
 });

@@ -382,6 +382,130 @@
   color: var(--action-ink);
 }
 
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.statusDot[data-tone="red"] {
+  background: var(--red);
+}
+
+.statusDot[data-tone="amber"] {
+  background: var(--orange);
+}
+
+.statusDot[data-tone="celadon"] {
+  background: var(--accent);
+}
+
+.statusDot[data-tone="green"] {
+  background: var(--green);
+}
+
+.statusTabActive .statusDot {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--action-ink) 30%, transparent);
+}
+
+.tabDivider {
+  width: 1px;
+  height: 22px;
+  align-self: center;
+  margin-inline: 2px;
+  background: var(--border);
+}
+
+.fidelizedTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--green) 35%, var(--border));
+  background: color-mix(in srgb, var(--green-bg) 52%, var(--surface));
+  color: var(--green);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-ui), border-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+}
+
+.fidelizedTab:hover {
+  border-color: var(--green);
+  background: var(--green-bg);
+}
+
+.fidelizedTabActive {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
+}
+
+.fidelizedTabActive:hover {
+  background: color-mix(in srgb, var(--green) 90%, #000000);
+  color: #ffffff;
+}
+
+.toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 650;
+  box-shadow: var(--shadow-lg);
+  max-width: min(92vw, 440px);
+}
+
+.toastOk {
+  background: var(--action-bg);
+  color: var(--action-ink);
+}
+
+.toastErr {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.crossTabHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.crossTabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crossTabBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .tabCount {
   font-size: 11.5px;
   font-weight: 700;
@@ -500,9 +624,13 @@
   line-height: 1.35;
 }
 
+.badgeToContact,
 .badgePending,
+.badgeOverdue,
+.badgeReminder,
 .badgeActive,
 .badgeFidelized,
+.badgeClosedMotif,
 .badgeLocalChurch,
 .badgeFamily {
   display: inline-flex;
@@ -515,19 +643,40 @@
   line-height: 1.4;
 }
 
+.badgeToContact {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
 .badgePending {
   background: var(--orange-bg);
   color: var(--orange);
 }
 
+.badgeOverdue {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.badgeReminder {
+  background: var(--orange-bg);
+  color: var(--orange);
+}
+
 .badgeActive {
-  background: var(--sky-bg);
-  color: var(--sky);
+  background: var(--tint);
+  color: var(--accent);
 }
 
 .badgeFidelized {
   background: var(--green-bg);
   color: var(--green);
+}
+
+.badgeClosedMotif {
+  background: var(--surface-soft);
+  color: var(--muted);
+  border: 1px solid var(--border);
 }
 
 .badgeLocalChurch {
@@ -601,6 +750,126 @@
   display: grid;
   gap: 18px;
   background: var(--surface-solid);
+}
+
+.closedBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--cream-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.retryBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 14px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--orange) 28%, var(--border));
+  background: color-mix(in srgb, var(--orange-bg) 42%, var(--surface-solid));
+}
+
+.retryBarInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--orange);
+}
+
+.retryBarInfo strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cream);
+  line-height: 1.25;
+}
+
+.retryBarInfo small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.retryBarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.retryAttemptBtn,
+.quickDateBtn,
+.quickDateClear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-ui), background-color 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+
+.retryAttemptBtn {
+  border-color: color-mix(in srgb, var(--orange) 42%, var(--border));
+  color: var(--orange);
+}
+
+.retryAttemptBtnActive {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #ffffff;
+}
+
+.retryAttemptBtnActive:hover {
+  color: #ffffff;
+  border-color: var(--orange);
+}
+
+.retryAttemptBtn:hover,
+.quickDateBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.quickDateClear {
+  border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.retryDateInput {
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--control-border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.keyBlock[data-readonly="true"] {
+  opacity: 0.72;
 }
 
 .keyBlock {
@@ -957,13 +1226,160 @@
 
 .retireBox {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 12px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--red) 28%, var(--border));
-  background: color-mix(in srgb, var(--red-bg) 45%, var(--surface-solid));
+  background: color-mix(in srgb, var(--red-bg) 38%, var(--surface-solid));
 }
 
+.retireBoxHead {
+  display: grid;
+  gap: 3px;
+}
+
+.retireBoxTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.retireBox p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.motifGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.motifCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-ui), background-color 140ms var(--ease-ui), box-shadow 140ms var(--ease-ui);
+}
+
+.motifCard:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+}
+
+.motifCardActive {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red-bg) 68%, var(--surface-solid));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 14%, transparent);
+}
+
+.motifIconWrap {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+.motifCardActive .motifIconWrap {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.motifCardLabel {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--cream);
+}
+
+.motifRadio {
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--control-border);
+  background: var(--surface-solid);
+  color: #ffffff;
+}
+
+.motifCardActive .motifRadio {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+@media (max-width: 560px) {
+  .motifGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.outcomeRow, .upToDate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.outcomeRow {
+  justify-content: space-between;
+}
+
+.outcomeRow .toggleItem {
+  border-color: var(--control-border);
+}
+
+.upToDate {
+  background: var(--green-bg);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.moreDetails:not([hidden]) {
+  display: contents;
+}
+
+.moreDetails > * {
+  flex-shrink: 0;
+}
+
+.dangerBtn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.retireBox select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--control-border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 16px;
+}
+
+.retireBox label,
 .retireBox p {
   margin: 0;
   font-size: 13px;
@@ -1022,7 +1438,288 @@
   color: var(--muted);
 }
 
+/* Batch-save follow-up modal */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 20px 16px;
+  background: rgba(12, 19, 20, 0.56);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.modalDialog {
+  width: 100%;
+  max-width: 780px;
+  max-height: min(90dvh, 880px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.modalHeader {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.modalIdentity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.modalIdentityText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modalIdentityText h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--cream);
+  line-height: 1.2;
+}
+
+.modalIdentityText span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.modalHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.modalIconBtn,
+.modalCloseBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream-dim);
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-ui), color 140ms var(--ease-ui), background-color 140ms var(--ease-ui);
+}
+
+.modalIconBtn:hover,
+.modalCloseBtn:hover {
+  border-color: var(--control-border);
+  color: var(--cream);
+  background: var(--surface-soft);
+}
+
+.modalBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modalBody > * {
+  flex-shrink: 0;
+}
+
+.modalSection {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: visible;
+}
+
+.modalSection[data-readonly="true"] {
+  opacity: 0.72;
+}
+
+.modalSectionHeader {
+  display: grid;
+  gap: 2px;
+  padding: 13px 16px;
+}
+
+.modalSectionHeader h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.modalSectionHeader small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.failedCallStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+}
+
+.shortCrStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.conditionalStack {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.conditionalBlock {
+  display: grid;
+  gap: 6px;
+}
+
+.conditionalChild {
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  display: grid;
+  gap: 8px;
+}
+
+.closureBlock {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-light);
+}
+
+.closureLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.closureActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.modalFooter {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.modalFooterInfo {
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.modalPreviewHint {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.modalFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.modalSaveBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--action-bg);
+  color: var(--action-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-ui), opacity 150ms var(--ease-ui);
+}
+
+.modalSaveBtn:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+
+.modalSaveBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 @media (max-width: 680px) {
+  .tabDivider {
+    display: none;
+  }
+
+  .modalOverlay {
+    padding: 0;
+    align-items: end;
+  }
+
+  .modalDialog {
+    max-width: 100%;
+    max-height: 94dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+
+  .modalHeader,
+  .modalBody,
+  .modalFooter {
+    padding-inline: 14px;
+  }
+
+  .modalFooterActions {
+    width: 100%;
+  }
+
+  .modalFooterActions > button {
+    flex: 1 1 auto;
+    padding-inline: 9px;
+    justify-content: center;
+  }
+
   .topBar {
     padding-right: 54px;
   }
@@ -1058,5 +1755,11 @@
   .rowActions {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .rowActions > * {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
   }
 }

@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import { 
   Phone, Mail, Calendar, User, Eye, UserCheck, UserMinus, Bell,
   AlertTriangle, CheckCircle2, ShieldCheck, Clock, UserPlus, PhoneCall,
-  Home, Trash2, Search, X, MoreHorizontal, Edit3, MessageSquare
+  Home, Trash2, Search, X, MoreHorizontal, Edit3, MessageSquare,
+  PhoneMissed, RotateCcw, CalendarClock, Check
 } from "lucide-react";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { assignedCounselorId, resolveAssignedCounselor } from "@/lib/counselor-assignment";
 import { formatNotificationDate, formatReminderTimestamp, getReminderEligibility, reminderHistoryKey, toGuestNotificationTarget } from "@/lib/counselor-whatsapp-notifications";
+import { formatFollowupMotif, formatRetryBadge } from "@/lib/followup-queue";
 import styles from "./TriageListView.module.css";
 
 export interface CounselorOption {
@@ -20,13 +22,17 @@ export interface CounselorOption {
 }
 
 interface TriageListViewProps {
-  mode: "unassigned" | "my_assignments" | "completed" | "retired" | "all_guests" | "reminders";
+  mode: "unassigned" | "my_assignments" | "my_retries" | "my_closed" | "completed" | "retired" | "all_guests" | "reminders";
   guests: any[];
   counselors: CounselorOption[];
+  today?: string;
   onAssign?: (guestId: string, counselorId: string | null) => Promise<void>;
   onOpenVoirPlus: (guest: any) => void;
   onOpenConserver?: (guest: any) => void;
   onOpenRetirer?: (guest: any) => void;
+  onLogFailedAttempt?: (guest: any) => void;
+  onScheduleRetry?: (guest: any, day: string | null) => void;
+  onReopenGuest?: (guest: any) => void;
   onOpenCrWhatsApp?: (guest: any) => void;
   onNotifyCounselorWhatsApp?: (guest: any, counselor: CounselorOption, type: "assignment" | "reminder") => void;
   latestReminderByGuest?: Record<string, string>;
@@ -55,12 +61,13 @@ const formatDisplayDate = (d?: string) => {
 const MOTIF_LABELS: Record<string, string> = {
   ne_decroche_pas: "Ne décroche pas",
   faux_numero: "Faux numéro",
+  numero_errone: "Numéro erroné",
   pas_de_numero: "Pas de numéro",
-  autre_eglise: "Autre église",
-  pas_interesse: "Pas intéressé(e)",
+  autre_eglise: "Persévère ailleurs",
+  pas_interesse: "Ne souhaite plus être contacté",
   demenagement: "Déménagement",
-  retire_depuis_mes_ames: "Retiré de mon suivi",
-  autre: "Autre raison"
+  retire_depuis_mes_ames: "Retiré du suivi",
+  autre: "Autre motif"
 };
 
 function parseRetiredComment(raw?: string): { humanNote: string; lastCall: string } {
@@ -104,10 +111,14 @@ export default function TriageListView({
   mode,
   guests,
   counselors,
+  today = "",
   onAssign,
   onOpenVoirPlus,
   onOpenConserver,
   onOpenRetirer,
+  onLogFailedAttempt,
+  onScheduleRetry,
+  onReopenGuest,
   onOpenCrWhatsApp,
   onNotifyCounselorWhatsApp,
   latestReminderByGuest = {},
@@ -191,7 +202,8 @@ export default function TriageListView({
         <div className={styles.emptyIcon}>
           {mode === "unassigned" && <ShieldCheck size={26} />}
           {mode === "my_assignments" && <UserCheck size={26} />}
-          {mode === "completed" && <CheckCircle2 size={26} />}
+          {mode === "my_retries" && <CalendarClock size={26} />}
+          {(mode === "completed" || mode === "my_closed") && <CheckCircle2 size={26} />}
           {mode === "retired" && <Clock size={26} />}
           {mode === "all_guests" && <User size={26} />}
           {mode === "reminders" && <Bell size={26} />}
@@ -199,6 +211,8 @@ export default function TriageListView({
         <h3 className={styles.emptyTitle}>
           {mode === "unassigned" && "Aucun invité en attente d'affectation"}
           {mode === "my_assignments" && "Personne à contacter pour le moment"}
+          {mode === "my_retries" && "Aucune personne à recontacter"}
+          {mode === "my_closed" && "Aucun accompagnement terminé"}
           {mode === "completed" && "Aucune personne fidélisée pour le moment"}
           {mode === "retired" && "Aucune personne dans Sans suite"}
           {mode === "all_guests" && "Aucun invité trouvé"}
@@ -206,7 +220,9 @@ export default function TriageListView({
         </h3>
         <p className={styles.emptySubtitle}>
           {mode === "unassigned" && "Tous les nouveaux arrivants sont affectés."}
-          {mode === "my_assignments" && "Aucun premier contact en attente."}
+          {mode === "my_assignments" && "Tous vos nouveaux invités ont déjà été contactés ou placés dans À recontacter."}
+          {mode === "my_retries" && "Les personnes marquées « À recontacter » et les rappels programmés échus apparaissent ici."}
+          {mode === "my_closed" && "L’historique des suivis terminés et dossiers sans suite apparaît ici."}
           {mode === "completed" && "Les suivis ouverts et terminés sont inclus."}
           {mode === "retired" && "Aucun dossier clôturé."}
           {mode === "all_guests" && "Aucun invité pour ces critères."}
@@ -259,6 +275,16 @@ export default function TriageListView({
               <span className={styles.summaryHighlight}>{guests.length}</span> personne{guests.length > 1 ? "s" : ""} à contacter pour premier échange et qualification
             </>
           )}
+          {mode === "my_retries" && (
+            <>
+              <span className={styles.summaryHighlight}>{guests.length}</span> personne{guests.length > 1 ? "s" : ""} à recontacter
+            </>
+          )}
+          {mode === "my_closed" && (
+            <>
+              <span className={styles.summaryHighlight}>{guests.length}</span> dossier{guests.length > 1 ? "s" : ""} clôturé{guests.length > 1 ? "s" : ""} (suivis terminés et sans suite)
+            </>
+          )}
           {mode === "completed" && (
             <>
               <span className={styles.summaryHighlight}>{guests.length}</span> personne{guests.length > 1 ? "s" : ""} fidélisée{guests.length > 1 ? "s" : ""}
@@ -290,8 +316,13 @@ export default function TriageListView({
           const primaryContact = g.phone ? g.phone : g.email ? g.email : null;
           const isPhone = Boolean(g.phone);
           const completed = g.suiviTermine || g.motifRetrait === "suivi_termine";
-          const motifLabel = mode === "completed" ? (completed ? "Fidélisé · suivi terminé" : "Fidélisé · suivi ouvert") : (g.motifRetrait ? (MOTIF_LABELS[g.motifRetrait] || g.motifRetrait) : (g.raisonEchec || "Sans suite"));
+          const motifLabel = mode === "completed"
+            ? (completed ? "Fidélisé · suivi terminé" : "Fidélisé · suivi ouvert")
+            : mode === "my_closed"
+              ? (completed ? "Suivi terminé" : `Sans suite · ${formatFollowupMotif(g.motifRetrait)}`)
+              : (g.motifRetrait ? (MOTIF_LABELS[g.motifRetrait] || g.motifRetrait) : (g.raisonEchec || "Sans suite"));
           const retiredByName = g.retirePar ? (counselorNameMap.get(g.retirePar) || "Conseiller") : null;
+          const retryBadge = mode === "my_retries" && today ? formatRetryBadge(g.retryOn, today) : null;
 
           return (
             <div key={g.id} className={styles.card}>
@@ -303,9 +334,19 @@ export default function TriageListView({
                       {g.civility} {g.firstName} {g.lastName}
                     </span>
                     {!followup && g.age && <span className={styles.badgeAge}>{g.age}</span>}
-                    {(mode === "retired" || mode === "completed") && (
-                      <span className={mode === "completed" ? styles.badgeCompleted : styles.badgeMotif}>
-                        {mode === "completed" ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} {motifLabel}
+                    {mode === "my_retries" && (
+                      <>
+                        <span className={retryBadge?.overdue ? styles.badgeMotif : styles.badgeRetry}>
+                          <Bell size={12} /> {retryBadge ? retryBadge.label : "À recontacter"}
+                        </span>
+                        {g.appelAbouti && (
+                          <span className={styles.badgeInFollowup}>En suivi</span>
+                        )}
+                      </>
+                    )}
+                    {(mode === "retired" || mode === "completed" || mode === "my_closed") && (
+                      <span className={(mode === "completed" || (mode === "my_closed" && completed)) ? styles.badgeCompleted : styles.badgeMotif}>
+                        {(mode === "completed" || (mode === "my_closed" && completed)) ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />} {motifLabel}
                       </span>
                     )}
                   </div>
@@ -367,8 +408,8 @@ export default function TriageListView({
                     )}
                   </div>
 
-                  {/* Comment snippet and call history in retired mode */}
-                  {(mode === "retired" || mode === "completed") && (() => {
+                  {/* Comment snippet and call history in retired/closed mode */}
+                  {(mode === "retired" || mode === "completed" || mode === "my_closed") && (() => {
                     const { humanNote, lastCall } = parseRetiredComment(g.commentaireSuivi);
                     if (!humanNote && !lastCall) return null;
                     return (
@@ -421,20 +462,81 @@ export default function TriageListView({
                   <>
                     <button
                       type="button"
-                      className={styles.btnConserver}
-                      onClick={() => onOpenConserver && onOpenConserver(g)}
-                      title="Prendre cette âme en suivi (transférer dans Mes âmes)"
+                      className={styles.btnVoirPlus}
+                      onClick={() => onOpenVoirPlus(g)}
+                      title="Voir les informations saisies au formulaire"
                     >
-                      <UserCheck size={14} /> Prendre en suivi
+                      <Eye size={14} /> Fiche
                     </button>
                     <button
                       type="button"
-                      className={styles.btnRetirer}
-                      onClick={() => onOpenRetirer && onOpenRetirer(g)}
-                      title="Classer sans suite (transférer dans l’onglet Sans suite)"
+                      className={styles.btnConserver}
+                      onClick={() => onOpenConserver && onOpenConserver(g)}
+                      title="Ouvrir le compte rendu d’appel (Appel abouti, À recontacter ou Sans suite)"
                     >
-                      <UserMinus size={14} /> Sans suite
+                      <UserCheck size={14} /> Faire le CR
                     </button>
+                  </>
+                )}
+
+                {mode === "my_retries" && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.btnVoirPlus}
+                      onClick={() => onOpenVoirPlus(g)}
+                      title="Voir les informations saisies au formulaire"
+                    >
+                      <Eye size={14} /> Fiche
+                    </button>
+                    {!g.appelAbouti ? (
+                      <button
+                        type="button"
+                        className={styles.btnConserver}
+                        onClick={() => onOpenConserver && onOpenConserver(g)}
+                        title="Ouvrir le compte rendu d’appel"
+                      >
+                        <UserCheck size={14} /> Faire le CR
+                      </button>
+                    ) : (
+                      <>
+                        {onScheduleRetry && (
+                          <input
+                            type="date"
+                            min={today || undefined}
+                            value={g.retryOn || ""}
+                            aria-label={`Date pour recontacter ${g.firstName} ${g.lastName}`}
+                            className={styles.retryDateInput}
+                            onChange={e => onScheduleRetry(g, e.target.value || null)}
+                          />
+                        )}
+                        {onScheduleRetry && (
+                          <button
+                            type="button"
+                            className={styles.btnConserver}
+                            onClick={() => onScheduleRetry(g, null)}
+                            title="Marquer le rappel comme effectué et retourner dans En suivi"
+                          >
+                            <Check size={14} /> Rappel fait
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {mode === "my_closed" && (
+                  <>
+                    {onReopenGuest && (
+                      <button
+                        type="button"
+                        className={styles.btnConserver}
+                        onClick={() => onReopenGuest(g)}
+                        title="Réactiver cet accompagnement"
+                      >
+                        <RotateCcw size={14} /> Réactiver
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={styles.btnVoirPlus}

@@ -2311,9 +2311,13 @@ export interface ConserveGuestPayload {
   choisiNotreEglise?: boolean;
   groupeWhatsapp?: boolean;
   interetFormation?: boolean;
+  pcnc?: boolean;
   interetCDM?: boolean;
+  integreCDM?: boolean;
+  cdmHostFirstName?: string;
   piliers1?: boolean;
   souhaitSuivi?: boolean;
+  neSouhaitePlusEtreContacte?: boolean;
   rdvPastoral?: boolean;
   visiteDomicile?: boolean;
   aps?: boolean;
@@ -2342,9 +2346,17 @@ export async function conserveGuestAction(params: {
     .maybeSingle();
 
   const prevComment = currentGuest?.commentaire_suivi || "";
-  const cleanedPrev = prevComment.replace(/\[STATUT:[^\]]+\]\s*/gi, "").replace(/\[CHOISI_NOTRE_EGLISE\]\s*/gi, "").trim();
+  const cleanedPrev = prevComment
+    .replace(/\[STATUT:[^\]]+\]\s*/gi, "")
+    .replace(/\[RAPPEL:[^\]]*\]\s*/gi, "")
+    .replace(/\[HOTE_CDM:[^\]]*\]\s*/gi, "")
+    .replace(/\[CHOISI_NOTRE_EGLISE\]\s*/gi, "")
+    .trim();
   const newComment = params.payload.commentaireSuivi ? params.payload.commentaireSuivi.trim() : "";
-  const combinedComment = `[STATUT:conserve] ${newComment || cleanedPrev}`.trim();
+  const integreCdm = Boolean(params.payload.interetCDM && params.payload.integreCDM);
+  const cdmHost = integreCdm ? (params.payload.cdmHostFirstName || "").trim() : "";
+  const hostTag = cdmHost ? `[HOTE_CDM: ${cdmHost}]` : "";
+  const combinedComment = ["[STATUT:conserve]", hostTag, newComment || cleanedPrev].filter(Boolean).join(" ").trim();
   const fallbackCommentWithChoice = params.payload.choisiNotreEglise
     ? `${CHOSEN_LOCAL_CHURCH_TAG} ${combinedComment}`.trim()
     : combinedComment;
@@ -2357,9 +2369,13 @@ export async function conserveGuestAction(params: {
     choisi_notre_eglise: Boolean(params.payload.choisiNotreEglise),
     groupe_whatsapp: Boolean(params.payload.groupeWhatsapp),
     interet_formation: Boolean(params.payload.interetFormation),
+    pcnc: Boolean(params.payload.interetFormation && params.payload.pcnc),
     interet_cdm: Boolean(params.payload.interetCDM),
+    integre_cdm: integreCdm,
+    prenom_hote_cdm: cdmHost || null,
     piliers_1: Boolean(params.payload.piliers1),
-    souhait_suivi: Boolean(params.payload.souhaitSuivi),
+    souhait_suivi: params.payload.neSouhaitePlusEtreContacte ? false : Boolean(params.payload.souhaitSuivi),
+    souhaite_etre_contacte: !params.payload.neSouhaitePlusEtreContacte,
     rdv_pastoral: Boolean(params.payload.rdvPastoral),
     visite_domicile: Boolean(params.payload.visiteDomicile),
     aps: Boolean(params.payload.aps),
@@ -2410,7 +2426,7 @@ export async function retireGuestAction(params: {
   commentaire: string;
   appelAbouti?: boolean;
 }) {
-  const allowedMotifs = new Set(["ne_decroche_pas", "faux_numero", "pas_de_numero", "autre_eglise", "pas_interesse", "demenagement", "autre"]);
+  const allowedMotifs = new Set(["ne_decroche_pas", "faux_numero", "numero_errone", "pas_de_numero", "autre_eglise", "pas_interesse", "demenagement", "autre"]);
   if (!allowedMotifs.has(params.motif)) return { success: false, error: "Motif de retrait invalide." };
 
   const serverSupabase = await createServerClient();
@@ -2422,7 +2438,7 @@ export async function retireGuestAction(params: {
 
   const supabase = await getServiceSupabase();
 
-  const isFauxNumero = params.motif === "faux_numero";
+  const isFauxNumero = params.motif === "faux_numero" || params.motif === "numero_errone";
   const isPasDeNumero = params.motif === "pas_de_numero";
   const isNeDecrochePas = params.motif === "ne_decroche_pas";
   const isAutreEglise = params.motif === "autre_eglise";
@@ -2602,6 +2618,7 @@ export async function completeGuestFollowupAction(params: {
   const cleanComment = previousComment
     .replace(/\[STATUT:\s*[^\]]+\]\s*/gi, "")
     .replace(/\[MOTIF_RETRAIT:\s*[^\]]+\]\s*/gi, "")
+    .replace(/\[RAPPEL:[^\]]*\]\s*/gi, "")
     .replace(/\[RETIRE_PAR:\s*[^\]]+\]\s*/gi, "")
     .replace(/\[RETIRE_AT:\s*[^\]]+\]\s*/gi, "")
     .trim();

@@ -6,6 +6,7 @@ import {
   X, UserMinus, AlertTriangle, PhoneOff, PhoneForwarded, 
   Church, ShieldAlert, MessageSquare, Loader2, PhoneCall, Check
 } from "lucide-react";
+import { isFailedCallMotif } from "@/lib/followup-queue";
 import styles from "./RetireGuestModal.module.css";
 
 export interface RetirePayload {
@@ -31,18 +32,16 @@ interface Props {
 }
 
 const MOTIFS = [
-  { id: "ne_decroche_pas", label: "Ne décroche pas suite à plusieurs relances", icon: PhoneForwarded },
-  { id: "faux_numero", label: "Faux numéro / Numéro erroné", icon: PhoneOff },
-  { id: "pas_de_numero", label: "Pas de numéro de téléphone", icon: PhoneOff },
-  { id: "autre_eglise", label: "Fréquente déjà une autre église", icon: Church },
-  { id: "pas_interesse", label: "Ne souhaite pas être contacté(e) / suivi(e)", icon: ShieldAlert },
-  { id: "autre", label: "Autre raison", icon: AlertTriangle }
+  { id: "faux_numero", label: "Faux numéro", icon: PhoneOff },
+  { id: "numero_errone", label: "Numéro erroné", icon: PhoneForwarded },
+  { id: "autre_eglise", label: "Persévère ailleurs", icon: Church },
+  { id: "autre", label: "Autre motif", icon: AlertTriangle }
 ];
 
 export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [selectedMotif, setSelectedMotif] = useState<string>("ne_decroche_pas");
+  const [selectedMotif, setSelectedMotif] = useState<string>("faux_numero");
   const [autreEglise, setAutreEglise] = useState<string>("");
   const [commentaire, setCommentaire] = useState<string>("");
   const [appelAbouti, setAppelAbouti] = useState<boolean>(false);
@@ -50,17 +49,16 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
 
   useEffect(() => {
     if (!isOpen || !guest) return;
-    const hasPhone = Boolean(guest.phone && guest.phone.trim());
-    setSelectedMotif(hasPhone ? "ne_decroche_pas" : "pas_de_numero");
+    setSelectedMotif(guest.appelAbouti ? "autre_eglise" : "faux_numero");
     setAutreEglise("");
     setCommentaire("");
-    setAppelAbouti(hasPhone && guest.appelAbouti ? true : false);
+    setAppelAbouti(Boolean(guest.appelAbouti));
     setErrorMsg("");
   }, [isOpen, guest]);
 
   const handleSelectMotif = (motifId: string) => {
     setSelectedMotif(motifId);
-    if (motifId === "ne_decroche_pas" || motifId === "faux_numero" || motifId === "pas_de_numero") {
+    if (isFailedCallMotif(motifId)) {
       setAppelAbouti(false);
     } else if (motifId === "autre_eglise" || motifId === "pas_interesse" || motifId === "demenagement") {
       setAppelAbouti(true);
@@ -86,6 +84,11 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+
+    if (!selectedMotif || (appelAbouti && isFailedCallMotif(selectedMotif))) {
+      setErrorMsg("Choisissez un motif compatible avec le résultat de l’appel.");
+      return;
+    }
 
     if (!commentaire.trim()) {
       setErrorMsg("Veuillez renseigner un commentaire ou rapport pour justifier le retrait.");
@@ -155,7 +158,7 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
           <div className={styles.motifSection}>
             <span className={styles.sectionLabel}>Motif principal</span>
             <div className={styles.motifList}>
-              {MOTIFS.map((item) => {
+              {MOTIFS.filter(item => !appelAbouti || !isFailedCallMotif(item.id)).map((item) => {
                 const isSelected = selectedMotif === item.id;
                 const Icon = item.icon;
                 return (
@@ -205,7 +208,10 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
               <button
                 type="button"
                 className={`${styles.callStatusBtn} ${appelAbouti ? styles.callStatusBtnSuccessActive : ""}`}
-                onClick={() => setAppelAbouti(true)}
+                onClick={() => {
+                  if (isFailedCallMotif(selectedMotif)) setSelectedMotif("");
+                  setAppelAbouti(true);
+                }}
               >
                 <div className={styles.callStatusIconWrapper}>
                   <PhoneCall size={16} />
@@ -271,7 +277,7 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
             </button>
             <button 
               type="submit" 
-              disabled={submitting} 
+              disabled={submitting || !selectedMotif}
               className={styles.submitBtn}
             >
               {submitting ? (

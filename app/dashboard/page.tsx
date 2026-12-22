@@ -11,6 +11,8 @@ import { adminSignUp, getIntegrationDropdownList, getFamilyLeadersList, createFa
 import { SUPER_ADMIN_EMAIL } from "@/lib/auth-contexts";
 import { getActiveContext, getActiveSpaceType, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
+import { loyaltyToday } from "@/lib/guest-loyalty";
+import { dueToday, readRetryDay } from "@/lib/followup-queue";
 import TodayActions, { type TodayData } from "@/components/experience/TodayActions";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
@@ -494,11 +496,26 @@ export default function DashboardPage() {
         const hasResp = Boolean(guest.assigned_to || (guest.responsible && guest.responsible !== "Non assigné" && guest.responsible.trim() !== ""));
         return !hasResp;
       });
+      const todayKey = loyaltyToday();
       const integrationMyPending = invites.filter((guest: any) => {
         const isMine = guest.assigned_to === userInfo?.id || (!guest.assigned_to && userNameStr && guest.responsible === userNameStr);
         if (!isMine) return false;
-        if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve") return false;
-        return !guest.appel_abouti;
+        const rawComment = typeof guest.commentaire_suivi === "string" ? guest.commentaire_suivi : "";
+        const statut = guest.statut_affectation === "sans_suite"
+          ? "sans_suite"
+          : (guest.statut_affectation === "conserve" || Boolean(guest.appel_abouti))
+            ? "conserve"
+            : guest.statut_affectation || "en_attente_contact";
+        return dueToday({
+          statutAffectation: statut,
+          motifRetrait: guest.motif_retrait || null,
+          suiviTermine: guest.motif_retrait === "suivi_termine",
+          appelAbouti: Boolean(guest.appel_abouti),
+          retryOn: statut === "sans_suite" ? null : readRetryDay(rawComment, statut === "conserve"),
+          neDecrochePas: Boolean(guest.ne_decroche_pas || /\[NE_DECROCHE_PAS\]/i.test(rawComment)),
+          fauxNumero: Boolean(guest.faux_numero || /\[FAUX_NUMERO\]/i.test(rawComment)),
+          raisonEchec: guest.raison_echec || "",
+        }, todayKey);
       });
       const integrationReminders = invites.filter((guest: any) => {
         if (guest.statut_affectation === "sans_suite" || guest.statut_affectation === "conserve" || guest.suivi_termine || guest.appel_abouti) return false;

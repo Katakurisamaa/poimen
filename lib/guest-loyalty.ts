@@ -8,7 +8,9 @@ export const CHOSEN_LOCAL_CHURCH_TAG = "[CHOISI_NOTRE_EGLISE]";
 
 export function formatChosenLocalChurchQuestion(churchName?: string | null): string {
   const cleaned = typeof churchName === "string" ? churchName.trim() : "";
-  return `A-t-il choisi ${cleaned || "notre église"} comme église locale ?`;
+  if (!cleaned) return "A choisi de faire de notre église son église locale";
+  const elide = /^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(cleaned);
+  return `A choisi de faire ${elide ? `d’${cleaned}` : `de ${cleaned}`} son église locale`;
 }
 
 export function formatChosenLocalChurchShort(churchName?: string | null): string {

@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase, getSafeSession } from "@/lib/supabase";
 import { getActiveUserInfo } from "@/lib/client-session";
 import PoimenLoader from "@/components/brand/PoimenLoader";
+import { PwaUpdateSettings } from "@/components/PwaRegister";
 
 const AGE_RANGES = [
   "Moins de 18 ans",
@@ -735,6 +736,7 @@ export default function ProfilePage() {
               </form>
             </div>
           )}
+          <PwaUpdateSettings />
         </div>
       </div>
     </div>

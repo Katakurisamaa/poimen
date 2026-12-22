@@ -207,6 +207,66 @@
   color: var(--green);
 }
 
+.badgeRetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--orange-bg);
+  border: 1px solid color-mix(in srgb, var(--orange) 32%, transparent);
+  color: var(--orange);
+}
+
+.badgeInFollowup {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.btnRetry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--orange) 38%, var(--border));
+  background: color-mix(in srgb, var(--orange-bg) 55%, var(--surface-solid));
+  color: var(--orange);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btnRetry:hover {
+  border-color: var(--orange);
+  background: var(--orange-bg);
+}
+
+.retryDateInput {
+  min-height: 36px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--control-border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .badgeFamily {
   display: inline-flex;
   align-items: center;

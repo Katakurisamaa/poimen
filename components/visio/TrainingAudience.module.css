@@ -45,7 +45,7 @@
 .choices progress::-webkit-progress-value { background: var(--training-accent); border-radius: 7px; }
 .choices progress::-moz-progress-bar { background: var(--training-accent); border-radius: 7px; }
 .reactions blockquote, .correction { margin: 0; padding: 12px; border-radius: 10px; background: #1c292c; white-space: pre-wrap; overflow-wrap: anywhere; }
-.error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border-radius: 9px; color: #f28287; background: #3d1b1e; }
+.error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border-radius: 9px; color: var(--red, #e0826a); background: var(--red-bg, #331f1b); }
 .error p { margin: 0; }
 .error button { padding: 6px 10px; border: 1px solid currentColor; border-radius: 7px; }
 @media (max-width: 740px) {

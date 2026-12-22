@@ -174,6 +174,294 @@
   font-weight: 500;
   color: var(--cream);
   line-height: 1.25;
+  text-align: left;
+}
+
+.conditionalList {
+  display: grid;
+  gap: 8px;
+}
+
+.conditionalGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.conditionalChild {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  display: grid;
+  gap: 8px;
+}
+
+.pilotField {
+  display: grid;
+  gap: 5px;
+}
+
+.pilotLabel {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--cream);
+}
+
+.pilotInput {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--control-border);
+  background: var(--bg-deep);
+  color: var(--cream);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.pilotInput:focus {
+  border-color: var(--accent);
+}
+
+.formError {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--red);
+}
+
+.outcomeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.outcomeRow > .checkItem {
+  flex: 1 1 150px;
+}
+
+.checkItemWarn {
+  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  border-color: color-mix(in srgb, var(--orange) 40%, transparent);
+}
+
+.checkItemWarn .checkboxSquare {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #ffffff;
+}
+
+.retireTriggerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--red) 35%, var(--border));
+  background: var(--red-bg);
+  color: var(--red);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.retireTriggerBtn:hover {
+  border-color: var(--red);
+}
+
+.retirePanel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--red) 28%, var(--border));
+  background: color-mix(in srgb, var(--red-bg) 38%, var(--surface-solid));
+}
+
+.retirePanelHead {
+  display: grid;
+  gap: 3px;
+}
+
+.motifGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.motifCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.motifCard:hover {
+  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+}
+
+.motifCardActive {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red-bg) 68%, var(--surface-solid));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 14%, transparent);
+}
+
+.motifIconWrap {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+.motifCardActive .motifIconWrap {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.motifCardLabel {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--cream);
+}
+
+.motifRadio {
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--control-border);
+  background: var(--surface-solid);
+  color: #ffffff;
+}
+
+.motifCardActive .motifRadio {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.checkItemDanger {
+  background: color-mix(in srgb, var(--red-bg) 60%, var(--surface-solid));
+  border-color: color-mix(in srgb, var(--red) 42%, var(--border));
+}
+
+.checkItemDanger .checkboxSquare {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
+
+@media (max-width: 560px) {
+  .motifGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.retireHint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.retryStrip {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--orange) 28%, var(--border));
+  background: color-mix(in srgb, var(--orange-bg) 40%, var(--surface-solid));
+}
+
+.retryStripLabel {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--cream);
+}
+
+.retryQuickRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.quickDateBtn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.quickDateBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.retryDateInput {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--control-border);
+  background: var(--surface-solid);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.warnSubmitBtn,
+.dangerSubmitBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  padding: 8px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: #ffffff;
+}
+
+.warnSubmitBtn {
+  background: var(--orange);
+}
+
+.dangerSubmitBtn {
+  background: var(--red);
+}
+
+.warnSubmitBtn:disabled,
+.dangerSubmitBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .commentArea {

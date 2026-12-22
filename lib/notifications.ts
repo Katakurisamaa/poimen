@@ -1,5 +1,7 @@
 "use client";
 
+import icon192 from "@/public/brand/icon-192.png";
+
 export interface NotificationItem {
   id: string;
   type: "new_assignment" | "call_delayed" | "house_cell_request" | "pending_approval";
@@ -77,8 +79,8 @@ export async function showSystemNotification(
 
   const notificationOptions: NotificationOptions = {
     body: options?.body || "",
-    icon: options?.icon || "/brand/icon-192.png",
-    badge: options?.badge || "/brand/icon-192.png",
+    icon: options?.icon || icon192.src,
+    badge: options?.badge || icon192.src,
     tag: options?.tag || `poimen-${Date.now()}`,
     data: { url: options?.url || "/dashboard/affectation", ...(options?.data || {}) },
   };

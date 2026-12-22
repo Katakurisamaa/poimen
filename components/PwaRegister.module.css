@@ -1,0 +1,105 @@
+.notice {
+  position: fixed;
+  z-index: 980;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  inset-inline: 0;
+  box-sizing: border-box;
+  width: min(660px, calc(100% - 32px));
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--surface-solid);
+  color: var(--cream);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  box-shadow: 0 12px 40px rgb(3 32 28 / 18%);
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Leave dialogs and active editors undisturbed. */
+:global(body:has([aria-modal="true"], dialog[open], textarea:focus, input:focus, [contenteditable="true"]:focus)) .notice {
+  display: none;
+}
+
+.copy, .actions, .controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.copy svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.copy p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.controls {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--cream-dim);
+}
+
+.actions {
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.actions button {
+  min-height: 42px;
+  padding: 9px 13px;
+  font: inherit;
+  font-weight: 650;
+  border: 0;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.actions button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.apply {
+  background: var(--action-bg);
+  color: var(--action-ink);
+}
+
+.apply:hover {
+  background: var(--action-hover);
+}
+
+.later {
+  color: var(--cream-dim);
+  background: transparent;
+}
+
+.later:hover {
+  background: var(--tint);
+}
+
+@media (max-width: 720px) {
+  .notice {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .copy {
+    align-items: flex-start;
+  }
+
+  .actions {
+    justify-content: flex-end;
+  }
+}

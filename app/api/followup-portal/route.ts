@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { CHOSEN_LOCAL_CHURCH_TAG, hasChosenLocalChurch, hasChosenLocalChurchMarker, stripChosenLocalChurchMarker } from "@/lib/guest-loyalty";
+import { CHOSEN_LOCAL_CHURCH_TAG, hasChosenLocalChurch, hasChosenLocalChurchMarker, loyaltyToday, stripChosenLocalChurchMarker } from "@/lib/guest-loyalty";
+import { clearClosedMetadataTags, defaultRetryDay, dismissRetry, isCalendarDay, isFailedCallMotif, isFollowupClosed, readRetryDay, replaceFollowupNote, setRetryDay } from "@/lib/followup-queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_RETIRE_MOTIFS = new Set([
   "ne_decroche_pas",
   "faux_numero",
+  "numero_errone",
   "pas_de_numero",
   "autre_eglise",
   "pas_interesse",
@@ -17,6 +19,8 @@ const ALLOWED_RETIRE_MOTIFS = new Set([
 ]);
 
 const BOOLEAN_FIELDS = [
+  "aps",
+  "souhaite_etre_contacte",
   "appel_abouti",
   "ne_decroche_pas",
   "faux_numero",
@@ -91,10 +95,12 @@ function parseMotifRetrait(g: Record<string, any>): string {
   return match || "";
 }
 
-function isExcludedSansSuite(g: Record<string, any>): boolean {
-  const statut = parseRawStatut(g);
-  const motif = parseMotifRetrait(g);
-  return statut === "sans_suite" && motif !== "suivi_termine";
+function isClosedRow(g: Record<string, any>): boolean {
+  return isFollowupClosed({
+    statutAffectation: parseRawStatut(g),
+    motifRetrait: parseMotifRetrait(g),
+    suiviTermine: Boolean(g.suivi_termine),
+  });
 }
 
 function belongsToCounselor(
@@ -124,12 +130,12 @@ function mapGuestToPortal(g: Record<string, any>) {
   const rawComment = typeof g.commentaire_suivi === "string" ? g.commentaire_suivi : "";
   const rawStatut = parseRawStatut(g);
   const statut =
-    rawStatut === "sans_suite"
+    isClosedRow(g)
       ? "sans_suite"
       : rawStatut === "conserve" || Boolean(g.appel_abouti)
         ? "conserve"
         : rawStatut || "en_attente_contact";
-  const motif = parseMotifRetrait(g) || null;
+  const motif = parseMotifRetrait(g) || (g.suivi_termine ? "suivi_termine" : null);
   const fam = typeof g.famille_disciple === "string" && g.famille_disciple.trim()
     ? g.famille_disciple.trim()
     : "AUCUNE";
@@ -158,6 +164,7 @@ function mapGuestToPortal(g: Record<string, any>) {
     commentaire: g.commentaire || "",
     statutAffectation: statut,
     motifRetrait: motif,
+    retryOn: statut === "sans_suite" ? null : readRetryDay(rawComment, statut === "conserve"),
     appelAbouti: Boolean(g.appel_abouti),
     neDecrochePas: Boolean(g.ne_decroche_pas || /\[NE_DECROCHE_PAS\]/i.test(rawComment)),
     fauxNumero: Boolean(g.faux_numero || /\[FAUX_NUMERO\]/i.test(rawComment)),
@@ -311,9 +318,10 @@ export async function POST(request: Request) {
         })(),
       ]);
 
-      const activeGuests = allGuests.filter(g => !g.archived && !isExcludedSansSuite(g));
+      const visibleGuests = allGuests.filter(g => !g.archived);
+      const openGuests = visibleGuests.filter(g => !isClosedRow(g));
 
-      // Deduplicate counselors across active contexts, legacy profiles (excluding revoked contexts), and assigned guests
+      // Deduplicate counselors across active contexts, legacy profiles (excluding revoked contexts), and open assigned guests
       const counselorMap = new Map<string, { id: string | null; name: string; priority: number }>();
       const registerCounselor = (id: string | null, name: string | null | undefined, priority: number) => {
         const cleanName = typeof name === "string" ? name.trim() : "";
@@ -359,7 +367,7 @@ export async function POST(request: Request) {
           registerCounselor(p.id, p.display_name, 2);
         }
       }
-      for (const g of activeGuests) {
+      for (const g of openGuests) {
         if (g.assigned_to) {
           const resolvedName = nameByUserId.get(g.assigned_to) || g.responsible;
           registerCounselor(g.assigned_to, resolvedName, 3);
@@ -372,7 +380,7 @@ export async function POST(request: Request) {
         .map(c => ({
           id: c.id,
           name: c.name,
-          assignedCount: activeGuests.filter(g => belongsToCounselor(g, c.id, c.name)).length,
+          assignedCount: openGuests.filter(g => belongsToCounselor(g, c.id, c.name)).length,
         }))
         .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
 
@@ -381,7 +389,7 @@ export async function POST(request: Request) {
       ).sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
 
       const guests = counselorId || counselorName
-        ? activeGuests
+        ? visibleGuests
             .filter(g => belongsToCounselor(g, counselorId, counselorName))
             .map(mapGuestToPortal)
             .sort((a, b) => {
@@ -423,6 +431,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Cette fiche n’est pas affectée à ce conseiller." });
     }
 
+    if (updates.action === "retire" && !ALLOWED_RETIRE_MOTIFS.has(updates.motif_retrait)) {
+      return NextResponse.json({ ok: false, error: "Choisissez un motif de classement sans suite." });
+    }
+
+    const reached = Boolean(updates.appel_abouti ?? existingGuest.appel_abouti);
+    if (reached && (updates.action === "attempt" || updates.ne_decroche_pas || updates.faux_numero ||
+      (updates.action === "retire" && isFailedCallMotif(updates.motif_retrait)))) {
+      return NextResponse.json({ ok: false, error: "Ce motif est incompatible avec un appel abouti." });
+    }
+    if (updates.faux_numero && (updates.action === "attempt" || (updates.action === "schedule" && Boolean(updates.retryOn)))) {
+      return NextResponse.json({ ok: false, error: "Un faux numéro ne peut pas être placé dans « À recontacter ». Classez-le en « Sans suite »." });
+    }
+
+    const rawComment = String(existingGuest.commentaire_suivi || "");
     const dbUpdate: Record<string, any> = {};
 
     for (const col of BOOLEAN_FIELDS) {
@@ -462,7 +484,7 @@ export async function POST(request: Request) {
     }
 
     if ("commentaire_suivi" in updates) {
-      dbUpdate.commentaire_suivi = typeof updates.commentaire_suivi === "string" ? updates.commentaire_suivi.trim() : "";
+      dbUpdate.commentaire_suivi = replaceFollowupNote(rawComment, typeof updates.commentaire_suivi === "string" ? updates.commentaire_suivi : "");
     }
 
     if (dbUpdate.choisi_notre_eglise === false && hasChosenLocalChurchMarker(existingGuest.commentaire_suivi)) {
@@ -471,6 +493,40 @@ export async function POST(request: Request) {
 
     let nextStatut = parseRawStatut(existingGuest) || null;
     let nextMotif = parseMotifRetrait(existingGuest) || null;
+    const currentlyClosed = isClosedRow(existingGuest);
+
+    if (currentlyClosed && updates.action !== "reopen_followup") {
+      return NextResponse.json({ ok: false, error: "Réactivez d’abord ce dossier avant de modifier son suivi." });
+    }
+
+    let comment = dbUpdate.commentaire_suivi ?? rawComment;
+    if (updates.appel_abouti === true && !existingGuest.appel_abouti) {
+      dbUpdate.ne_decroche_pas = false;
+      dbUpdate.faux_numero = false;
+      comment = comment.replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]\s*/gi, "").trim();
+      if (comment !== rawComment) dbUpdate.commentaire_suivi = comment;
+    }
+    if (updates.action === "attempt") {
+      const today = loyaltyToday();
+      const day = updates.retryOn ?? defaultRetryDay(today);
+      if (!isCalendarDay(day) || day < today) {
+        return NextResponse.json({ ok: false, error: "Choisissez une date de rappel à partir d’aujourd’hui." });
+      }
+      dbUpdate.commentaire_suivi = setRetryDay(comment, day, new Date());
+    } else if (updates.action === "schedule") {
+      if (updates.retryOn === null || updates.retryOn === "") {
+        dbUpdate.commentaire_suivi = dismissRetry(comment);
+      } else {
+        const today = loyaltyToday();
+        if (!isCalendarDay(updates.retryOn) || updates.retryOn < today) {
+          return NextResponse.json({ ok: false, error: "Choisissez une date de rappel à partir d’aujourd’hui." });
+        }
+        dbUpdate.commentaire_suivi = setRetryDay(comment, updates.retryOn);
+      }
+    } else if ((updates.appel_abouti === true && !existingGuest.appel_abouti) || ["retire", "complete_followup", "reopen_followup"].includes(updates.action)) {
+      const cleaned = clearClosedMetadataTags(setRetryDay(comment, null));
+      if (cleaned !== comment) dbUpdate.commentaire_suivi = cleaned;
+    }
 
     if (updates.action === "complete_followup") {
       nextStatut = "sans_suite";
@@ -479,19 +535,21 @@ export async function POST(request: Request) {
       dbUpdate.motif_retrait = nextMotif;
       dbUpdate.retire_at = new Date().toISOString();
     } else if (updates.action === "reopen_followup") {
-      nextStatut = "conserve";
+      nextStatut = existingGuest.appel_abouti ? "conserve" : "en_attente_contact";
+      if (existingGuest.suivi_termine) dbUpdate.suivi_termine = false;
       nextMotif = null;
       dbUpdate.statut_affectation = nextStatut;
       dbUpdate.motif_retrait = null;
       dbUpdate.retire_at = null;
-    } else if (updates.action === "retire" && ALLOWED_RETIRE_MOTIFS.has(String(updates.motif_retrait || ""))) {
+      dbUpdate.commentaire_suivi = clearClosedMetadataTags(dbUpdate.commentaire_suivi ?? rawComment);
+    } else if (updates.action === "retire") {
       nextStatut = "sans_suite";
       nextMotif = String(updates.motif_retrait);
       dbUpdate.statut_affectation = nextStatut;
       dbUpdate.motif_retrait = nextMotif;
       dbUpdate.retire_at = new Date().toISOString();
       if (nextMotif === "ne_decroche_pas") dbUpdate.ne_decroche_pas = true;
-      if (nextMotif === "faux_numero") dbUpdate.faux_numero = true;
+      if (nextMotif === "faux_numero" || nextMotif === "numero_errone") dbUpdate.faux_numero = true;
       if (nextMotif === "autre_eglise") dbUpdate.local_church = true;
     } else if (updates.appel_abouti === true && (!nextStatut || nextStatut === "en_attente_contact")) {
       nextStatut = "conserve";
@@ -516,7 +574,7 @@ export async function POST(request: Request) {
         error.message?.match(/column\s+"?([a-z0-9_]+)"?\s+of relation/i) ||
         error.message?.match(/Could not find the '([a-z0-9_]+)' column/i);
       const missingCol = missingMatch?.[1];
-      if (!missingCol || !(missingCol in payloadToWrite)) break;
+      if (!missingCol || missingCol === "commentaire_suivi" || !(missingCol in payloadToWrite)) break;
 
       const droppedValue = payloadToWrite[missingCol];
       delete payloadToWrite[missingCol];
@@ -552,16 +610,21 @@ export async function POST(request: Request) {
       });
     }
 
-    const finalFamily = typeof dbUpdate.famille_disciple === "string"
-      ? dbUpdate.famille_disciple
-      : (existingGuest.famille_disciple || "AUCUNE");
+    const updated = mapGuestToPortal({ ...existingGuest, ...payloadToWrite });
 
     return NextResponse.json({
       ok: true,
-      statutAffectation: nextStatut,
-      motifRetrait: nextMotif,
-      familleDisciple: finalFamily,
-      dansFamilleDisciple: finalFamily.toUpperCase() !== "AUCUNE",
+      statutAffectation: updated.statutAffectation,
+      motifRetrait: updated.motifRetrait,
+      retryOn: updated.retryOn,
+      appelAbouti: updated.appelAbouti,
+      neDecrochePas: updated.neDecrochePas,
+      fauxNumero: updated.fauxNumero,
+      choisiNotreEglise: updated.choisiNotreEglise,
+      souhaiteEtreContacte: updated.souhaiteEtreContacte,
+      commentaireSuivi: updated.commentaireSuivi,
+      familleDisciple: updated.familleDisciple,
+      dansFamilleDisciple: updated.dansFamilleDisciple,
     });
   } catch (err) {
     console.error("[/api/followup-portal] Error:", err);

@@ -1,14 +1,18 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, HeartHandshake, Plus, Search } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, ChevronRight, HeartHandshake, Plus, Search } from "lucide-react";
 import styles from "./SoulsWorkspace.module.css";
 
 export type DrawerTabItem = {
   id: string;
   label: string;
   count?: number;
+  showZero?: boolean;
+  dot?: "red" | "amber" | "celadon" | "green";
+  accent?: "fidelized";
+  dividerBefore?: boolean;
   active: boolean;
   href?: string;
   onSelect?: () => void;
@@ -22,34 +26,39 @@ export function FollowupDrawerNav({
   subItems: DrawerTabItem[];
 }) {
   const renderItem = (item: DrawerTabItem, className: string) => {
+    const showCount = item.showZero ? typeof item.count === "number" : Boolean(item.count);
+    const fullClassName = item.accent === "fidelized" ? `${className} ${styles.subTabFidelized}` : className;
     const content = (
       <>
+        {item.dot && <span className={styles.dot} data-tone={item.dot} aria-hidden="true" />}
+        {item.accent === "fidelized" && <CheckCircle2 size={14} aria-hidden="true" />}
         <span>{item.label}</span>
-        {Boolean(item.count) && <span className={styles.count}>{item.count}</span>}
+        {showCount && <span className={styles.count}>{item.count}</span>}
       </>
     );
-    if (item.href) {
-      return (
-        <Link
-          key={item.id}
-          href={item.href}
-          className={className}
-          aria-current={item.active ? "page" : undefined}
-        >
-          {content}
-        </Link>
-      );
-    }
-    return (
+    const node = item.href ? (
+      <Link
+        href={item.href}
+        className={fullClassName}
+        aria-current={item.active ? "page" : undefined}
+      >
+        {content}
+      </Link>
+    ) : (
       <button
-        key={item.id}
         type="button"
-        className={className}
+        className={fullClassName}
         aria-current={item.active ? "true" : undefined}
         onClick={item.onSelect}
       >
         {content}
       </button>
+    );
+    return (
+      <Fragment key={item.id}>
+        {item.dividerBefore && <span className={styles.subDivider} aria-hidden="true" />}
+        {node}
+      </Fragment>
     );
   };
 
@@ -98,7 +107,7 @@ export function FollowupHeading({
   );
 }
 
-export function SoulListRow({ name, initials, metadata, attendance, status, action = "Ouvrir", expanded, panelId, onToggle }: {
+export function SoulListRow({ name, initials, metadata, attendance, status, action = "Ouvrir", expanded, panelId, modal = false, onToggle }: {
   name: string;
   initials: string;
   metadata?: string;
@@ -107,6 +116,7 @@ export function SoulListRow({ name, initials, metadata, attendance, status, acti
   action?: string;
   expanded: boolean;
   panelId: string;
+  modal?: boolean;
   onToggle: () => void;
 }) {
   return (
@@ -114,8 +124,9 @@ export function SoulListRow({ name, initials, metadata, attendance, status, acti
       type="button"
       className={styles.personRow}
       data-attendance={Boolean(attendance)}
-      aria-expanded={expanded}
-      aria-controls={expanded ? panelId : undefined}
+      aria-haspopup={modal ? "dialog" : undefined}
+      aria-expanded={modal ? undefined : expanded}
+      aria-controls={!modal && expanded ? panelId : undefined}
       onClick={onToggle}
     >
       <span className={styles.avatar} aria-hidden="true">{initials || <HeartHandshake size={20} />}</span>
@@ -131,8 +142,10 @@ export function SoulListRow({ name, initials, metadata, attendance, status, acti
         {status && <span className={styles.fidelised}><Check size={13} aria-hidden="true" /> {status}</span>}
       </span>
       <span className={styles.open}>
-        <span>{expanded ? "Fermer" : action}</span>
-        <ChevronDown size={17} aria-hidden="true" />
+        <span>{!modal && expanded ? "Fermer" : action}</span>
+        {modal
+          ? <ChevronRight size={17} aria-hidden="true" />
+          : <ChevronDown size={17} aria-hidden="true" />}
       </span>
     </button>
   );

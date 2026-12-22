@@ -1,5 +1,5 @@
-// Cache branding only: application code must match the current Next.js build.
-const CACHE_NAME = 'poimen-v3';
+// Only keep an offline fallback for the original, unversioned branding URLs.
+const CACHE_NAME = 'poimen-brand';
 const PRECACHE_ASSETS = [
   '/brand/icon-192.png', '/brand/icon-512.png', '/brand/poimen-symbol.svg',
   '/brand/poimen-dark.svg', '/brand/poimen-light.svg', '/favicon.ico',
@@ -21,7 +21,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((key) => key.startsWith('poimen-') && key !== CACHE_NAME)
+      .filter((key) => /^poimen-v\d+$/.test(key))
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -34,12 +34,22 @@ self.addEventListener('fetch', (event) => {
       !PRECACHE_ASSETS.includes(url.pathname) || request.mode === 'navigate') return;
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
-    return response;
+    try {
+      const response = await fetch(request, { cache: 'no-cache' });
+      if (response.ok && !response.redirected) {
+        // Keep a single copy per path, even for requests from older manifests.
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(url.pathname, response.clone());
+        } catch { /* The network response is still usable if storage is full. */ }
+      }
+      return response;
+    } catch (error) {
+      const cache = await caches.open(CACHE_NAME);
+      const fallback = await cache.match(url.pathname);
+      if (fallback) return fallback;
+      throw error;
+    }
   })());
 });
 

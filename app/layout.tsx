@@ -67,9 +67,8 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning>
         <CommunityGlobe />
-        {children}
+        <PwaRegister>{children}</PwaRegister>
         <ThemeToggle />
-        <PwaRegister />
       </body>
     </html>
   );

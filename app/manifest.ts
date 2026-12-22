@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next";
+import icon192 from "@/public/brand/icon-192.png";
+import icon512 from "@/public/brand/icon-512.png";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "Poimén — Gestion des Familles de Disciples",
     short_name: "Poimén",
     description: "Plateforme de suivi et gestion des Familles de Disciples pour les églises ICC.",
@@ -13,19 +16,19 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0e6257",
     icons: [
       {
-        src: "/brand/icon-192.png?v=celadon1",
+        src: icon192.src,
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/brand/icon-512.png?v=celadon1",
+        src: icon512.src,
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/brand/icon-512.png?v=celadon1",
+        src: icon512.src,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
@@ -37,14 +40,14 @@ export default function manifest(): MetadataRoute.Manifest {
         short_name: "Dashboard",
         description: "Accéder au tableau de bord Poimén",
         url: "/dashboard",
-        icons: [{ src: "/brand/icon-192.png?v=celadon1", sizes: "192x192" }],
+        icons: [{ src: icon192.src, sizes: "192x192" }],
       },
       {
         name: "Compte-Rendu Culte",
         short_name: "CR Culte",
         description: "Remplir un compte-rendu de culte",
         url: "/dashboard/cr-culte",
-        icons: [{ src: "/brand/icon-192.png?v=celadon1", sizes: "192x192" }],
+        icons: [{ src: icon192.src, sizes: "192x192" }],
       },
     ],
   };
