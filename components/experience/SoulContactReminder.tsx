@@ -116,12 +116,10 @@ export default function SoulContactReminder() {
           const isSansSuite = item.statut_affectation === 'sans_suite' || /\[STATUT:\s*sans_suite\]/i.test(item.commentaire_suivi || "");
           const isFauxNumero = item.faux_numero === true || /\[FAUX_NUMERO\]/i.test(item.commentaire_suivi || "");
           const isNeDecrochePas = item.ne_decroche_pas === true || /\[NE_DECROCHE_PAS\]/i.test(item.commentaire_suivi || "");
-          const isQueuedToContact = /\[A_CONTACTER\]/i.test(item.commentaire_suivi || "");
 
-          if (isSansSuite) return false;
-          // EXCLUSION : si appel abouti, conservé dans "Mes âmes", faux numéro, ou ne décroche pas,
-          // la relance urgente n'a plus lieu d'être sauf si la personne a été explicitement replacée dans « À contacter »
-          if (!isQueuedToContact && (item.appel_abouti === true || isConserved || isFauxNumero || isNeDecrochePas)) {
+          // EXCLUSION : si appel abouti, conservé dans "Mes âmes", sans suite, faux numéro, ou ne décroche pas,
+          // la relance urgente n'a plus lieu d'être et disparaît immédiatement
+          if (item.appel_abouti === true || isConserved || isSansSuite || isFauxNumero || isNeDecrochePas) {
             return false;
           }
 
@@ -151,10 +149,7 @@ export default function SoulContactReminder() {
           const isSansSuite = s.statut_affectation === 'sans_suite' || /\[STATUT:\s*sans_suite\]/i.test(s.commentaire_suivi || "");
           const isFauxNumero = s.faux_numero === true || /\[FAUX_NUMERO\]/i.test(s.commentaire_suivi || "");
           const isNeDecrochePas = s.ne_decroche_pas === true || /\[NE_DECROCHE_PAS\]/i.test(s.commentaire_suivi || "");
-          const isQueuedToContact = /\[A_CONTACTER\]/i.test(s.commentaire_suivi || "");
-          if (isSansSuite) return false;
-          if (isQueuedToContact) return true;
-          if (s.appel_abouti || isConserved || isFauxNumero || isNeDecrochePas) return false;
+          if (s.appel_abouti || isConserved || isSansSuite || isFauxNumero || isNeDecrochePas) return false;
 
           const match = s.commentaire_suivi?.match(/\[TENTATIVE:([^\]]+)\]/);
           if (!match) return true;

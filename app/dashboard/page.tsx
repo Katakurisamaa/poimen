@@ -13,7 +13,7 @@ import { SUPER_ADMIN_EMAIL } from "@/lib/auth-contexts";
 import { getActiveContext, getActiveSpaceType, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { loyaltyToday } from "@/lib/guest-loyalty";
-import { dueToday, hasToContactMarker, readRetryDay } from "@/lib/followup-queue";
+import { dueToday, readRetryDay } from "@/lib/followup-queue";
 import TodayActions, { type TodayData } from "@/components/experience/TodayActions";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import CustomSelect from "@/components/ui/CustomSelect";
@@ -512,7 +512,6 @@ export default function DashboardPage() {
           motifRetrait: guest.motif_retrait || null,
           suiviTermine: guest.motif_retrait === "suivi_termine",
           appelAbouti: Boolean(guest.appel_abouti),
-          toContactAgain: statut !== "sans_suite" && hasToContactMarker(rawComment),
           retryOn: statut === "sans_suite" ? null : readRetryDay(rawComment, statut === "conserve"),
           neDecrochePas: Boolean(guest.ne_decroche_pas || /\[NE_DECROCHE_PAS\]/i.test(rawComment)),
           fauxNumero: Boolean(guest.faux_numero || /\[FAUX_NUMERO\]/i.test(rawComment)),

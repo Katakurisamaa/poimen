@@ -216,7 +216,7 @@ export default function TriageListView({
           {mode === "my_retries" && "Aucune personne à recontacter"}
           {mode === "my_closed" && "Aucun accompagnement terminé"}
           {mode === "completed" && "Aucune personne fidélisée pour le moment"}
-          {mode === "retired" && "Aucune personne dans Sans suite"}
+          {mode === "retired" && "Aucun dossier clôturé sans relance"}
           {mode === "all_guests" && "Aucun invité trouvé"}
           {mode === "reminders" && "Aucune relance à afficher"}
         </h3>
@@ -224,7 +224,7 @@ export default function TriageListView({
           {mode === "unassigned" && "Tous les nouveaux arrivants sont affectés."}
           {mode === "my_assignments" && "Tous vos nouveaux invités ont déjà été contactés ou placés dans À recontacter."}
           {mode === "my_retries" && "Les personnes marquées « À recontacter » et les rappels programmés échus apparaissent ici."}
-          {mode === "my_closed" && "L’historique des suivis terminés et dossiers sans suite apparaît ici."}
+          {mode === "my_closed" && "L’historique des suivis terminés et dossiers clôturés sans relance apparaît ici."}
           {mode === "completed" && "Les suivis ouverts et terminés sont inclus."}
           {mode === "retired" && "Aucun dossier clôturé."}
           {mode === "all_guests" && "Aucun invité pour ces critères."}
@@ -284,7 +284,7 @@ export default function TriageListView({
           )}
           {mode === "my_closed" && (
             <>
-              <span className={styles.summaryHighlight}>{guests.length}</span> dossier{guests.length > 1 ? "s" : ""} clôturé{guests.length > 1 ? "s" : ""} (suivis terminés et sans suite)
+              <span className={styles.summaryHighlight}>{guests.length}</span> dossier{guests.length > 1 ? "s" : ""} clôturé{guests.length > 1 ? "s" : ""} (suivis terminés et sans relance)
             </>
           )}
           {mode === "completed" && (
@@ -294,7 +294,7 @@ export default function TriageListView({
           )}
           {mode === "retired" && (
             <>
-              <span className={styles.summaryHighlight}>{guests.length}</span> dossier{guests.length > 1 ? "s" : ""} sans suite clôturé{guests.length > 1 ? "s" : ""}
+              <span className={styles.summaryHighlight}>{guests.length}</span> dossier{guests.length > 1 ? "s" : ""} clôturé{guests.length > 1 ? "s" : ""} sans relance
             </>
           )}
           {mode === "all_guests" && (
@@ -321,8 +321,8 @@ export default function TriageListView({
           const motifLabel = mode === "completed"
             ? (completed ? "Fidélisé · suivi terminé" : "Fidélisé · suivi ouvert")
             : mode === "my_closed"
-              ? (completed ? "Suivi terminé" : `Sans suite · ${formatFollowupMotif(g.motifRetrait)}`)
-              : (g.motifRetrait ? (MOTIF_LABELS[g.motifRetrait] || g.motifRetrait) : (g.raisonEchec || "Sans suite"));
+              ? (completed ? "Suivi terminé" : `Sans relance · ${formatFollowupMotif(g.motifRetrait)}`)
+              : (g.motifRetrait ? (MOTIF_LABELS[g.motifRetrait] || g.motifRetrait) : (g.raisonEchec || "Clôturé sans relance"));
           const retiredByName = g.retirePar ? (counselorNameMap.get(g.retirePar) || "Conseiller") : null;
           const retryBadge = mode === "my_retries" && today ? formatRetryBadge(g.retryOn, today) : null;
 
@@ -336,9 +336,6 @@ export default function TriageListView({
                       {g.civility} {g.firstName} {g.lastName}
                     </span>
                     {!followup && g.age && <span className={styles.badgeAge}>{g.age}</span>}
-                    {mode === "my_assignments" && g.toContactAgain && (
-                      <span className={styles.badgeInFollowup}>Mise à jour suivi</span>
-                    )}
                     {mode === "my_retries" && (
                       <>
                         <span className={retryBadge?.overdue ? styles.badgeMotif : styles.badgeRetry}>
@@ -473,25 +470,14 @@ export default function TriageListView({
                     >
                       <Eye size={14} /> Fiche
                     </button>
-                    {g.toContactAgain && onOpenEnSuivi ? (
-                      <button
-                        type="button"
-                        className={styles.btnConserver}
-                        onClick={() => onOpenEnSuivi(g)}
-                        title="Ouvrir la fiche de suivi complète pour la mettre à jour"
-                      >
-                        <Edit3 size={14} /> Mettre à jour
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.btnConserver}
-                        onClick={() => onOpenConserver && onOpenConserver(g)}
-                        title="Ouvrir le compte rendu d’appel (Appel abouti, À recontacter ou Sans suite)"
-                      >
-                        <UserCheck size={14} /> Faire le CR
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={styles.btnConserver}
+                      onClick={() => onOpenConserver && onOpenConserver(g)}
+                      title="Ouvrir le compte rendu d’appel (Appel abouti, À recontacter ou Clôturer sans relance)"
+                    >
+                      <UserCheck size={14} /> Faire le CR
+                    </button>
                   </>
                 )}
 

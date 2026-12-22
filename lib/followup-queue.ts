@@ -5,23 +5,58 @@ export interface FollowupGuest {
   statutAffectation?: string | null;
   suiviTermine?: boolean | null;
   appelAbouti: boolean;
-  toContactAgain?: boolean | null;
   retryOn?: string | null;
   neDecrochePas: boolean;
   fauxNumero: boolean;
   raisonEchec: string;
 }
 
-export const TO_CONTACT_TAG = "[A_CONTACTER]";
-
-export function hasToContactMarker(raw?: string | null): boolean {
-  return typeof raw === "string" && /\[A_CONTACTER\]/i.test(raw);
-}
-
-export function setToContactMarker(raw: string, enabled: boolean): string {
-  const cleaned = raw.replace(/\[A_CONTACTER\]\s*/gi, "").trim();
-  return enabled ? `${TO_CONTACT_TAG} ${cleaned}`.trim() : cleaned;
-}
+/**
+ * Clean reset payload applied when moving an "En suivi" guest back to "À contacter"
+ * so the counselor can perform a brand-new CR from scratch.
+ * Arrival identity, assignment, and attendance history remain untouched.
+ */
+export const FOLLOWUP_RESET_DB_FIELDS = {
+  statut_affectation: "en_attente_contact",
+  motif_retrait: null,
+  retire_at: null,
+  appel_abouti: false,
+  ne_decroche_pas: false,
+  faux_numero: false,
+  raison_echec: "",
+  souhait_suivi: false,
+  souhaite_etre_contacte: true,
+  groupe_whatsapp: false,
+  prevu_revenir: false,
+  est_revenu_culte: false,
+  choisi_notre_eglise: false,
+  interet_formation: false,
+  priere_partage: false,
+  interet_cdm: false,
+  integre_cdm: false,
+  prenom_hote_cdm: null,
+  dans_famille_disciple: false,
+  famille_disciple: "AUCUNE",
+  interet_bapteme: false,
+  rdv_pastoral: false,
+  visite_domicile: false,
+  cocktail_bienvenue: false,
+  pcnc: false,
+  p101: false,
+  p201: false,
+  p301: false,
+  termine_pcnc: false,
+  bapteme_eau: false,
+  veut_servir: false,
+  devenu_star: false,
+  departement_star: null,
+  piliers_1: false,
+  piliers_2: false,
+  piliers_3: false,
+  piliers_4: false,
+  termine_12_piliers: false,
+  commentaire_suivi: "",
+} as const;
 
 export const SANS_SUITE_MOTIFS = [
   { value: "faux_numero", label: "Faux numéro" },
@@ -44,7 +79,7 @@ export const FOLLOWUP_MOTIF_LABELS: Record<string, string> = {
 };
 
 export function formatFollowupMotif(motif?: string | null): string {
-  if (!motif) return "Sans suite";
+  if (!motif) return "Clôturé sans relance";
   return FOLLOWUP_MOTIF_LABELS[motif] || motif;
 }
 
@@ -64,14 +99,13 @@ export function isFollowupClosed(guest: Pick<FollowupGuest, "statutAffectation" 
  * Strictly disjoint, collectively exhaustive (MECE) 4-stage partition for counselor follow-up:
  * - completed : all closed dossiers (suivi_termine + sans_suite)
  * - retry     : failed attempts without first contact, uncontacted scheduled retries, OR contacted guests whose reminder is due (retryOn <= today)
- * - pending   : new assigned guests with no contact yet, OR En suivi guests explicitly queued back to "À contacter" (toContactAgain)
  * - active    : contacted guests whose follow-up continues (including future reminders retryOn > today)
+ * - pending   : assigned guests awaiting a first/fresh contact CR
  */
 export function followupQueue(guest: FollowupGuest, today?: string): FollowupQueue {
   if (isFollowupClosed(guest)) return "completed";
   const isContacted = Boolean(guest.appelAbouti || guest.statutAffectation === "conserve");
   if (guest.retryOn && (!today || guest.retryOn <= today)) return "retry";
-  if (guest.toContactAgain) return "pending";
   if (isContacted) return "active";
   if (guest.retryOn || guest.neDecrochePas || guest.raisonEchec?.trim()) return "retry";
   return "pending";
@@ -139,7 +173,7 @@ export function clearClosedMetadataTags(raw: string): string {
 
 // Preserves all technical metadata tags while replacing only the human-readable note.
 export function replaceFollowupNote(raw: string, note: string): string {
-  const tags = /\[(?:[A-Za-z0-9_]+:[^\]]*|FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE|A_CONTACTER)\]/gi;
+  const tags = /\[(?:[A-Za-z0-9_]+:[^\]]*|FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE)\]/gi;
   return [...(raw.match(tags) || []), note.replace(tags, "").trim()].filter(Boolean).join(" ").trim();
 }
 

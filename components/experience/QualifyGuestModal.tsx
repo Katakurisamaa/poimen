@@ -191,7 +191,7 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
 
     if (showRetireBox) {
       if (!retireMotif) {
-        setFormError("Choisissez un motif de classement sans suite.");
+        setFormError("Choisissez un motif de clôture sans relance.");
         return;
       }
       if (!onRetire) return;
@@ -268,7 +268,7 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
       return;
     }
 
-    setFormError("Cochez « Appel abouti », « À recontacter » ou « Sans suite » avant d’enregistrer.");
+    setFormError("Cochez « Appel abouti », « À recontacter » ou « Clôturer sans relance » avant d’enregistrer.");
   };
 
   return createPortal(
@@ -318,7 +318,7 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
                 <span className={styles.checkLabel}>Appel abouti</span>
               </button>
 
-              {onRecontact && (
+              {onRecontact && !appelAbouti && (
                 <button
                   type="button"
                   aria-pressed={recontact}
@@ -342,7 +342,7 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
                     setShowRetireBox(true);
                   }}
                 >
-                  <UserMinus size={14} /> Sans suite
+                  <UserMinus size={14} /> Clôturer sans relance
                 </button>
               )}
             </div>
@@ -351,12 +351,12 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
           {showRetireBox ? (
             <div className={styles.retirePanel}>
               <div className={styles.retirePanelHead}>
-                <span className={styles.pilotLabel}>Motif du classement sans suite *</span>
+                <span className={styles.pilotLabel}>Motif de clôture sans relance *</span>
                 <span className={styles.retireHint}>
                   La fiche de {guest.firstName} passera dans « Terminés » et restera réactivable.
                 </span>
               </div>
-              <div className={styles.motifGrid} role="radiogroup" aria-label="Motif du classement sans suite">
+              <div className={styles.motifGrid} role="radiogroup" aria-label="Motif de clôture sans relance">
                 {SANS_SUITE_MOTIFS
                   .filter(m => !appelAbouti || !isFailedCallMotif(m.value))
                   .map(m => {
@@ -399,12 +399,6 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
             </div>
           ) : (
             <>
-              {!appelAbouti && !isRecontactOutcome && (
-                <p className={styles.retireHint}>
-                  Sélectionnez le résultat de l’appel (<strong>Appel abouti</strong>, <strong>À recontacter</strong> ou <strong>Sans suite</strong>) pour afficher les champs correspondants.
-                </p>
-              )}
-
               {isRecontactOutcome && (
                 <div className={styles.categoryGroup}>
                   <span className={styles.groupLabel}>
@@ -756,7 +750,7 @@ export default function QualifyGuestModal({ isOpen, onClose, churchName, guest, 
                   className={styles.dangerSubmitBtn}
                 >
                   {submitting ? <Loader2 size={14} className="animate-spin" /> : <UserMinus size={14} />}
-                  Confirmer sans suite
+                  Confirmer la clôture
                 </button>
               </>
             ) : (

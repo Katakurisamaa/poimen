@@ -131,10 +131,10 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
         <div className={styles.header}>
           <div className={styles.titleArea}>
             <span className={styles.badgeCategory}>
-              <UserMinus size={13} /> Rapport · Sans suite
+              <UserMinus size={13} /> Clôturer sans relance
             </span>
             <h2 id="retire-modal-title" className={styles.personName}>
-              Classer sans suite {guest.civility} {guest.firstName} {guest.lastName}
+              Clôturer sans relance · {guest.civility} {guest.firstName} {guest.lastName}
             </h2>
           </div>
           <button 
@@ -151,7 +151,7 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
         <form onSubmit={handleSubmit} className={styles.formWrapper}>
           <div className={styles.content}>
             <div className={styles.warningBox}>
-            Cette personne sera transférée dans l&apos;onglet <strong>Sans suite</strong> avec le motif renseigné. Elle restera consultable dans l&apos;annuaire général des invités de l&apos;église.
+            Cette personne sera transférée dans l&apos;onglet <strong>Sans relance</strong> avec le motif renseigné. Elle restera consultable dans l&apos;annuaire général des invités de l&apos;église.
           </div>
 
           {/* Sélection du motif */}
@@ -286,7 +286,7 @@ export default function RetireGuestModal({ isOpen, onClose, guest, onConfirm }: 
                 </>
               ) : (
                 <>
-                  <UserMinus size={15} /> Confirmer et classer sans suite
+                  <UserMinus size={15} /> Confirmer la clôture sans relance
                 </>
               )}
             </button>

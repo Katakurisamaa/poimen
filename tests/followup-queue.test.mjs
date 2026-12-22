@@ -54,10 +54,6 @@ test("followupQueue partitions guests into 4 strictly disjoint stages", () => {
     [baseGuest({ raisonEchec: "Répondeur" }), "retry"],
     [baseGuest({ retryOn: "2026-12-24" }), "retry"], // uncontacted + future retry -> À relancer
     [baseGuest({ appelAbouti: true, statutAffectation: "conserve" }), "active"],
-    [baseGuest({ appelAbouti: true, statutAffectation: "conserve", toContactAgain: true }), "pending"], // En suivi explicitly queued back to "À contacter"
-    [baseGuest({ appelAbouti: true, statutAffectation: "conserve", toContactAgain: true, retryOn: "2026-12-24" }), "pending"], // queued to contact takes precedence over future reminder
-    [baseGuest({ appelAbouti: true, statutAffectation: "conserve", toContactAgain: true, retryOn: "2026-12-21" }), "retry"], // due retry still wins
-    [baseGuest({ statutAffectation: "sans_suite", motifRetrait: "suivi_termine", suiviTermine: true, toContactAgain: true }), "completed"], // closed wins over toContactAgain
     [baseGuest({ appelAbouti: true, statutAffectation: "conserve", retryOn: "2026-12-24" }), "active"], // contacted + future reminder -> stays En suivi until due
     [baseGuest({ appelAbouti: true, statutAffectation: "conserve", retryOn: "2026-12-21" }), "retry"], // contacted + due today -> À relancer
     [baseGuest({ appelAbouti: true, statutAffectation: "conserve", retryOn: "2026-12-19" }), "retry"], // contacted + overdue -> À relancer
@@ -97,19 +93,14 @@ test("dueToday includes brand-new contacts and due retries, excluding future ret
   assert.equal(queue.dueToday(baseGuest({ retryOn: "2026-12-24" }), today), false);
   assert.equal(queue.dueToday(baseGuest({ appelAbouti: true, retryOn: "2026-12-21" }), today), true);
   assert.equal(queue.dueToday(baseGuest({ appelAbouti: true, retryOn: "2026-12-24" }), today), false);
-  assert.equal(queue.dueToday(baseGuest({ appelAbouti: true, statutAffectation: "conserve", toContactAgain: true }), today), true);
   assert.equal(queue.dueToday(baseGuest({ statutAffectation: "sans_suite", motifRetrait: "autre_eglise" }), today), false);
 });
 
-test("setToContactMarker, hasToContactMarker and replaceFollowupNote round-trip cleanly", () => {
-  const base = "[CHOISI_NOTRE_EGLISE] Suivi mensuel ok.";
-  const marked = queue.setToContactMarker(base, true);
-  assert.equal(queue.hasToContactMarker(marked), true);
-  const edited = queue.replaceFollowupNote(marked, "À rappeler cette semaine.");
-  assert.equal(queue.hasToContactMarker(edited), true);
-  assert.match(edited, /\[CHOISI_NOTRE_EGLISE\]/);
-  assert.match(edited, /À rappeler cette semaine\./);
-  const cleared = queue.setToContactMarker(edited, false);
-  assert.equal(queue.hasToContactMarker(cleared), false);
-  assert.match(cleared, /\[CHOISI_NOTRE_EGLISE\]/);
+test("FOLLOWUP_RESET_DB_FIELDS returns a guest to a completely fresh À contacter state", () => {
+  assert.equal(queue.FOLLOWUP_RESET_DB_FIELDS.statut_affectation, "en_attente_contact");
+  assert.equal(queue.FOLLOWUP_RESET_DB_FIELDS.appel_abouti, false);
+  assert.equal(queue.FOLLOWUP_RESET_DB_FIELDS.famille_disciple, "AUCUNE");
+  assert.equal(queue.FOLLOWUP_RESET_DB_FIELDS.choisi_notre_eglise, false);
+  assert.equal(queue.FOLLOWUP_RESET_DB_FIELDS.commentaire_suivi, "");
+  assert.equal(queue.FOLLOWUP_RESET_DB_FIELDS.pcnc, false);
 });
