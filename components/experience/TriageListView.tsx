@@ -29,6 +29,7 @@ interface TriageListViewProps {
   onAssign?: (guestId: string, counselorId: string | null) => Promise<void>;
   onOpenVoirPlus: (guest: any) => void;
   onOpenConserver?: (guest: any) => void;
+  onOpenEnSuivi?: (guest: any) => void;
   onOpenRetirer?: (guest: any) => void;
   onLogFailedAttempt?: (guest: any) => void;
   onScheduleRetry?: (guest: any, day: string | null) => void;
@@ -76,7 +77,7 @@ function parseRetiredComment(raw?: string): { humanNote: string; lastCall: strin
   // 1. Strip technical bracket metadata tags [TAG:value] or [TAG]
   const text = raw
     .replace(/\[[A-Za-z0-9_]+:[^\]]*\]/gi, " ")
-    .replace(/\[(?:FAUX_NUMERO|PAS_DE_NUMERO|NE_DECROCHE_PAS)\]/gi, " ")
+    .replace(/\[(?:FAUX_NUMERO|PAS_DE_NUMERO|NE_DECROCHE_PAS|A_CONTACTER)\]/gi, " ")
     .replace(/Retir[ée] directement depuis l'onglet Mes [âa]mes/gi, " ")
     .trim();
 
@@ -115,6 +116,7 @@ export default function TriageListView({
   onAssign,
   onOpenVoirPlus,
   onOpenConserver,
+  onOpenEnSuivi,
   onOpenRetirer,
   onLogFailedAttempt,
   onScheduleRetry,
@@ -334,6 +336,9 @@ export default function TriageListView({
                       {g.civility} {g.firstName} {g.lastName}
                     </span>
                     {!followup && g.age && <span className={styles.badgeAge}>{g.age}</span>}
+                    {mode === "my_assignments" && g.toContactAgain && (
+                      <span className={styles.badgeInFollowup}>Mise à jour suivi</span>
+                    )}
                     {mode === "my_retries" && (
                       <>
                         <span className={retryBadge?.overdue ? styles.badgeMotif : styles.badgeRetry}>
@@ -468,14 +473,25 @@ export default function TriageListView({
                     >
                       <Eye size={14} /> Fiche
                     </button>
-                    <button
-                      type="button"
-                      className={styles.btnConserver}
-                      onClick={() => onOpenConserver && onOpenConserver(g)}
-                      title="Ouvrir le compte rendu d’appel (Appel abouti, À recontacter ou Sans suite)"
-                    >
-                      <UserCheck size={14} /> Faire le CR
-                    </button>
+                    {g.toContactAgain && onOpenEnSuivi ? (
+                      <button
+                        type="button"
+                        className={styles.btnConserver}
+                        onClick={() => onOpenEnSuivi(g)}
+                        title="Ouvrir la fiche de suivi complète pour la mettre à jour"
+                      >
+                        <Edit3 size={14} /> Mettre à jour
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.btnConserver}
+                        onClick={() => onOpenConserver && onOpenConserver(g)}
+                        title="Ouvrir le compte rendu d’appel (Appel abouti, À recontacter ou Sans suite)"
+                      >
+                        <UserCheck size={14} /> Faire le CR
+                      </button>
+                    )}
                   </>
                 )}
 
@@ -500,6 +516,16 @@ export default function TriageListView({
                       </button>
                     ) : (
                       <>
+                        {onOpenEnSuivi && (
+                          <button
+                            type="button"
+                            className={styles.btnVoirPlus}
+                            onClick={() => onOpenEnSuivi(g)}
+                            title="Ouvrir la fiche de suivi complète"
+                          >
+                            <Edit3 size={14} /> Suivi
+                          </button>
+                        )}
                         {onScheduleRetry && (
                           <input
                             type="date"

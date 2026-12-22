@@ -5,10 +5,22 @@ export interface FollowupGuest {
   statutAffectation?: string | null;
   suiviTermine?: boolean | null;
   appelAbouti: boolean;
+  toContactAgain?: boolean | null;
   retryOn?: string | null;
   neDecrochePas: boolean;
   fauxNumero: boolean;
   raisonEchec: string;
+}
+
+export const TO_CONTACT_TAG = "[A_CONTACTER]";
+
+export function hasToContactMarker(raw?: string | null): boolean {
+  return typeof raw === "string" && /\[A_CONTACTER\]/i.test(raw);
+}
+
+export function setToContactMarker(raw: string, enabled: boolean): string {
+  const cleaned = raw.replace(/\[A_CONTACTER\]\s*/gi, "").trim();
+  return enabled ? `${TO_CONTACT_TAG} ${cleaned}`.trim() : cleaned;
 }
 
 export const SANS_SUITE_MOTIFS = [
@@ -52,13 +64,14 @@ export function isFollowupClosed(guest: Pick<FollowupGuest, "statutAffectation" 
  * Strictly disjoint, collectively exhaustive (MECE) 4-stage partition for counselor follow-up:
  * - completed : all closed dossiers (suivi_termine + sans_suite)
  * - retry     : failed attempts without first contact, uncontacted scheduled retries, OR contacted guests whose reminder is due (retryOn <= today)
+ * - pending   : new assigned guests with no contact yet, OR En suivi guests explicitly queued back to "À contacter" (toContactAgain)
  * - active    : contacted guests whose follow-up continues (including future reminders retryOn > today)
- * - pending   : new assigned guests with no contact, no failed attempt, and no reminder yet
  */
 export function followupQueue(guest: FollowupGuest, today?: string): FollowupQueue {
   if (isFollowupClosed(guest)) return "completed";
   const isContacted = Boolean(guest.appelAbouti || guest.statutAffectation === "conserve");
   if (guest.retryOn && (!today || guest.retryOn <= today)) return "retry";
+  if (guest.toContactAgain) return "pending";
   if (isContacted) return "active";
   if (guest.retryOn || guest.neDecrochePas || guest.raisonEchec?.trim()) return "retry";
   return "pending";
@@ -120,12 +133,13 @@ export function clearClosedMetadataTags(raw: string): string {
     .replace(/\[MOTIF_RETRAIT:[^\]]*\]\s*/gi, "")
     .replace(/\[RETIRE_PAR:[^\]]*\]\s*/gi, "")
     .replace(/\[RETIRE_AT:[^\]]*\]\s*/gi, "")
+    .replace(/\[A_CONTACTER\]\s*/gi, "")
     .trim();
 }
 
 // Preserves all technical metadata tags while replacing only the human-readable note.
 export function replaceFollowupNote(raw: string, note: string): string {
-  const tags = /\[(?:[A-Za-z0-9_]+:[^\]]*|FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE)\]/gi;
+  const tags = /\[(?:[A-Za-z0-9_]+:[^\]]*|FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE|A_CONTACTER)\]/gi;
   return [...(raw.match(tags) || []), note.replace(tags, "").trim()].filter(Boolean).join(" ").trim();
 }
 

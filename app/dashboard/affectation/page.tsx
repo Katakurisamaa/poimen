@@ -49,10 +49,12 @@ import {
   defaultRetryDay,
   followupQueue,
   formatRetryBadge,
+  hasToContactMarker,
   dismissRetry,
   readRetryDay,
   replaceFollowupNote,
   setRetryDay,
+  setToContactMarker,
 } from "@/lib/followup-queue";
 import { PersonButton } from "@/components/experience/PersonPanel";
 import { usePeopleView } from "@/lib/use-people-view";
@@ -243,6 +245,7 @@ interface Guest {
   retirePar?: string;
   retireAt?: string;
   suiviTermine?: boolean;
+  toContactAgain?: boolean;
   retryOn?: string | null;
 }
 
@@ -316,7 +319,7 @@ function mapDbGuestToGuest(g: any): Guest {
     commentaire: g.commentaire || "",
     commentaireSuivi: isFreshUnassigned ? "" : stripChosenLocalChurchMarker((g.commentaire_suivi || "")
       .replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "")
-      .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]\s*/gi, "")
+      .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|A_CONTACTER)\]\s*/gi, "")
       .replace(/Retir[ée] directement depuis l'onglet Mes [âa]mes\s*/gi, "")
       .trim()),
     raisonEchec: isFreshUnassigned ? "" : (g.raison_echec || (g.commentaire_suivi?.match(/\[RAISON_ECHEC:\s*([^\]]+)\]/i)?.[1]?.trim() || "")),
@@ -346,6 +349,7 @@ function mapDbGuestToGuest(g: any): Guest {
     retirePar: g.retire_par || (g.commentaire_suivi?.match(/\[RETIRE_PAR:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
     retireAt: g.retire_at || (g.commentaire_suivi?.match(/\[RETIRE_AT:\s*([^\]]+)\]/i)?.[1]?.trim() || ""),
     suiviTermine: motifRetrait === "suivi_termine",
+    toContactAgain: normalizedStatut !== "sans_suite" && !isFreshUnassigned && hasToContactMarker(rawCommentStr),
     retryOn: normalizedStatut === "sans_suite" || isFreshUnassigned
       ? null
       : readRetryDay(rawCommentStr, normalizedStatut === "conserve")
@@ -1080,9 +1084,10 @@ function AffectationPage() {
   const [selectedBergerieId, setSelectedBergerieId] = useState<string>("");
   const [isTransferring, setIsTransferring] = useState(false);
 
+  const canOpenEnSuiviModal = isMySouls || currentView === "my_assignments" || currentView === "my_retries";
   const activeEnSuiviGuest = useMemo(
-    () => (isMySouls && expandedId ? guests.find(g => g.id === expandedId) || null : null),
-    [isMySouls, expandedId, guests]
+    () => (canOpenEnSuiviModal && expandedId ? guests.find(g => g.id === expandedId) || null : null),
+    [canOpenEnSuiviModal, expandedId, guests]
   );
   const pendingFollowupNoteRef = useRef<{ guestId: string; note: string; rawComment: string } | null>(null);
 
@@ -2104,6 +2109,7 @@ function AffectationPage() {
           statutAffectation: 'sans_suite',
           motifRetrait: 'suivi_termine',
           suiviTermine: true,
+          toContactAgain: false,
           retryOn: null,
           retirePar: userId || undefined,
           retireAt: new Date().toISOString()
@@ -2137,9 +2143,10 @@ function AffectationPage() {
 
   const handleScheduleRetry = async (guest: Guest, retryDay: string | null) => {
     const raw = guest.rawCommentaireSuivi || guest.commentaireSuivi || "";
-    const nextRaw = retryDay ? setRetryDay(raw, retryDay) : dismissRetry(raw);
+    const nextRaw = setToContactMarker(retryDay ? setRetryDay(raw, retryDay) : dismissRetry(raw), false);
     setGuests(prev => prev.map(g => g.id === guest.id ? {
       ...g,
+      toContactAgain: false,
       retryOn: retryDay,
       rawCommentaireSuivi: nextRaw,
     } : g));
@@ -2151,7 +2158,63 @@ function AffectationPage() {
     if (!actionRes.success) {
       await supabase.from("invites").update({ commentaire_suivi: nextRaw }).eq("id", guest.id);
     }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId: guest.id } }));
+    }
     notify(retryDay ? `Rappel programmé le ${formatDisplayDate(retryDay)}.` : `Rappel marqué comme fait pour ${guest.firstName}.`);
+  };
+
+  const handleQueueToContact = async (guest: Guest) => {
+    const raw = guest.rawCommentaireSuivi || guest.commentaireSuivi || "";
+    const nextRaw = setToContactMarker(setRetryDay(raw, null), true);
+    setGuests(prev => prev.map(g => g.id === guest.id ? {
+      ...g,
+      toContactAgain: true,
+      retryOn: null,
+      rawCommentaireSuivi: nextRaw,
+    } : g));
+    setExpandedId(prev => prev === guest.id ? null : prev);
+    const actionRes = await updateGuestRecordAction({
+      guestId: guest.id,
+      churchId: churchId || undefined,
+      updates: { commentaire_suivi: nextRaw }
+    });
+    if (!actionRes.success) {
+      await supabase.from("invites").update({ commentaire_suivi: nextRaw }).eq("id", guest.id);
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId: guest.id } }));
+    }
+    notify(`${guest.firstName} placé(e) dans « À contacter » pour mise à jour du suivi.`);
+  };
+
+  const handleClearToContact = async (guest: Guest) => {
+    const pending = pendingFollowupNoteRef.current;
+    let baseRaw = guest.rawCommentaireSuivi || guest.commentaireSuivi || "";
+    if (pending && pending.guestId === guest.id) {
+      baseRaw = replaceFollowupNote(baseRaw, pending.note.trim());
+      pendingFollowupNoteRef.current = null;
+    }
+    const nextRaw = setToContactMarker(setRetryDay(baseRaw, null), false);
+    setGuests(prev => prev.map(g => g.id === guest.id ? {
+      ...g,
+      toContactAgain: false,
+      retryOn: null,
+      rawCommentaireSuivi: nextRaw,
+    } : g));
+    setExpandedId(prev => prev === guest.id ? null : prev);
+    const actionRes = await updateGuestRecordAction({
+      guestId: guest.id,
+      churchId: churchId || undefined,
+      updates: { commentaire_suivi: nextRaw }
+    });
+    if (!actionRes.success) {
+      await supabase.from("invites").update({ commentaire_suivi: nextRaw }).eq("id", guest.id);
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("poimen:soul-updated", { detail: { guestId: guest.id } }));
+    }
+    notify(`Suivi de ${guest.firstName} mis à jour · retourné(e) dans « En suivi ».`);
   };
 
   const handleReopenGuest = async (guest: Guest) => {
@@ -2475,6 +2538,7 @@ function AffectationPage() {
     motifRetrait: g.motifRetrait,
     suiviTermine: g.suiviTermine,
     appelAbouti: Boolean(g.appelAbouti),
+    toContactAgain: Boolean(g.toContactAgain),
     retryOn: g.retryOn ?? null,
     neDecrochePas: Boolean(g.neDecrochePas),
     fauxNumero: Boolean(g.fauxNumero),
@@ -3824,6 +3888,7 @@ function AffectationPage() {
           guests={myPendingGuests}
           counselors={counselors}
           onOpenConserver={setQualifyingGuest}
+          onOpenEnSuivi={g => setExpandedId(g.id)}
           onLogFailedAttempt={handleLogFailedAttempt}
           onOpenRetirer={setRetiringGuest}
           onOpenVoirPlus={setSelectedArrivalGuest}
@@ -3842,6 +3907,7 @@ function AffectationPage() {
           guests={myRetryGuests}
           counselors={counselors}
           onOpenConserver={setQualifyingGuest}
+          onOpenEnSuivi={g => setExpandedId(g.id)}
           onLogFailedAttempt={handleLogFailedAttempt}
           onScheduleRetry={handleScheduleRetry}
           onOpenRetirer={setRetiringGuest}
@@ -4860,6 +4926,47 @@ function AffectationPage() {
                 </header>
 
                 <div key={guest.id} className={soulStyles.modalBody}>
+                  {guest.toContactAgain && !isRestricted && (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        padding: "12px 14px",
+                        borderRadius: 12,
+                        border: "1px solid color-mix(in srgb, var(--accent) 40%, var(--border))",
+                        background: "color-mix(in srgb, var(--tint) 58%, var(--surface-solid))",
+                      }}
+                    >
+                      <span style={{ fontSize: 13, color: "var(--cream)", lineHeight: 1.45 }}>
+                        <strong>Mise à jour du suivi demandée</strong> — actualisez les champs ci-dessous puis validez pour replacer dans « En suivi ».
+                      </span>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-subtle btn-sm"
+                          onClick={() => {
+                            void handleScheduleRetry(guest, defaultRetryDay(today));
+                            closeEnSuiviModal();
+                          }}
+                          style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}
+                        >
+                          <Bell size={13} aria-hidden="true" /> Pas de réponse → À recontacter
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => void handleClearToContact(guest)}
+                          style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}
+                        >
+                          <Check size={13} aria-hidden="true" /> Suivi à jour → En suivi
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Coordonnées & actions rapides */}
                   <div className={soulStyles.modalMetaCard}>
                     <div className={soulStyles.modalMetaGrid}>
@@ -4893,6 +5000,28 @@ function AffectationPage() {
                     )}
 
                     <div className={soulStyles.modalActionStrip}>
+                      {!isRestricted && !guest.toContactAgain && (
+                        <button
+                          type="button"
+                          className="btn btn-subtle btn-sm"
+                          style={{
+                            color: "var(--accent)",
+                            borderColor: "color-mix(in srgb, var(--accent) 40%, var(--border))",
+                            background: "var(--tint)",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 12px",
+                            fontSize: 12,
+                            fontWeight: 650,
+                          }}
+                          onClick={() => void handleQueueToContact(guest)}
+                          title="Replacer cette personne dans la vue « À contacter » pour mettre son suivi à jour"
+                        >
+                          <Phone size={14} aria-hidden="true" /> Placer dans « À contacter »
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         className="btn btn-subtle btn-sm"
@@ -5459,6 +5588,16 @@ function AffectationPage() {
                     <span className={soulStyles.modalFooterStatus}>Enregistrement automatique</span>
                   </div>
                   <div className={soulStyles.modalFooterActions}>
+                    {guest.toContactAgain && !isRestricted && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => void handleClearToContact(guest)}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                      >
+                        <Check size={14} aria-hidden="true" /> Suivi à jour → En suivi
+                      </button>
+                    )}
                     <button type="button" className={soulStyles.modalClosePrimaryBtn} onClick={closeEnSuiviModal}>
                       Fermer
                     </button>

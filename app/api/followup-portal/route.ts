@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { CHOSEN_LOCAL_CHURCH_TAG, hasChosenLocalChurch, hasChosenLocalChurchMarker, loyaltyToday, stripChosenLocalChurchMarker } from "@/lib/guest-loyalty";
-import { clearClosedMetadataTags, defaultRetryDay, dismissRetry, isCalendarDay, isFailedCallMotif, isFollowupClosed, readRetryDay, replaceFollowupNote, setRetryDay } from "@/lib/followup-queue";
+import { clearClosedMetadataTags, defaultRetryDay, dismissRetry, hasToContactMarker, isCalendarDay, isFailedCallMotif, isFollowupClosed, readRetryDay, replaceFollowupNote, setRetryDay, setToContactMarker } from "@/lib/followup-queue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -121,7 +121,7 @@ function cleanDisplayComment(raw?: string | null) {
   return stripChosenLocalChurchMarker(
     raw
       .replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "")
-      .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]\s*/gi, "")
+      .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|A_CONTACTER)\]\s*/gi, "")
       .trim()
   );
 }
@@ -164,6 +164,7 @@ function mapGuestToPortal(g: Record<string, any>) {
     commentaire: g.commentaire || "",
     statutAffectation: statut,
     motifRetrait: motif,
+    toContactAgain: statut !== "sans_suite" && hasToContactMarker(rawComment),
     retryOn: statut === "sans_suite" ? null : readRetryDay(rawComment, statut === "conserve"),
     appelAbouti: Boolean(g.appel_abouti),
     neDecrochePas: Boolean(g.ne_decroche_pas || /\[NE_DECROCHE_PAS\]/i.test(rawComment)),
@@ -506,26 +507,35 @@ export async function POST(request: Request) {
       comment = comment.replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS)\]\s*/gi, "").trim();
       if (comment !== rawComment) dbUpdate.commentaire_suivi = comment;
     }
-    if (updates.action === "attempt") {
+    if (updates.action === "queue_to_contact") {
+      dbUpdate.commentaire_suivi = setToContactMarker(setRetryDay(comment, null), true);
+    } else if (updates.action === "mark_contacted_updated") {
+      dbUpdate.commentaire_suivi = setToContactMarker(setRetryDay(comment, null), false);
+    } else if (updates.action === "attempt") {
       const today = loyaltyToday();
       const day = updates.retryOn ?? defaultRetryDay(today);
       if (!isCalendarDay(day) || day < today) {
         return NextResponse.json({ ok: false, error: "Choisissez une date de rappel à partir d’aujourd’hui." });
       }
-      dbUpdate.commentaire_suivi = setRetryDay(comment, day, new Date());
+      dbUpdate.commentaire_suivi = setToContactMarker(setRetryDay(comment, day, new Date()), false);
     } else if (updates.action === "schedule") {
       if (updates.retryOn === null || updates.retryOn === "") {
-        dbUpdate.commentaire_suivi = dismissRetry(comment);
+        dbUpdate.commentaire_suivi = setToContactMarker(dismissRetry(comment), false);
       } else {
         const today = loyaltyToday();
         if (!isCalendarDay(updates.retryOn) || updates.retryOn < today) {
           return NextResponse.json({ ok: false, error: "Choisissez une date de rappel à partir d’aujourd’hui." });
         }
-        dbUpdate.commentaire_suivi = setRetryDay(comment, updates.retryOn);
+        dbUpdate.commentaire_suivi = setToContactMarker(setRetryDay(comment, updates.retryOn), false);
       }
     } else if ((updates.appel_abouti === true && !existingGuest.appel_abouti) || ["retire", "complete_followup", "reopen_followup"].includes(updates.action)) {
       const cleaned = clearClosedMetadataTags(setRetryDay(comment, null));
       if (cleaned !== comment) dbUpdate.commentaire_suivi = cleaned;
+    }
+
+    if (updates.clear_to_contact === true) {
+      const base = dbUpdate.commentaire_suivi ?? comment;
+      dbUpdate.commentaire_suivi = setToContactMarker(base, false);
     }
 
     if (updates.action === "complete_followup") {
@@ -616,6 +626,7 @@ export async function POST(request: Request) {
       ok: true,
       statutAffectation: updated.statutAffectation,
       motifRetrait: updated.motifRetrait,
+      toContactAgain: updated.toContactAgain,
       retryOn: updated.retryOn,
       appelAbouti: updated.appelAbouti,
       neDecrochePas: updated.neDecrochePas,

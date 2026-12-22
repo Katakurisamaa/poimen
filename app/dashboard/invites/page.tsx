@@ -224,7 +224,7 @@ function mapDbGuestToGuest(g: any): Guest {
     dansFamilleDisciple: isFreshUnassigned ? false : Boolean(g.dans_famille_disciple),
     interetBapteme: g.interet_bapteme || false,
     commentaire: g.commentaire || "",
-    commentaireSuivi: isFreshUnassigned ? "" : (g.commentaire_suivi || "").replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "").replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE)\]\s*/gi, "").trim(),
+    commentaireSuivi: isFreshUnassigned ? "" : (g.commentaire_suivi || "").replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "").replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE|A_CONTACTER)\]\s*/gi, "").trim(),
     raisonEchec: isFreshUnassigned ? "" : (g.raison_echec || (g.commentaire_suivi?.match(/\[RAISON_ECHEC:\s*([^\]]+)\]/i)?.[1]?.trim() || "")),
     piliers1: isFreshUnassigned ? false : (g.piliers_1 ?? false),
     piliers2: isFreshUnassigned ? false : (g.piliers_2 ?? false),

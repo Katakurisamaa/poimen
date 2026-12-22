@@ -60,6 +60,7 @@ interface PortalGuest extends GuestFullProfile {
   choisiNotreEglise: boolean;
   statutAffectation?: string | null;
   motifRetrait?: string | null;
+  toContactAgain?: boolean;
   retryOn?: string | null;
   appelAbouti: boolean;
   neDecrochePas: boolean;
@@ -200,7 +201,7 @@ function cleanDisplayComment(raw?: string | null) {
   if (!raw) return "";
   return raw
     .replace(/\[[A-Za-z0-9_]+:[^\]]*\]\s*/gi, "")
-    .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE)\]\s*/gi, "")
+    .replace(/\[(?:FAUX_NUMERO|NE_DECROCHE_PAS|CHOISI_NOTRE_EGLISE|A_CONTACTER)\]\s*/gi, "")
     .trim();
 }
 
@@ -641,6 +642,7 @@ export default function PublicFollowupShare() {
         error?: string;
         statutAffectation?: string | null;
         motifRetrait?: string | null;
+        toContactAgain?: boolean;
         retryOn?: string | null;
         appelAbouti?: boolean;
         neDecrochePas?: boolean;
@@ -666,6 +668,7 @@ export default function PublicFollowupShare() {
         ...(optimisticPatch || {}),
         statutAffectation: result.statutAffectation !== undefined ? result.statutAffectation : (optimisticPatch?.statutAffectation ?? previous.statutAffectation),
         motifRetrait: result.motifRetrait !== undefined ? result.motifRetrait : (optimisticPatch?.motifRetrait ?? previous.motifRetrait),
+        toContactAgain: result.toContactAgain !== undefined ? result.toContactAgain : (optimisticPatch?.toContactAgain ?? previous.toContactAgain),
         retryOn: result.retryOn !== undefined ? result.retryOn : (optimisticPatch?.retryOn ?? previous.retryOn),
         appelAbouti: result.appelAbouti !== undefined ? result.appelAbouti : (optimisticPatch?.appelAbouti ?? previous.appelAbouti),
         neDecrochePas: result.neDecrochePas !== undefined ? result.neDecrochePas : (optimisticPatch?.neDecrochePas ?? previous.neDecrochePas),
@@ -727,7 +730,8 @@ export default function PublicFollowupShare() {
       setModalError("Indiquez le département de service S.T.A.R avant d’enregistrer.");
       return;
     }
-    if (action === "save" && !modalDiff.hasChanges) {
+    const clearingToContact = action === "save" && Boolean(editingOriginal.toContactAgain);
+    if (action === "save" && !modalDiff.hasChanges && !clearingToContact) {
       closeEditModal();
       return;
     }
@@ -735,13 +739,19 @@ export default function PublicFollowupShare() {
     setIsSavingModal(true);
     setModalError("");
     // Save the current CR and its outcome together, including notes written before closing.
-    const payload = { ...modalDiff.payload };
+    const payload: Record<string, unknown> = { ...modalDiff.payload };
+    const optimistic: Partial<PortalGuest> = { ...modalDiff.optimistic };
+    if (clearingToContact) {
+      payload.clear_to_contact = true;
+      optimistic.toContactAgain = false;
+    }
     if (action !== "save") {
       payload.action = action;
       delete payload.retryOn;
+      optimistic.toContactAgain = false;
       if (action === "retire") payload.motif_retrait = retireMotif;
     }
-    const res = await commitUpdate(editingOriginal.id, payload, modalDiff.optimistic);
+    const res = await commitUpdate(editingOriginal.id, payload, optimistic);
     setIsSavingModal(false);
     if (!res.ok) {
       setModalError(res.error || "Impossible d’enregistrer les modifications.");
@@ -756,6 +766,55 @@ export default function PublicFollowupShare() {
     }
     const destination = res.guest ? STAGE_LABEL[guestStage(res.guest)] : "";
     showToast(`Suivi enregistré pour ${name} · ${destination}`);
+  };
+
+  const handleQueueToContact = async () => {
+    if (!editingOriginal || !draft || isSavingModal) return;
+    setIsSavingModal(true);
+    setModalError("");
+    const payload: Record<string, unknown> = { ...modalDiff.payload, action: "queue_to_contact" };
+    delete payload.retryOn;
+    const optimistic: Partial<PortalGuest> = {
+      ...modalDiff.optimistic,
+      toContactAgain: true,
+      retryOn: null,
+    };
+    const res = await commitUpdate(editingOriginal.id, payload, optimistic);
+    setIsSavingModal(false);
+    if (!res.ok) {
+      setModalError(res.error || "Impossible de placer cette fiche dans « À contacter ».");
+      return;
+    }
+    const name = editingOriginal.firstName || "cet invité";
+    closeEditModal();
+    showToast(`${name} placé(e) dans « À contacter » pour mise à jour du suivi.`);
+  };
+
+  const handleQuickNoAnswerToRetry = async () => {
+    if (!editingOriginal || !draft || isSavingModal) return;
+    setIsSavingModal(true);
+    setModalError("");
+    const targetDay = defaultRetryDay(today);
+    const payload: Record<string, unknown> = {
+      ...modalDiff.payload,
+      action: "schedule",
+      retryOn: targetDay,
+      clear_to_contact: true,
+    };
+    const optimistic: Partial<PortalGuest> = {
+      ...modalDiff.optimistic,
+      toContactAgain: false,
+      retryOn: targetDay,
+    };
+    const res = await commitUpdate(editingOriginal.id, payload, optimistic);
+    setIsSavingModal(false);
+    if (!res.ok) {
+      setModalError(res.error || "Impossible de programmer la relance.");
+      return;
+    }
+    const name = editingOriginal.firstName || "cet invité";
+    closeEditModal();
+    showToast(`${name} placé(e) dans « À recontacter » (rappel le ${formatDateShort(targetDay)}).`);
   };
 
   const handleReopenGuest = async (guest: PortalGuest, keepModalOpen = false) => {
@@ -861,6 +920,7 @@ export default function PublicFollowupShare() {
     const prevStage = guestStage(editingOriginal);
     const previewGuest: PortalGuest = {
       ...draft,
+      toContactAgain: editingOriginal.toContactAgain ? false : draft.toContactAgain,
       statutAffectation: draft.appelAbouti && draft.statutAffectation !== "sans_suite" ? "conserve" : draft.statutAffectation,
     };
     const nextStage = followupQueue(previewGuest, today);
@@ -1207,7 +1267,12 @@ export default function PublicFollowupShare() {
                                 <span className={styles.nameRow}>
                                   <h2>{fullName}</h2>
                                   {stage === "pending" && (
-                                    <span className={styles.badgeToContact}>À contacter</span>
+                                    <>
+                                      <span className={styles.badgeToContact}>À contacter</span>
+                                      {guest.toContactAgain && (
+                                        <span className={styles.badgeActive}>Mise à jour suivi</span>
+                                      )}
+                                    </>
                                   )}
                                   {stage === "retry" && (
                                     <span className={retryBadge?.overdue ? styles.badgeOverdue : styles.badgePending}>
@@ -1287,7 +1352,7 @@ export default function PublicFollowupShare() {
                                 className={styles.expandChip}
                                 onClick={() => openEditModal(guest)}
                               >
-                                <span>{closed ? "Détails" : stage === "active" ? "Suivi" : "Faire le CR"}</span>
+                                <span>{closed ? "Détails" : guest.toContactAgain ? "Mettre à jour" : stage === "active" ? "Suivi" : "Faire le CR"}</span>
                                 <ChevronRight size={15} aria-hidden="true" />
                               </button>
                             </div>
@@ -1386,9 +1451,36 @@ export default function PublicFollowupShare() {
                     </div>
                   )}
 
+                  {!closed && !showRetireBox && Boolean(editingOriginal.toContactAgain) && (
+                    <div className={styles.closedBanner}>
+                      <span>
+                        <strong>Mise à jour du suivi demandée</strong> — mettez la fiche à jour puis enregistrez pour retourner dans « En suivi ».
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.secondaryBtn}
+                        disabled={isSavingModal}
+                        onClick={() => void handleQuickNoAnswerToRetry()}
+                      >
+                        <Bell size={14} aria-hidden="true" /> Pas de réponse → À recontacter
+                      </button>
+                    </div>
+                  )}
+
                   {!closed && !showRetireBox && (
                     <div className={styles.outcomeRow}>
                       <ToggleRow label="Appel abouti" checked={draft.appelAbouti} disabled={isSavingModal} onToggle={() => toggleDraftBoolean("appelAbouti")} />
+                      {!isFirstContactCR && !editingOriginal.toContactAgain && (
+                        <button
+                          type="button"
+                          className={styles.secondaryBtn}
+                          disabled={isSavingModal}
+                          onClick={() => void handleQueueToContact()}
+                          title="Replacer cette personne dans la vue « À contacter » pour mettre à jour son suivi"
+                        >
+                          <Phone size={14} aria-hidden="true" /> Placer dans « À contacter »
+                        </button>
+                      )}
                       {isFirstContactCR && (
                         <ToggleRow
                           label="À recontacter"
@@ -2014,7 +2106,7 @@ export default function PublicFollowupShare() {
                       <span className={styles.saveStatusErr}>{modalError}</span>
                     ) : showRetireBox ? (
                       <span className={styles.saveStatus}>{retireMotif ? "Le compte rendu sera enregistré avec le motif." : "Choisissez un motif pour confirmer."}</span>
-                    ) : !closed && modalDiff.hasChanges && modalPreview && (modalPreview.stageChanged || modalPreview.becomesFidelized) ? (
+                    ) : !closed && (modalDiff.hasChanges || Boolean(editingOriginal.toContactAgain)) && modalPreview && (modalPreview.stageChanged || modalPreview.becomesFidelized) ? (
                       <span className={styles.modalPreviewHint}>
                         À l’enregistrement
                         {modalPreview.stageChanged ? ` → ${modalPreview.nextStageLabel}` : ""}
@@ -2051,11 +2143,17 @@ export default function PublicFollowupShare() {
                           <button
                             type="button"
                             className={styles.modalSaveBtn}
-                            disabled={isSavingModal || !modalDiff.hasChanges}
+                            disabled={isSavingModal || (!modalDiff.hasChanges && !editingOriginal.toContactAgain)}
                             onClick={() => void handleSaveModal("save", nextTask)}
                           >
                             <Check size={15} aria-hidden="true" />
-                            {isSavingModal ? "Enregistrement…" : nextTask ? "Enregistrer et suivant" : "Enregistrer"}
+                            {isSavingModal
+                              ? "Enregistrement…"
+                              : nextTask
+                                ? "Enregistrer et suivant"
+                                : editingOriginal.toContactAgain
+                                  ? "Enregistrer → En suivi"
+                                  : "Enregistrer"}
                           </button>
                         )}
                       </>

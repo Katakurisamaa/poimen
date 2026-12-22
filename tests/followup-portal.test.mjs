@@ -114,3 +114,37 @@ test("An attempt keeps its custom date and a dismissed reminder stays dismissed 
   assert.equal((await request()).guests[0].retryOn, null);
   assert.equal((await request({ action: "schedule", retryOn: day })).retryOn, day);
 });
+
+test("An active En suivi guest can be queued back into À contacter and returned to En suivi without losing history", async () => {
+  const { request, guest } = portal();
+  // First move guest into En suivi
+  const initial = await request({ appel_abouti: true, commentaire_suivi: "Premier suivi ok", pcnc: true });
+  assert.equal(initial.ok, true);
+  assert.equal(queue.followupQueue(initial), "active");
+  assert.equal(initial.toContactAgain, false);
+
+  // Queue back to À contacter
+  const queued = await request({ action: "queue_to_contact" });
+  assert.equal(queued.ok, true);
+  assert.equal(queued.toContactAgain, true);
+  assert.equal(queued.appelAbouti, true);
+  assert.equal(queued.statutAffectation, "conserve");
+  assert.equal(queued.commentaireSuivi, "Premier suivi ok");
+  assert.equal(queue.followupQueue(queued), "pending");
+  assert.equal(queue.dueToday(queued, loyalty.loyaltyToday()), true);
+  assert.match(guest.commentaire_suivi, /\[A_CONTACTER\]/);
+
+  // Reload preserves clean display comment without leaking [A_CONTACTER]
+  const loaded = (await request()).guests[0];
+  assert.equal(loaded.toContactAgain, true);
+  assert.equal(loaded.commentaireSuivi, "Premier suivi ok");
+  assert.equal(queue.followupQueue(loaded), "pending");
+
+  // Update follow-up & return cleanly to En suivi
+  const updated = await request({ clear_to_contact: true, commentaire_suivi: "Point fait en décembre", p101: true });
+  assert.equal(updated.ok, true);
+  assert.equal(updated.toContactAgain, false);
+  assert.equal(updated.commentaireSuivi, "Point fait en décembre");
+  assert.equal(queue.followupQueue(updated), "active");
+  assert.doesNotMatch(guest.commentaire_suivi, /\[A_CONTACTER\]/);
+});
