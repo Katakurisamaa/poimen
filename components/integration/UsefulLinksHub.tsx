@@ -27,6 +27,7 @@ import {
   shortCellulesUrl,
   shortFollowupPortalUrl,
   shortInviteUrl,
+  shortSalonLoungeUrl,
   shortServicePortalUrl,
 } from "@/lib/short-links";
 import {
@@ -213,6 +214,7 @@ export default function UsefulLinksHub() {
 
       const defaultGuestIds = [
         "poimen-invites",
+        "poimen-salon-lounge",
         ...loadedCustom
           .filter(item => item.audience === "guests" && Boolean(normalizeUsefulUrl(item.url)))
           .map(item => `custom-${item.id}`),
@@ -231,6 +233,7 @@ export default function UsefulLinksHub() {
   }, [loadHub]);
 
   const inviteUrl = useMemo(() => (churchId ? shortInviteUrl(churchId, origin) : ""), [churchId, origin]);
+  const salonLoungeUrl = useMemo(() => (churchId ? shortSalonLoungeUrl(churchId, origin) : ""), [churchId, origin]);
   const cellulesUrl = useMemo(() => shortCellulesUrl(origin), [origin]);
   const followupUrl = useMemo(
     () => (followup.token ? shortFollowupPortalUrl(followup.token, origin) : ""),
@@ -253,6 +256,9 @@ export default function UsefulLinksHub() {
     const list: ShareableUsefulLink[] = [];
     if (inviteUrl) {
       list.push({ id: "poimen-invites", label: "Fichier invités", url: inviteUrl, audience: "guests" });
+    }
+    if (salonLoungeUrl) {
+      list.push({ id: "poimen-salon-lounge", label: "Fichier salon lounge", url: salonLoungeUrl, audience: "guests" });
     }
     for (const item of customLinks) {
       const normalized = normalizeUsefulUrl(item.url);
@@ -304,6 +310,7 @@ export default function UsefulLinksHub() {
     return list;
   }, [
     inviteUrl,
+    salonLoungeUrl,
     customLinks,
     cellulesUrl,
     followupUrl,
@@ -440,6 +447,7 @@ export default function UsefulLinksHub() {
       if (presetMode === "guests") {
         setSelectedIds([
           "poimen-invites",
+          "poimen-salon-lounge",
           ...cleaned.filter(item => item.audience === "guests" && Boolean(item.url)).map(item => `custom-${item.id}`),
         ]);
       }
@@ -685,6 +693,48 @@ export default function UsefulLinksHub() {
                     </button>
                     <a
                       href={inviteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.iconBtn}
+                      title="Ouvrir"
+                    >
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* Built-in Fiche Salon Lounge */}
+              {salonLoungeUrl && (
+                <div className={`${styles.linkRow} ${selectedIds.includes("poimen-salon-lounge") ? styles.linkRowSelected : ""}`}>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={selectedIds.includes("poimen-salon-lounge")}
+                    aria-label="Inclure Fichier salon lounge"
+                    className={`${styles.checkboxBtn} ${selectedIds.includes("poimen-salon-lounge") ? styles.checkboxBtnChecked : ""}`}
+                    onClick={() => toggleSelect("poimen-salon-lounge")}
+                  >
+                    {selectedIds.includes("poimen-salon-lounge") && <Check size={13} strokeWidth={3} />}
+                  </button>
+                  <div className={styles.linkMeta}>
+                    <div className={styles.linkTitleRow}>
+                      <span className={styles.linkLabel}>Fichier salon lounge</span>
+                      <span className={styles.audienceTag}>Invités</span>
+                    </div>
+                    <span className={styles.linkUrl}>{salonLoungeUrl}</span>
+                  </div>
+                  <div className={styles.rowActions}>
+                    <button
+                      type="button"
+                      className={styles.copyBtn}
+                      onClick={() => void handleCopyText("poimen-salon-lounge", salonLoungeUrl)}
+                    >
+                      {copiedId === "poimen-salon-lounge" ? <Check size={13} /> : <Copy size={13} />}
+                      <span>{copiedId === "poimen-salon-lounge" ? "Copié" : "Copier"}</span>
+                    </button>
+                    <a
+                      href={salonLoungeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={styles.iconBtn}

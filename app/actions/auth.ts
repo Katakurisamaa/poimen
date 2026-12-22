@@ -20,6 +20,13 @@ import {
   sanitizeCustomUsefulLinks,
   type CustomUsefulLinkItem,
 } from "@/lib/useful-links";
+import {
+  mapDbRowToSalonLoungeEntry,
+  sanitizeSalonLoungeForm,
+  toSalonLoungeDbRecord,
+  validateSalonLoungeForm,
+  type SalonLoungeFormData,
+} from "@/lib/salon-lounge";
 
 type ResolvedAccess = {
   role: string;
@@ -3554,6 +3561,246 @@ export async function saveChurchUsefulLinksAction(params: {
     success: true as const,
     items: cleaned,
     updatedAt: now,
+  };
+}
+
+function isMissingSalonLoungeTableError(err: { code?: string; message?: string } | null | undefined) {
+  if (!err) return false;
+  return err.code === "42P01" || err.code === "PGRST205" || /salon_lounge_entries|schema cache/i.test(err.message || "");
+}
+
+export async function listSalonLoungeEntriesAction(churchId: string, accessToken?: string) {
+  if (!isUuid(churchId)) return { success: false as const, error: "Église invalide." };
+
+  const manageCheck = await assertCanManageFollowupLink(churchId, accessToken);
+  const canManage = manageCheck.ok;
+  if (!canManage) {
+    const readCheck = await assertCanReadIntegrationTeam(churchId, accessToken);
+    if (!readCheck.ok) {
+      return { success: false as const, error: readCheck.error || "Accès insuffisant." };
+    }
+  }
+
+  const supabase = await getServiceSupabase();
+  const [churchRes, entriesRes, teamRes] = await Promise.all([
+    supabase.from("churches").select("name").eq("id", churchId).maybeSingle(),
+    supabase
+      .from("salon_lounge_entries")
+      .select("*")
+      .eq("church_id", churchId)
+      .order("reception_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("user_contexts")
+      .select("display_name")
+      .eq("church_id", churchId)
+      .eq("context_type", "integration")
+      .eq("active", true),
+  ]);
+
+  const teamFirstNames = Array.from(
+    new Set(
+      (teamRes.data || [])
+        .map((row: any) => String(row?.display_name || "").trim().split(/\s+/)[0] || "")
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, "fr"));
+
+  if (entriesRes.error) {
+    if (isMissingSalonLoungeTableError(entriesRes.error)) {
+      return {
+        success: true as const,
+        canManage,
+        churchName: typeof churchRes.data?.name === "string" ? churchRes.data.name : "",
+        entries: [],
+        teamFirstNames,
+        missingMigration: true,
+      };
+    }
+    return {
+      success: false as const,
+      error: entriesRes.error.message || "Impossible de charger les fiches Salon Lounge.",
+    };
+  }
+
+  return {
+    success: true as const,
+    canManage,
+    churchName: typeof churchRes.data?.name === "string" ? churchRes.data.name : "",
+    entries: (entriesRes.data || []).map((row: any) => mapDbRowToSalonLoungeEntry(row)),
+    teamFirstNames,
+    missingMigration: false,
+  };
+}
+
+export async function saveSalonLoungeEntryAction(params: {
+  churchId: string;
+  entryId?: string | null;
+  data: Partial<SalonLoungeFormData>;
+  accessToken?: string;
+}) {
+  if (!isUuid(params.churchId)) return { success: false as const, error: "Église invalide." };
+
+  const manageCheck = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  let actorUser = manageCheck.ok ? manageCheck.user : null;
+  if (!actorUser) {
+    const readCheck = await assertCanReadIntegrationTeam(params.churchId, params.accessToken);
+    if (!readCheck.ok || !readCheck.user) {
+      return { success: false as const, error: readCheck.error || "Accès insuffisant." };
+    }
+    actorUser = readCheck.user;
+  }
+
+  const issue = validateSalonLoungeForm(params.data);
+  if (issue) {
+    return { success: false as const, error: issue.message, field: issue.field };
+  }
+
+  const clean = sanitizeSalonLoungeForm(params.data);
+  const record = toSalonLoungeDbRecord(clean);
+  const supabase = await getServiceSupabase();
+
+  if (params.entryId && isUuid(params.entryId)) {
+    const { data: updated, error } = await supabase
+      .from("salon_lounge_entries")
+      .update({ ...record, updated_at: new Date().toISOString() })
+      .eq("id", params.entryId)
+      .eq("church_id", params.churchId)
+      .select("*")
+      .single();
+
+    if (error || !updated) {
+      return {
+        success: false as const,
+        missingMigration: isMissingSalonLoungeTableError(error),
+        error: isMissingSalonLoungeTableError(error)
+          ? "Exécutez la migration SQL 202612220003_salon_lounge.sql dans Supabase."
+          : `Impossible de modifier la fiche : ${error?.message || "erreur base de données"}`,
+      };
+    }
+
+    return {
+      success: true as const,
+      entry: mapDbRowToSalonLoungeEntry(updated),
+    };
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("salon_lounge_entries")
+    .insert({
+      church_id: params.churchId,
+      ...record,
+      created_by: actorUser.id,
+    })
+    .select("*")
+    .single();
+
+  if (error || !inserted) {
+    return {
+      success: false as const,
+      missingMigration: isMissingSalonLoungeTableError(error),
+      error: isMissingSalonLoungeTableError(error)
+        ? "Exécutez la migration SQL 202612220003_salon_lounge.sql dans Supabase."
+        : `Impossible d’enregistrer la fiche : ${error?.message || "erreur base de données"}`,
+    };
+  }
+
+  return {
+    success: true as const,
+    entry: mapDbRowToSalonLoungeEntry(inserted),
+  };
+}
+
+export async function deleteSalonLoungeEntryAction(params: {
+  churchId: string;
+  entryId: string;
+  accessToken?: string;
+}) {
+  if (!isUuid(params.churchId) || !isUuid(params.entryId)) {
+    return { success: false as const, error: "Identifiant invalide." };
+  }
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok) return { success: false as const, error: perm.error };
+
+  const supabase = await getServiceSupabase();
+  const { error } = await supabase
+    .from("salon_lounge_entries")
+    .delete()
+    .eq("id", params.entryId)
+    .eq("church_id", params.churchId);
+
+  if (error) {
+    return { success: false as const, error: error.message || "Impossible de supprimer cette fiche." };
+  }
+  return { success: true as const };
+}
+
+export async function getPublicSalonLoungeChurchesAction() {
+  const supabase = await getServiceSupabase();
+  const { data, error } = await supabase
+    .from("churches")
+    .select("id, name, city")
+    .order("name");
+
+  if (error) {
+    return { success: false as const, churches: [], error: "Impossible de charger les églises." };
+  }
+  return {
+    success: true as const,
+    churches: (data || []).map((c: any) => ({
+      id: String(c.id),
+      name: String(c.name || ""),
+      city: c.city ? String(c.city) : null,
+    })),
+  };
+}
+
+export async function submitPublicSalonLoungeAction(params: {
+  churchId: string;
+  data: Partial<SalonLoungeFormData>;
+}) {
+  if (!isUuid(params.churchId)) {
+    return { success: false as const, error: "Sélectionnez votre église." };
+  }
+
+  const issue = validateSalonLoungeForm(params.data);
+  if (issue) {
+    return { success: false as const, error: issue.message, field: issue.field };
+  }
+
+  const supabase = await getServiceSupabase();
+  const { data: churchRow, error: churchErr } = await supabase
+    .from("churches")
+    .select("id, name")
+    .eq("id", params.churchId)
+    .maybeSingle();
+
+  if (churchErr || !churchRow) {
+    return { success: false as const, error: "Église introuvable." };
+  }
+
+  const clean = sanitizeSalonLoungeForm(params.data);
+  const record = toSalonLoungeDbRecord(clean);
+
+  const { error } = await supabase.from("salon_lounge_entries").insert({
+    church_id: churchRow.id,
+    ...record,
+    created_by: null,
+  });
+
+  if (error) {
+    return {
+      success: false as const,
+      error: isMissingSalonLoungeTableError(error)
+        ? "Le formulaire Salon Lounge n’est pas encore activé côté base de données (migration 202612220003_salon_lounge.sql)."
+        : "Impossible d’enregistrer la fiche. Réessayez dans un instant.",
+    };
+  }
+
+  return {
+    success: true as const,
+    churchName: String(churchRow.name || ""),
+    memberFullName: clean.memberFullName,
   };
 }
 

@@ -16,10 +16,9 @@ function loadUsefulLinks() {
 
 const ul = loadUsefulLinks();
 
-test("DEFAULT_CHURCH_USEFUL_LINKS provides the 5 tailored church slots", () => {
+test("DEFAULT_CHURCH_USEFUL_LINKS provides the 4 remaining external church slots", () => {
   const labels = [...ul.DEFAULT_CHURCH_USEFUL_LINKS].map(item => item.label);
   assert.deepEqual(labels, [
-    "Salon Lounge",
     "Inscriptions au PCNC en ligne",
     "Rendez-vous pastoraux",
     "Baptême",

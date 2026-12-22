@@ -80,6 +80,7 @@ function harness({ user = null, tokenUser = null, sessionResult = () => ({ data:
     '@/lib/assignment-history': load('lib/assignment-history.ts'),
     '@/lib/guest-loyalty': load('lib/guest-loyalty.ts'),
     '@/lib/useful-links': load('lib/useful-links.ts'),
+    '@/lib/salon-lounge': load('lib/salon-lounge.ts'),
   });
   return { actions, calls, privilegedClients: () => privilegedClients };
 }
@@ -339,6 +340,9 @@ test('anonymous calls cannot access useful links hub or rotate PINs', async () =
     await h.actions.saveChurchUsefulLinksAction({ churchId, items: [] }),
     await h.actions.updateCounselorFollowupPinAction({ churchId, pinCode: '1234' }),
     await h.actions.updateServiceSharePinAction({ churchId, pinCode: '1234' }),
+    await h.actions.listSalonLoungeEntriesAction(churchId),
+    await h.actions.saveSalonLoungeEntryAction({ churchId, data: {} }),
+    await h.actions.deleteSalonLoungeEntryAction({ churchId, entryId: contextId }),
   ]) {
     assert.equal(res.success, false);
   }

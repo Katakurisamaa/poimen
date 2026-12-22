@@ -16,7 +16,6 @@ export interface ShareableUsefulLink {
 }
 
 export const DEFAULT_CHURCH_USEFUL_LINKS: ReadonlyArray<CustomUsefulLinkItem> = [
-  { id: "salon-lounge", label: "Salon Lounge", url: "", audience: "guests" },
   { id: "pcnc", label: "Inscriptions au PCNC en ligne", url: "", audience: "guests" },
   { id: "rdv-pastoral", label: "Rendez-vous pastoraux", url: "", audience: "guests" },
   { id: "bapteme", label: "Baptême", url: "", audience: "guests" },

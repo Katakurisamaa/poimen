@@ -47,6 +47,7 @@ test("all Poimen share link builders produce minimal 1-letter paths", () => {
   const shortUuid = sl.encodeUuidShort(uuid);
 
   assert.equal(sl.shortInviteUrl(uuid, origin), `https://poimen.app/i/${shortUuid}`);
+  assert.equal(sl.shortSalonLoungeUrl(uuid, origin), `https://poimen.app/l/${shortUuid}`);
   assert.equal(sl.shortCellulesUrl(origin), "https://poimen.app/c");
   assert.equal(sl.shortCellulesUrl(origin, "CHAR01"), "https://poimen.app/c/CHAR01");
   assert.equal(sl.shortCellulesLoginUrl(origin), "https://poimen.app/c/in");

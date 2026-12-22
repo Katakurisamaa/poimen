@@ -1,0 +1,241 @@
+.page {
+  min-height: 100dvh;
+  background: transparent;
+  color: var(--cream);
+  padding: 56px 20px 44px;
+  font-family: var(--font-body), sans-serif;
+}
+
+.shell {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.brandRow {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.hero {
+  text-align: center;
+  margin: 0 auto 28px;
+  max-width: 580px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.hero h1 {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-size: clamp(28px, 4.8vw, 40px);
+  font-weight: 680;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  margin: 12px 0 10px;
+  color: var(--cream);
+}
+
+.hero p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.churchTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.card,
+.stateCard {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.cardBody {
+  padding: 26px 32px 24px;
+}
+
+.churchSelector {
+  margin-bottom: 24px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.churchSelector label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--cream);
+}
+
+.churchSelector label span {
+  color: var(--accent);
+}
+
+.requiredNote {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.errorBox {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--red) 35%, var(--border));
+  background: var(--red-bg);
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 32px 26px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.submitBtn,
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font: 650 14.5px/1.2 var(--font-body), sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 120ms ease, transform 90ms ease-out;
+}
+
+.submitBtn {
+  border: 0;
+  background: var(--action-bg);
+  color: var(--action-ink);
+}
+
+.secondaryBtn {
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--cream);
+}
+
+.submitBtn:active:not(:disabled),
+.secondaryBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.submitBtn:disabled,
+.secondaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.stateCard {
+  padding: 40px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.successIcon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+
+.stateCard h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.stateCard p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.savedName {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.stateActions button {
+  flex: 1 1 180px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 24px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 32px 12px 32px;
+  }
+
+  .cardBody {
+    padding: 20px 16px 18px;
+  }
+
+  .actions {
+    padding: 16px;
+  }
+
+  .stateCard {
+    padding: 32px 18px;
+  }
+}

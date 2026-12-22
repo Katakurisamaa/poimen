@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, Bell, CalendarDays, FileText, Phone, UserPlus, Users } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, Coffee, FileText, Phone, UserPlus, Users } from "lucide-react";
 import { getNavigation } from "@/lib/navigation";
 import { useWorkspace } from "@/lib/use-workspace";
 import PoimenLoader from "@/components/brand/PoimenLoader";
@@ -69,6 +69,11 @@ export default function TodayActions({ data, upcoming, onRetry }: { data: TodayD
             <Link href="/dashboard/planning-integration" className={styles.priorityRow}>
               <span className={styles.priorityIcon}><CalendarDays size={19} aria-hidden="true" /></span>
               <span className={styles.priorityText}><strong>Planning & positions</strong></span>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+            <Link href="/dashboard/salon-lounge" className={styles.priorityRow}>
+              <span className={styles.priorityIcon}><Coffee size={19} aria-hidden="true" /></span>
+              <span className={styles.priorityText}><strong>Salon Lounge</strong></span>
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </div>

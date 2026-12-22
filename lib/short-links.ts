@@ -57,6 +57,12 @@ export function shortInviteUrl(churchId: string, origin = ""): string {
   return `${base}/i/${encodeURIComponent(encodeUuidShort(churchId))}`;
 }
 
+/** Public Salon Lounge reception form: /l/<22-char-churchId> */
+export function shortSalonLoungeUrl(churchId: string, origin = ""): string {
+  const base = cleanOrigin(origin);
+  return `${base}/l/${encodeURIComponent(encodeUuidShort(churchId))}`;
+}
+
 /** House cells directory / specific cell / pilot login: /c, /c/<code>, /c/in */
 export function shortCellulesUrl(origin = "", code?: string): string {
   const base = cleanOrigin(origin);
