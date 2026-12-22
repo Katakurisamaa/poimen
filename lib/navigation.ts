@@ -10,7 +10,7 @@ export type NavItem = {
   label: string;
   shortLabel?: string;
   href: string;
-  icon: "home" | "people" | "followup" | "calendar" | "report" | "team" | "outreach" | "profile" | "admin" | "church" | "book" | "video";
+  icon: "home" | "people" | "followup" | "calendar" | "report" | "team" | "outreach" | "profile" | "admin" | "church" | "book" | "video" | "link";
   description: string;
   matches?: string[];
 };
@@ -123,8 +123,10 @@ export function getNavigation(access: WorkspaceAccess): { primary: NavItem[]; se
           "/dashboard/rapports-integration",
         ],
       });
+      secondary.push({ label: "Liens utiles", href: "/dashboard/liens", icon: "link", description: "Tous les liens courts et partage WhatsApp" });
       secondary.push({ label: "Évangélisation", href: "/dashboard/evangelisation", icon: "outreach", description: "Sorties et contacts" });
     } else {
+      secondary.push({ label: "Liens utiles", href: "/dashboard/liens", icon: "link", description: "Tous les liens courts et partage WhatsApp" });
       secondary.push({ label: "Visio", href: "/dashboard/visio?type=integration", icon: "video", description: "Entretiens", matches: ["/dashboard/visio"] });
       secondary.push(profile);
     }

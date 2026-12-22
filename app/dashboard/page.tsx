@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { Users, CalendarCheck, AlertTriangle, Target, TrendingUp, TrendingDown, Calendar, Clock, MessageSquare, ChevronRight, Plus, MapPin, Shield, Loader2, CheckCircle2, Clock3, Search, User, Phone, X, UserPlus, CalendarDays, Eye, EyeOff, Home, Zap } from "lucide-react";
+import Link from "next/link";
+import { Users, CalendarCheck, AlertTriangle, Target, TrendingUp, TrendingDown, Calendar, Clock, MessageSquare, ChevronRight, Plus, MapPin, Shield, Loader2, CheckCircle2, Clock3, Search, User, Phone, X, UserPlus, CalendarDays, Eye, EyeOff, Home, Zap, Link2 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { ActivityType } from "@/types";
 import { ACTIVITY_COLORS, ACTIVITY_LABELS } from "@/types";
@@ -1718,12 +1719,22 @@ export default function DashboardPage() {
         </div>
 
         {isIntegration && (
-          <button
-            className="btn btn-primary"
-            onClick={() => window.location.href = "/dashboard/invites?new=1"}
-          >
-            <Plus size={16} /> Nouvel invité
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <Link
+              href="/dashboard/liens"
+              className="btn btn-subtle"
+              style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 7 }}
+            >
+              <Link2 size={15} aria-hidden="true" /> Liens utiles
+            </Link>
+            <Link
+              href="/dashboard/invites?new=1"
+              className="btn btn-primary"
+              style={{ textDecoration: "none" }}
+            >
+              <Plus size={16} /> Nouvel invité
+            </Link>
+          </div>
         )}
       </div>
 
@@ -1794,13 +1805,13 @@ export default function DashboardPage() {
             </p>
           </div>
           
-          <button 
-            className="btn btn-primary btn-sm" 
-            onClick={() => window.location.href = "/dashboard/evangelisation"}
-            style={{ gap: 6, borderRadius: 10 }}
+          <Link
+            href="/dashboard/evangelisation"
+            className="btn btn-primary btn-sm"
+            style={{ gap: 6, borderRadius: 10, textDecoration: "none" }}
           >
             <Plus size={15} /> Déposer un rapport
-          </button>
+          </Link>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
@@ -1870,16 +1881,16 @@ export default function DashboardPage() {
               <span style={{ fontSize: 14, fontWeight: 700, color: "var(--cream)" }}>Activités & événements</span>
               {isLeader && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <button 
-                    className="btn btn-primary btn-sm fast-checkin-mobile-shortcut" 
-                    style={{ padding: "6px 12px", fontSize: 12.5, gap: 6 }} 
-                    onClick={() => window.location.href = "/dashboard/activities?fastCheckIn=true"}
+                  <Link
+                    href="/dashboard/activities?fastCheckIn=true"
+                    className="btn btn-primary btn-sm fast-checkin-mobile-shortcut"
+                    style={{ padding: "6px 12px", fontSize: 12.5, gap: 6, textDecoration: "none" }}
                   >
                     <Zap size={14} /> Pointage rapide
-                  </button>
-                  <button className="btn btn-subtle btn-sm" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => window.location.href = "/dashboard/activities"}>
+                  </Link>
+                  <Link href="/dashboard/activities" className="btn btn-subtle btn-sm" style={{ padding: "6px 12px", fontSize: 12.5, textDecoration: "none" }}>
                     <ChevronRight size={14} /> Faire l&apos;appel
-                  </button>
+                  </Link>
                 </div>
               )}
             </div>
@@ -1952,9 +1963,13 @@ export default function DashboardPage() {
                     <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{m.issue}</div>
                   </div>
                   {(isLeader || isIntegration) && (
-                    <button className="btn btn-ghost btn-sm" style={{ padding: "6px 12px", fontSize: 12.5, flexShrink: 0 }} onClick={() => window.location.href = isIntegration ? `/dashboard/affectation` : `/dashboard/bergerie`}>
+                    <Link
+                      href={isIntegration ? "/dashboard/affectation" : "/dashboard/bergerie"}
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: "6px 12px", fontSize: 12.5, flexShrink: 0, textDecoration: "none" }}
+                    >
                       Relancer
-                    </button>
+                    </Link>
                   )}
                 </div>
                 <div className="progress" style={{ height: 5 }}><div className="progress-fill" style={{ width: `${m.score}%`, background: "var(--red)" }} /></div>

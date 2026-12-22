@@ -99,7 +99,7 @@ test('role navigation keeps room for Plus and partitions integration into 5 draw
     assert.ok(nav.primary.length <= 4, role);
     assert.ok([...nav.primary, ...nav.secondary].every(item => !item.href.includes('/admin')));
     if (role.startsWith('integration_')) {
-      assert.equal(nav.primary.length + nav.secondary.length, 5, role);
+      assert.equal(nav.primary.length + nav.secondary.length, 6, role);
       const reports = nav.primary.find(item => item.label === 'Rapports');
       assert.equal(reports?.href, ['integration_responsable', 'integration_second'].includes(role) ? '/dashboard/bilan-integration' : '/dashboard/cr-culte');
     }
@@ -128,6 +128,7 @@ test('integration navigation maps every sub-route to one and only one drawer', (
   expectDrawer('/dashboard/invites', 'Invités & Suivi');
   expectDrawer('/dashboard/planning-integration', 'Culte & Équipe');
   expectDrawer('/dashboard/positionnement-integration', 'Culte & Équipe');
+  expectDrawer('/dashboard/liens', 'Liens utiles');
   expectDrawer('/dashboard/equipe', 'Culte & Équipe');
   expectDrawer('/dashboard/visio', 'Culte & Équipe');
   expectDrawer('/dashboard/bilan-integration', 'Rapports');

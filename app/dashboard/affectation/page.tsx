@@ -2,6 +2,7 @@
 
 import { Suspense, useRef, useState, useMemo, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { 
   Search, Plus, CheckCircle2, XCircle, X,
@@ -9,7 +10,7 @@ import {
   ChevronDown, Loader2, Pencil,
   Eye,
   ShieldCheck, UserCheck, UserMinus, Users, MessageSquare, MessageCircle, Bell, Share2, Copy,
-  Home, RefreshCw, KeyRound, Lock, RotateCcw
+  Home, RefreshCw, KeyRound, Lock, RotateCcw, ArrowRight
 } from "lucide-react";
 import { supabase, getFreshAccessToken } from "@/lib/supabase";
 import { 
@@ -19,8 +20,10 @@ import {
   createCounselorFollowupLinkAction,
   getCounselorFollowupLinkStatusAction,
   setCounselorFollowupLinkAccessAction,
+  updateCounselorFollowupPinAction,
   type ConserveGuestPayload 
 } from "@/app/actions/auth";
+import { shortFollowupPortalUrl } from "@/lib/short-links";
 import { getActiveContext, getActiveUserInfo } from "@/lib/client-session";
 import { filterElapsedDateKeys } from "@/lib/date-utils";
 import { getAssignmentPeriod, isAssignmentDate, type AssignmentShareDateBasis } from "@/lib/assignment-history";
@@ -536,13 +539,31 @@ function AffectationPage() {
   useEffect(() => {
     if (!churchId || currentView !== "assignments" || assignmentSection !== "share" || shareAudience !== "followup") return;
     let cancelled = false;
+    const storageKey = `poimen_followup_share_v2_${churchId}`;
+    let localToken = "";
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.token === "string" && parsed.token.trim()) {
+          localToken = parsed.token.trim();
+          setFollowupShareUrl(shortFollowupPortalUrl(localToken, window.location.origin));
+        }
+        if (typeof parsed?.pin === "string" && parsed.pin.trim()) {
+          setFollowupSharePin(parsed.pin.trim());
+        }
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+
     (async () => {
       try {
         const token = await getFreshAccessToken();
-        let res = await getCounselorFollowupLinkStatusAction(churchId, token);
+        let res = await getCounselorFollowupLinkStatusAction(churchId, token, localToken || undefined);
         if (!res.success && /non authentifi/i.test(res.error || "")) {
           const refreshed = await getFreshAccessToken(true);
-          if (refreshed) res = await getCounselorFollowupLinkStatusAction(churchId, refreshed);
+          if (refreshed) res = await getCounselorFollowupLinkStatusAction(churchId, refreshed, localToken || undefined);
         }
         if (!cancelled && res.success) {
           setActiveFollowupLinkMeta({
@@ -551,6 +572,19 @@ function AffectationPage() {
             revokedAt: res.revokedAt,
             lastUsedAt: res.lastUsedAt,
           });
+          if (res.token) {
+            setFollowupShareUrl(shortFollowupPortalUrl(res.token, window.location.origin));
+            try {
+              const prevRaw = localStorage.getItem(storageKey);
+              const prev = prevRaw ? JSON.parse(prevRaw) : {};
+              localStorage.setItem(storageKey, JSON.stringify({ ...prev, token: res.token }));
+            } catch {
+              // Ignore storage errors.
+            }
+          } else if (!res.exists) {
+            setFollowupShareUrl("");
+            setFollowupSharePin("");
+          }
         }
       } catch {
         if (!cancelled) setActiveFollowupLinkMeta(null);
@@ -680,6 +714,32 @@ function AffectationPage() {
     };
   }, [churchId]);
   const personView = usePeopleView(guests);
+  const { createRequested, acknowledgeCreate } = personView;
+  const handledCreateParamRef = useRef(false);
+  useEffect(() => {
+    if (!createRequested) {
+      handledCreateParamRef.current = false;
+      return;
+    }
+    if (loading || handledCreateParamRef.current) return;
+    handledCreateParamRef.current = true;
+    setNewGuest({ ...emptyGuestRegistration(), responsible: "Non assigné" });
+    setEditingGuestId(null);
+    setIsAddModalOpen(true);
+    acknowledgeCreate();
+  }, [createRequested, loading, acknowledgeCreate]);
+
+  useEffect(() => {
+    if (!isAddModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving && !isCountryModalOpen) {
+        setIsAddModalOpen(false);
+        setEditingGuestId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isAddModalOpen, isSaving, isCountryModalOpen]);
   const [responsibles, setResponsibles] = useState<string[]>(["Non assigné"]);
   const [isConseiller, setIsConseiller] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -808,7 +868,7 @@ function AffectationPage() {
     setAssignmentShareDates(previous => ({ ...previous, [assignmentDateBasis]: { ...previous[assignmentDateBasis], ...updates } }));
   };
 
-  const handleCreateFollowupShare = async () => {
+  const handleCreateFollowupShare = async (forceInitPermanent = false) => {
     if (!churchId || isCreatingFollowupShare) return;
     const cleanPin = followupPinCode.replace(/\D/g, "").slice(0, 4);
     if (!/^\d{4}$/.test(cleanPin)) {
@@ -817,34 +877,55 @@ function AffectationPage() {
     }
     setIsCreatingFollowupShare(true);
     setFollowupShareError("");
+    const storageKey = `poimen_followup_share_v2_${churchId}`;
+    const existingToken = followupShareUrl.includes("#") ? followupShareUrl.split("#")[1] : "";
     try {
       const accessToken = await getFreshAccessToken();
-      let res = await createCounselorFollowupLinkAction({ churchId, pinCode: cleanPin, accessToken });
+      const shouldCreate = forceInitPermanent || !activeFollowupLinkMeta?.exists;
+      const runCall = (tok?: string) =>
+        shouldCreate
+          ? createCounselorFollowupLinkAction({ churchId, pinCode: cleanPin, accessToken: tok })
+          : updateCounselorFollowupPinAction({ churchId, pinCode: cleanPin, accessToken: tok, knownToken: existingToken || undefined });
+
+      let res = await runCall(accessToken);
       if (!res.success && /non authentifi/i.test(res.error || "")) {
         const refreshed = await getFreshAccessToken(true);
-        if (refreshed) {
-          res = await createCounselorFollowupLinkAction({ churchId, pinCode: cleanPin, accessToken: refreshed });
-        }
+        if (refreshed) res = await runCall(refreshed);
       }
       if (!res.success) {
-        setFollowupShareError(res.error || "Impossible de créer le lien de suivi.");
-        notify(res.error || "Impossible de créer le lien de suivi.");
+        setFollowupShareError(res.error || "Impossible de mettre à jour le lien de suivi.");
+        notify(res.error || "Impossible de mettre à jour le lien de suivi.");
         return;
       }
-      const shareUrl = `${new URL("/s", window.location.origin).toString()}#${res.token}`;
-      setFollowupShareUrl(shareUrl);
+      const nextToken = res.token || existingToken;
+      const shareUrl = nextToken ? shortFollowupPortalUrl(nextToken, window.location.origin) : "";
+      if (shareUrl) setFollowupShareUrl(shareUrl);
       setFollowupSharePin(cleanPin);
-      setActiveFollowupLinkMeta({ exists: true, active: true, revokedAt: null, lastUsedAt: null });
       try {
-        await navigator.clipboard.writeText(shareUrl);
-        notify(`Lien de suivi créé et copié (PIN : ${cleanPin}).`);
+        localStorage.setItem(storageKey, JSON.stringify({ token: nextToken, pin: cleanPin }));
       } catch {
-        notify(`Lien de suivi créé (PIN : ${cleanPin}). Copiez-le depuis le champ affiché.`);
+        // Ignore storage errors.
+      }
+      setActiveFollowupLinkMeta(prev => ({
+        exists: true,
+        active: res.active,
+        revokedAt: res.active ? null : (prev?.revokedAt ?? null),
+        lastUsedAt: prev?.lastUsedAt ?? null,
+      }));
+      if (res.updatedPinOnly) {
+        notify(`Code PIN mis à jour (${cleanPin}). Le lien reste identique.`);
+      } else if (shareUrl) {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          notify(`Lien de suivi activé et copié (PIN : ${cleanPin}).`);
+        } catch {
+          notify(`Lien de suivi activé (PIN : ${cleanPin}).`);
+        }
       }
     } catch (error) {
-      console.error("[FollowupShare] create failed:", error);
+      console.error("[FollowupShare] update failed:", error);
       const message = error instanceof Error && error.message ? error.message : "Erreur inattendue.";
-      const friendlyMessage = `Impossible de créer le lien de suivi (${message}).`;
+      const friendlyMessage = `Impossible de mettre à jour le lien de suivi (${message}).`;
       setFollowupShareError(friendlyMessage);
       notify(friendlyMessage);
     } finally {
@@ -3050,7 +3131,15 @@ function AffectationPage() {
       />
 
           {typeof window !== "undefined" && isAddModalOpen && createPortal(
-            <div className="modal-overlay">
+            <div
+              className="modal-overlay"
+              onClick={event => {
+                if (event.target === event.currentTarget && !isSaving) {
+                  setIsAddModalOpen(false);
+                  setEditingGuestId(null);
+                }
+              }}
+            >
               <div className={`custom-modal fade-in ${formStyles.modal}`}>
               <header className={formStyles.header}>
                 <span className={formStyles.eyebrow}>ACCUEIL · FORMULAIRE INVITÉ</span>
@@ -3120,7 +3209,7 @@ function AffectationPage() {
                 <div>
                   <h2>Lien de suivi conseillers</h2>
                   <p>
-                    Chaque conseiller choisit son nom, retrouve toutes ses personnes en charge et met à jour le suivi, le parcours, la famille rattachée et le choix d’église locale directement dans Poimén.
+                    Lien permanent protégé par code PIN à 4 chiffres : l’adresse ne change plus, vous modifiez uniquement le code ou coupez l’accès quand vous voulez.
                   </p>
                 </div>
               </header>
@@ -3133,11 +3222,11 @@ function AffectationPage() {
                       {activeFollowupLinkMeta.active ? (
                         <>
                           <strong>Accès ouvert</strong>
-                          {activeFollowupLinkMeta.lastUsedAt ? ` · dernière utilisation le ${new Date(activeFollowupLinkMeta.lastUsedAt).toLocaleDateString("fr-BE")}` : " · lien actif sans limite de durée"}.
+                          {activeFollowupLinkMeta.lastUsedAt ? ` · dernière utilisation le ${new Date(activeFollowupLinkMeta.lastUsedAt).toLocaleDateString("fr-BE")}` : " · lien permanent actif"}.
                         </>
                       ) : (
                         <>
-                          <strong>Accès coupé</strong> — le lien existant reste conservé et peut être réactivé à tout moment.
+                          <strong>Accès coupé</strong> — le même lien reste conservé et peut être réactivé à tout moment.
                         </>
                       )}
                     </span>
@@ -3165,56 +3254,10 @@ function AffectationPage() {
                 </div>
               )}
 
-              <div className={shareStyles.controls}>
-                <div className={shareStyles.field}>
-                  <span>Code PIN d’équipe (4 chiffres)</span>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={followupPinCode}
-                      onChange={e => {
-                        setFollowupPinCode(e.target.value.replace(/\D/g, "").slice(0, 4));
-                        if (followupShareError) setFollowupShareError("");
-                      }}
-                      placeholder="4829"
-                      aria-label="Code PIN d’équipe à 4 chiffres"
-                      disabled={isCreatingFollowupShare}
-                      style={{ width: 112, minHeight: 40, padding: "8px 12px", borderRadius: 10, border: "1px solid var(--control-border)", background: "var(--surface)", color: "var(--cream)", fontSize: 16, fontWeight: 700, letterSpacing: "0.22em", textAlign: "center", fontVariantNumeric: "tabular-nums" }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-subtle btn-sm"
-                      disabled={isCreatingFollowupShare}
-                      onClick={() => setFollowupPinCode(String(Math.floor(1000 + Math.random() * 9000)))}
-                    >
-                      Aléatoire
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!churchId || followupPinCode.length !== 4 || isCreatingFollowupShare}
-                  onClick={() => void handleCreateFollowupShare()}
-                >
-                  {isCreatingFollowupShare ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
-                  {isCreatingFollowupShare ? "Création du lien…" : activeFollowupLinkMeta?.exists ? "Remplacer par un nouveau lien" : "Créer et copier le lien"}
-                </button>
-              </div>
-
-              {followupShareError && (
-                <div role="alert" style={{ padding: "11px 13px", border: "1px solid rgba(239, 107, 107, 0.35)", borderRadius: 10, background: "rgba(239, 107, 107, 0.08)", color: "var(--cream)", fontSize: 12.5, lineHeight: 1.55 }}>
-                  {followupShareError}
-                </div>
-              )}
-
               {followupShareUrl && (
                 <div className={shareStyles.linkResult}>
                   <strong style={{ color: "var(--cream)", fontSize: 13.5 }}>
-                    Lien de suivi prêt · Code PIN : <span style={{ color: "var(--accent)", letterSpacing: "0.14em" }}>{followupSharePin}</span>
+                    Lien permanent{followupSharePin ? <> · Code PIN : <span style={{ color: "var(--accent)", letterSpacing: "0.14em" }}>{followupSharePin}</span></> : ""}
                   </strong>
                   <div style={{ display: "grid", gap: 8 }}>
                     <div className={shareStyles.copyRow}>
@@ -3234,24 +3277,19 @@ function AffectationPage() {
                         }}
                         style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                       >
-                        <Copy size={14} /> Copier
+                        <Copy size={14} /> Copier le lien
                       </button>
                     </div>
-                    <span style={{ color: "var(--cream-dim)", fontSize: 11 }}>
-                      Sans limite de durée : vous pouvez couper ou redonner l’accès à tout moment ci-dessus.
-                    </span>
                     <details className={shareStyles.disclosure}>
-                      <summary>Partager le lien et le PIN sur WhatsApp</summary>
+                      <summary>Partager sur WhatsApp</summary>
                       <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
                         {(() => {
                           const waMessage = [
-                            `Bonjour l’équipe d’intégration${churchName ? ` (${churchName})` : ""},`,
+                            `Bonjour l’équipe d’intégration${churchName ? ` ${churchName}` : ""},`,
                             "",
                             "Voici le lien pour consulter toutes les personnes dont vous avez la charge et mettre à jour leur suivi en direct :",
                             followupShareUrl,
-                            "",
-                            `Code PIN d’accès : ${followupSharePin}`,
-                            "(À saisir une seule fois sur votre téléphone.)",
+                            ...(followupSharePin ? ["", `Code PIN d’accès : *${followupSharePin}*`] : []),
                           ].join("\n");
                           return (
                             <>
@@ -3259,7 +3297,7 @@ function AffectationPage() {
                                 aria-label="Message WhatsApp de suivi terrain"
                                 value={waMessage}
                                 readOnly
-                                rows={7}
+                                rows={6}
                                 onFocus={event => event.currentTarget.select()}
                                 style={{ width: "100%", resize: "vertical", padding: "10px 11px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--cream)", font: "inherit", fontSize: 12, lineHeight: 1.55 }}
                               />
@@ -3292,6 +3330,79 @@ function AffectationPage() {
                   </div>
                 </div>
               )}
+
+              {activeFollowupLinkMeta?.exists && !followupShareUrl && (
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "11px 13px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--cream-dim)" }}>
+                    Lien créé avant le mode permanent : initialisez-le une fois pour le retrouver sur tous vos appareils.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-subtle btn-sm"
+                    disabled={!churchId || followupPinCode.length !== 4 || isCreatingFollowupShare}
+                    onClick={() => void handleCreateFollowupShare(true)}
+                  >
+                    Initialiser lien permanent
+                  </button>
+                </div>
+              )}
+
+              <div className={shareStyles.controls}>
+                <div className={shareStyles.field}>
+                  <span>{activeFollowupLinkMeta?.exists ? "Changer le code PIN" : "Code PIN à 4 chiffres"}</span>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={followupPinCode}
+                      onChange={e => {
+                        setFollowupPinCode(e.target.value.replace(/\D/g, "").slice(0, 4));
+                        if (followupShareError) setFollowupShareError("");
+                      }}
+                      placeholder="4829"
+                      aria-label="Code PIN d’équipe à 4 chiffres"
+                      disabled={isCreatingFollowupShare}
+                      style={{ width: 112, minHeight: 40, padding: "8px 12px", borderRadius: 10, border: "1px solid var(--control-border)", background: "var(--surface)", color: "var(--cream)", fontSize: 16, fontWeight: 700, letterSpacing: "0.22em", textAlign: "center", fontVariantNumeric: "tabular-nums" }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-subtle btn-sm"
+                      disabled={isCreatingFollowupShare}
+                      onClick={() => setFollowupPinCode(String(Math.floor(1000 + Math.random() * 9000)))}
+                    >
+                      Aléatoire
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className={activeFollowupLinkMeta?.exists ? "btn btn-subtle" : "btn btn-primary"}
+                  disabled={!churchId || followupPinCode.length !== 4 || isCreatingFollowupShare}
+                  onClick={() => void handleCreateFollowupShare(false)}
+                >
+                  {isCreatingFollowupShare ? <Loader2 size={16} className="animate-spin" /> : activeFollowupLinkMeta?.exists ? <KeyRound size={16} /> : <Share2 size={16} />}
+                  {isCreatingFollowupShare ? "Enregistrement…" : activeFollowupLinkMeta?.exists ? "Changer le code PIN" : "Activer le lien"}
+                </button>
+              </div>
+
+              {followupShareError && (
+                <div role="alert" style={{ padding: "11px 13px", border: "1px solid rgba(239, 107, 107, 0.35)", borderRadius: 10, background: "rgba(239, 107, 107, 0.08)", color: "var(--cream)", fontSize: 12.5, lineHeight: 1.55 }}>
+                  {followupShareError}
+                </div>
+              )}
+
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+                <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Tous vos liens courts et votre message WhatsApp au même endroit :</span>
+                <Link
+                  href="/dashboard/liens"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 700, color: "var(--accent)", textDecoration: "none", whiteSpace: "nowrap" }}
+                >
+                  <span>Ouvrir Liens utiles</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           )}
           {shareAudience === "counselors" && <div className={shareStyles.shareCard}>

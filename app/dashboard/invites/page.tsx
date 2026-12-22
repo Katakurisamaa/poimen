@@ -288,6 +288,7 @@ function InvitesPage() {
     } catch { return null; }
   });
   const router = useRouter();
+  const searchParams = useSearchParams();
   const userRoleClean = useMemo(() => (userRole || "").toLowerCase().trim(), [userRole]);
 
   useEffect(() => {
@@ -301,10 +302,11 @@ function InvitesPage() {
         userRoleClean === "berger" ||
         userRoleClean === "second";
       if (!isLeader) {
-        router.replace("/dashboard/affectation");
+        const wantsNew = searchParams.get("new") === "1";
+        router.replace(wantsNew ? "/dashboard/affectation?new=1" : "/dashboard/affectation");
       }
     }
-  }, [userRoleClean, router]);
+  }, [userRoleClean, router, searchParams]);
   const canAddOrEditInvites = 
     userRoleClean === "integration_responsable" || 
     userRoleClean === "integration_second" ||
@@ -360,18 +362,39 @@ function InvitesPage() {
       return s ? JSON.parse(s)?.id || null : null;
     } catch { return null; }
   });
-  const searchParams = useSearchParams();
   const [counselorFilter, setCounselorFilter] = useState<string>("all");
   const reminderLog = useCounselorWhatsAppReminderLog(churchId);
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState<Guest[]>([]);
   const personView = usePeopleView(guests);
   const { createRequested, acknowledgeCreate } = personView;
+  const handledCreateParamRef = useRef(false);
   useEffect(() => {
-    if (!createRequested || loading) return;
-    if (canAddOrEditInvites) setIsAddModalOpen(true);
+    if (!createRequested) {
+      handledCreateParamRef.current = false;
+      return;
+    }
+    if (loading || handledCreateParamRef.current) return;
+    handledCreateParamRef.current = true;
+    if (canAddOrEditInvites) {
+      setNewGuest({ ...emptyGuestRegistration(), responsible: "Non assigné" });
+      setEditingGuestId(null);
+      setIsAddModalOpen(true);
+    }
     acknowledgeCreate();
   }, [createRequested, loading, canAddOrEditInvites, acknowledgeCreate]);
+
+  useEffect(() => {
+    if (!isAddModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving && !isCountryModalOpen) {
+        setIsAddModalOpen(false);
+        setEditingGuestId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isAddModalOpen, isSaving, isCountryModalOpen]);
   const [responsibles, setResponsibles] = useState<string[]>(["Non assigné"]);
   const [counselors, setCounselors] = useState<{ id: string; display_name: string; email: string; phone?: string }[]>([]);
   const [counselorWhatsAppState, setCounselorWhatsAppState] = useState<{
@@ -1885,7 +1908,15 @@ function InvitesPage() {
 
       {/* Add Guest Modal */}
       {typeof window !== "undefined" && isAddModalOpen && createPortal(
-        <div className="modal-overlay">
+        <div
+          className="modal-overlay"
+          onClick={event => {
+            if (event.target === event.currentTarget && !isSaving) {
+              setIsAddModalOpen(false);
+              setEditingGuestId(null);
+            }
+          }}
+        >
           <div className={`custom-modal fade-in ${formStyles.modal}`}>
               <header className={formStyles.header}>
                 <span className={formStyles.eyebrow}>ACCUEIL · FORMULAIRE INVITÉ</span>

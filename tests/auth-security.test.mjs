@@ -33,9 +33,9 @@ function harness({ user = null, tokenUser = null, sessionResult = () => ({ data:
   function client(kind, resolve, boundToken = null) {
     function buildQuery(query) {
       const chain = {};
-      for (const method of ['select', 'insert', 'update', 'delete', 'eq', 'in', 'is', 'ilike', 'order', 'limit', 'range']) {
+      for (const method of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'in', 'is', 'ilike', 'order', 'limit', 'range']) {
         chain[method] = (...args) => {
-          if (['insert', 'update', 'delete'].includes(method)) { query.op = method; query.payload = args[0]; }
+          if (['insert', 'update', 'upsert', 'delete'].includes(method)) { query.op = method; query.payload = args[0]; }
           else if (method !== 'select') query.filters.push([method, ...args]);
           return chain;
         };
@@ -79,6 +79,7 @@ function harness({ user = null, tokenUser = null, sessionResult = () => ({ data:
     '@/lib/default-disciple-families': load('lib/default-disciple-families.ts'),
     '@/lib/assignment-history': load('lib/assignment-history.ts'),
     '@/lib/guest-loyalty': load('lib/guest-loyalty.ts'),
+    '@/lib/useful-links': load('lib/useful-links.ts'),
   });
   return { actions, calls, privilegedClients: () => privilegedClients };
 }
@@ -281,4 +282,65 @@ test('monthly summary separates returns from loyalty and includes eligible trans
   assert.equal(month.loyaltyEligible, 5);
   assert.equal(month.returnedToChurch, 4);
   assert.equal(month.fidelizedWithoutLocalChurch, 4);
+});
+
+test('rotating PIN updates only pin_salt and pin_hash while preserving permanent share_token', async () => {
+  const existingFollowup = {
+    id: 'row-followup-1',
+    created_at: '2026-12-20T10:00:00Z',
+    revoked_at: null,
+    last_used_at: null,
+    token_hash: 'existing-hash',
+    share_token: 'PERMANENT_FOLLOWUP_TOK',
+  };
+  const existingService = {
+    id: 'row-service-1',
+    created_at: '2026-12-20T10:00:00Z',
+    revoked_at: null,
+    last_used_at: null,
+    pin_hash: 'old-pin-hash',
+    token_hash: 'existing-service-hash',
+    share_token: 'PERMANENT_SERVICE_TOK',
+  };
+
+  const h = harness({
+    user: { id: userId, email: 'manager@example.com' },
+    sessionResult: () => ({ data: [{ role: 'integration_responsable', active: true }] }),
+    serviceResult: q => {
+      if (q.op === 'select' && q.table === 'counselor_followup_links') return { data: existingFollowup, error: null };
+      if (q.op === 'select' && q.table === 'integration_service_links') return { data: existingService, error: null };
+      return { data: null, error: null };
+    },
+  });
+
+  const fRes = await h.actions.updateCounselorFollowupPinAction({ churchId, pinCode: '4829' });
+  assert.equal(fRes.success, true);
+  assert.equal(fRes.token, 'PERMANENT_FOLLOWUP_TOK');
+  assert.equal(fRes.updatedPinOnly, true);
+
+  const sRes = await h.actions.updateServiceSharePinAction({ churchId, pinCode: '7391' });
+  assert.equal(sRes.success, true);
+  assert.equal(sRes.token, 'PERMANENT_SERVICE_TOK');
+  assert.equal(sRes.updatedPinOnly, true);
+
+  const updates = h.calls.filter(c => c.op === 'update');
+  assert.equal(updates.length, 2);
+  for (const u of updates) {
+    assert.ok('pin_salt' in u.payload && 'pin_hash' in u.payload);
+    assert.equal('token_hash' in u.payload, false);
+    assert.equal('share_token' in u.payload, false);
+  }
+});
+
+test('anonymous calls cannot access useful links hub or rotate PINs', async () => {
+  const h = harness();
+  for (const res of [
+    await h.actions.getUsefulLinksHubDataAction(churchId),
+    await h.actions.saveChurchUsefulLinksAction({ churchId, items: [] }),
+    await h.actions.updateCounselorFollowupPinAction({ churchId, pinCode: '1234' }),
+    await h.actions.updateServiceSharePinAction({ churchId, pinCode: '1234' }),
+  ]) {
+    assert.equal(res.success, false);
+  }
+  assert.equal(h.privilegedClients(), 0);
 });

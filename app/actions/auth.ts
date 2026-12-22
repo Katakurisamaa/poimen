@@ -15,6 +15,11 @@ import {
   CHOSEN_LOCAL_CHURCH_TAG, evaluateMonthlyLoyaltyGuest, hasChosenLocalChurch,
   hasChosenLocalChurchMarker, hasReturnedToChurch, loyaltyWindow, stripChosenLocalChurchMarker,
 } from "@/lib/guest-loyalty";
+import {
+  DEFAULT_CHURCH_USEFUL_LINKS,
+  sanitizeCustomUsefulLinks,
+  type CustomUsefulLinkItem,
+} from "@/lib/useful-links";
 
 type ResolvedAccess = {
   role: string;
@@ -2844,18 +2849,76 @@ async function assertCanManageFollowupLink(churchId: string, accessToken?: strin
   return managerCheck;
 }
 
-export async function getCounselorFollowupLinkStatusAction(churchId: string, accessToken?: string) {
-  const perm = await assertCanManageFollowupLink(churchId, accessToken);
-  if (!perm.ok) return { success: false as const, error: perm.error };
+function isMissingShareTokenColumnError(err: { code?: string; message?: string } | null | undefined) {
+  if (!err) return false;
+  return err.code === "42703" || err.code === "PGRST204" || /share_token/i.test(err.message || "");
+}
 
-  const supabase = await getServiceSupabase();
-  const { data, error } = await supabase
+function hashFollowupShareToken(token: string) {
+  const rpcToken = createHash("sha256").update(token, "utf8").digest("hex");
+  return createHash("sha256").update(rpcToken, "utf8").digest("hex");
+}
+
+function hashServiceShareToken(token: string) {
+  return createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+async function fetchLatestFollowupLinkRow(supabase: any, churchId: string) {
+  const full = await supabase
     .from("counselor_followup_links")
-    .select("id, created_at, revoked_at, last_used_at")
+    .select("id, created_at, revoked_at, last_used_at, token_hash, share_token")
     .eq("church_id", churchId)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+
+  if (!full.error) {
+    return { data: full.data, error: null, hasShareTokenColumn: true };
+  }
+  if (!isMissingShareTokenColumnError(full.error)) {
+    return { data: null, error: full.error, hasShareTokenColumn: true };
+  }
+
+  const legacy = await supabase
+    .from("counselor_followup_links")
+    .select("id, created_at, revoked_at, last_used_at, token_hash")
+    .eq("church_id", churchId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return { data: legacy.data, error: legacy.error, hasShareTokenColumn: false };
+}
+
+async function fetchLatestServiceLinkRow(supabase: any, churchId: string) {
+  const full = await supabase
+    .from("integration_service_links")
+    .select("id, created_at, revoked_at, last_used_at, pin_hash, token_hash, share_token")
+    .eq("church_id", churchId)
+    .maybeSingle();
+
+  if (!full.error) {
+    return { data: full.data, error: null, hasShareTokenColumn: true };
+  }
+  if (!isMissingShareTokenColumnError(full.error)) {
+    return { data: null, error: full.error, hasShareTokenColumn: true };
+  }
+
+  const legacy = await supabase
+    .from("integration_service_links")
+    .select("id, created_at, revoked_at, last_used_at, pin_hash, token_hash")
+    .eq("church_id", churchId)
+    .maybeSingle();
+
+  return { data: legacy.data, error: legacy.error, hasShareTokenColumn: false };
+}
+
+export async function getCounselorFollowupLinkStatusAction(churchId: string, accessToken?: string, knownToken?: string) {
+  const perm = await assertCanManageFollowupLink(churchId, accessToken);
+  if (!perm.ok) return { success: false as const, error: perm.error };
+
+  const supabase = await getServiceSupabase();
+  const { data, error, hasShareTokenColumn } = await fetchLatestFollowupLinkRow(supabase, churchId);
 
   if (error) {
     const missingTable = error.code === "42P01" || error.code === "PGRST205" || /counselor_followup_links|schema cache/i.test(error.message || "");
@@ -2869,16 +2932,38 @@ export async function getCounselorFollowupLinkStatusAction(churchId: string, acc
   }
 
   if (!data) {
-    return { success: true as const, exists: false, active: false, revokedAt: null, lastUsedAt: null };
+    return {
+      success: true as const,
+      exists: false,
+      active: false,
+      token: null as string | null,
+      revokedAt: null,
+      lastUsedAt: null,
+      needsShareTokenMigration: !hasShareTokenColumn,
+    };
+  }
+
+  let resolvedToken: string | null = typeof data.share_token === "string" && data.share_token.trim() ? data.share_token.trim() : null;
+  const cleanKnown = typeof knownToken === "string" ? knownToken.trim() : "";
+  if (!resolvedToken && cleanKnown && data.token_hash && hashFollowupShareToken(cleanKnown) === data.token_hash) {
+    resolvedToken = cleanKnown;
+    if (hasShareTokenColumn) {
+      await supabase
+        .from("counselor_followup_links")
+        .update({ share_token: cleanKnown })
+        .eq("id", data.id);
+    }
   }
 
   return {
     success: true as const,
     exists: true,
     active: data.revoked_at === null,
+    token: resolvedToken,
     createdAt: data.created_at,
     revokedAt: data.revoked_at,
     lastUsedAt: data.last_used_at,
+    needsShareTokenMigration: !hasShareTokenColumn,
   };
 }
 
@@ -2898,8 +2983,7 @@ export async function createCounselorFollowupLinkAction(params: {
   }
 
   const token = randomBytes(16).toString("base64url");
-  const rpcToken = createHash("sha256").update(token, "utf8").digest("hex");
-  const tokenHash = createHash("sha256").update(rpcToken, "utf8").digest("hex");
+  const tokenHash = hashFollowupShareToken(token);
   const pinSalt = randomBytes(16).toString("hex");
   const pinHash = createHash("sha256").update(`${pinSalt}:${cleanPin}`, "utf8").digest("hex");
 
@@ -2920,11 +3004,12 @@ export async function createCounselorFollowupLinkAction(params: {
     };
   }
 
-  const { data: inserted, error: insertError } = await supabase
+  let { data: inserted, error: insertError } = await supabase
     .from("counselor_followup_links")
     .insert({
       church_id: params.churchId,
       token_hash: tokenHash,
+      share_token: token,
       pin_salt: pinSalt,
       pin_hash: pinHash,
       created_by: perm.user.id,
@@ -2932,6 +3017,23 @@ export async function createCounselorFollowupLinkAction(params: {
     })
     .select("id, created_at")
     .single();
+
+  if (insertError && isMissingShareTokenColumnError(insertError)) {
+    const retry = await supabase
+      .from("counselor_followup_links")
+      .insert({
+        church_id: params.churchId,
+        token_hash: tokenHash,
+        pin_salt: pinSalt,
+        pin_hash: pinHash,
+        created_by: perm.user.id,
+        revoked_at: null,
+      })
+      .select("id, created_at")
+      .single();
+    inserted = retry.data;
+    insertError = retry.error;
+  }
 
   if (insertError || !inserted) {
     return {
@@ -2944,7 +3046,85 @@ export async function createCounselorFollowupLinkAction(params: {
     success: true as const,
     token,
     pinCode: cleanPin,
+    active: true,
     createdAt: inserted.created_at,
+    updatedPinOnly: false,
+  };
+}
+
+export async function updateCounselorFollowupPinAction(params: {
+  churchId: string;
+  pinCode: string;
+  accessToken?: string;
+  knownToken?: string;
+}) {
+  const cleanPin = (params.pinCode || "").replace(/\D/g, "").slice(0, 4);
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { success: false as const, error: "Saisissez un code PIN à 4 chiffres (ex. 4829)." };
+  }
+
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok || !perm.user) {
+    return { success: false as const, error: perm.error || "Accès insuffisant." };
+  }
+
+  const supabase = await getServiceSupabase();
+  const { data: existing, error: fetchError, hasShareTokenColumn } = await fetchLatestFollowupLinkRow(supabase, params.churchId);
+
+  if (fetchError) {
+    const missingTable = fetchError.code === "42P01" || fetchError.code === "PGRST205" || /counselor_followup_links|schema cache/i.test(fetchError.message || "");
+    return {
+      success: false as const,
+      error: missingTable
+        ? "Appliquez d’abord la migration Supabase 202612210001_followup_workspace_and_local_church_choice.sql."
+        : fetchError.message || "Impossible de mettre à jour le code PIN.",
+    };
+  }
+
+  if (!existing) {
+    return createCounselorFollowupLinkAction({
+      churchId: params.churchId,
+      pinCode: cleanPin,
+      accessToken: params.accessToken,
+    });
+  }
+
+  const pinSalt = randomBytes(16).toString("hex");
+  const pinHash = createHash("sha256").update(`${pinSalt}:${cleanPin}`, "utf8").digest("hex");
+
+  let resolvedToken: string | null = typeof existing.share_token === "string" && existing.share_token.trim() ? existing.share_token.trim() : null;
+  const cleanKnown = typeof params.knownToken === "string" ? params.knownToken.trim() : "";
+  const patch: Record<string, unknown> = {
+    pin_salt: pinSalt,
+    pin_hash: pinHash,
+  };
+
+  if (!resolvedToken && cleanKnown && existing.token_hash && hashFollowupShareToken(cleanKnown) === existing.token_hash) {
+    resolvedToken = cleanKnown;
+    if (hasShareTokenColumn) {
+      patch.share_token = cleanKnown;
+    }
+  }
+
+  const { error: updateError } = await supabase
+    .from("counselor_followup_links")
+    .update(patch)
+    .eq("id", existing.id);
+
+  if (updateError) {
+    return {
+      success: false as const,
+      error: `Impossible de modifier le code PIN : ${updateError.message}`,
+    };
+  }
+
+  return {
+    success: true as const,
+    token: resolvedToken,
+    pinCode: cleanPin,
+    active: existing.revoked_at === null,
+    createdAt: existing.created_at,
+    updatedPinOnly: true,
   };
 }
 
@@ -2959,40 +3139,51 @@ export async function setCounselorFollowupLinkAccessAction(params: {
   const supabase = await getServiceSupabase();
   const nextRevokedAt = params.enabled ? null : new Date().toISOString();
 
-  const { data, error } = await supabase
+  const primary = await supabase
     .from("counselor_followup_links")
     .update({ revoked_at: nextRevokedAt })
     .eq("church_id", params.churchId)
-    .select("id, created_at, revoked_at, last_used_at")
+    .select("id, created_at, revoked_at, last_used_at, share_token")
     .maybeSingle();
+
+  let data: { id: string; created_at: string; revoked_at: string | null; last_used_at: string | null; share_token?: string | null } | null = primary.data;
+  let error = primary.error;
+
+  if (error && isMissingShareTokenColumnError(error)) {
+    const retry = await supabase
+      .from("counselor_followup_links")
+      .update({ revoked_at: nextRevokedAt })
+      .eq("church_id", params.churchId)
+      .select("id, created_at, revoked_at, last_used_at")
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return { success: false as const, error: error.message || "Impossible de modifier l’accès au lien." };
   }
   if (!data) {
-    return { success: true as const, exists: false, active: false, revokedAt: null, lastUsedAt: null };
+    return { success: true as const, exists: false, active: false, token: null as string | null, revokedAt: null, lastUsedAt: null };
   }
 
   return {
     success: true as const,
     exists: true,
     active: data.revoked_at === null,
+    token: typeof data.share_token === "string" && data.share_token.trim() ? data.share_token.trim() : null,
     createdAt: data.created_at,
     revokedAt: data.revoked_at,
     lastUsedAt: data.last_used_at,
   };
 }
 
-export async function getServiceShareLinkStatusAction(churchId: string, accessToken?: string) {
+export async function getServiceShareLinkStatusAction(churchId: string, accessToken?: string, knownToken?: string) {
   const perm = await assertCanManageFollowupLink(churchId, accessToken);
   if (!perm.ok) return { success: false as const, error: perm.error };
 
   const supabase = await getServiceSupabase();
-  const { data, error } = await supabase
-    .from("integration_service_links")
-    .select("id, created_at, revoked_at, last_used_at, pin_hash")
-    .eq("church_id", churchId)
-    .maybeSingle();
+  const { data, error, hasShareTokenColumn } = await fetchLatestServiceLinkRow(supabase, churchId);
 
   if (error) {
     const missingTable = error.code === "42P01" || error.code === "PGRST205" || /integration_service_links|pin_hash|schema cache/i.test(error.message || "");
@@ -3006,7 +3197,28 @@ export async function getServiceShareLinkStatusAction(churchId: string, accessTo
   }
 
   if (!data) {
-    return { success: true as const, exists: false, active: false, hasPin: false, revokedAt: null, lastUsedAt: null };
+    return {
+      success: true as const,
+      exists: false,
+      active: false,
+      hasPin: false,
+      token: null as string | null,
+      revokedAt: null,
+      lastUsedAt: null,
+      needsShareTokenMigration: !hasShareTokenColumn,
+    };
+  }
+
+  let resolvedToken: string | null = typeof data.share_token === "string" && data.share_token.trim() ? data.share_token.trim() : null;
+  const cleanKnown = typeof knownToken === "string" ? knownToken.trim() : "";
+  if (!resolvedToken && cleanKnown && data.token_hash && hashServiceShareToken(cleanKnown) === data.token_hash) {
+    resolvedToken = cleanKnown;
+    if (hasShareTokenColumn) {
+      await supabase
+        .from("integration_service_links")
+        .update({ share_token: cleanKnown })
+        .eq("church_id", churchId);
+    }
   }
 
   return {
@@ -3014,9 +3226,11 @@ export async function getServiceShareLinkStatusAction(churchId: string, accessTo
     exists: true,
     active: data.revoked_at === null,
     hasPin: typeof data.pin_hash === "string" && /^[0-9a-f]{64}$/.test(data.pin_hash),
+    token: resolvedToken,
     createdAt: data.created_at,
     revokedAt: data.revoked_at,
     lastUsedAt: data.last_used_at,
+    needsShareTokenMigration: !hasShareTokenColumn,
   };
 }
 
@@ -3036,18 +3250,19 @@ export async function createServiceShareLinkAction(params: {
   }
 
   const token = randomBytes(16).toString("base64url");
-  const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+  const tokenHash = hashServiceShareToken(token);
   const pinSalt = randomBytes(16).toString("hex");
   const pinHash = createHash("sha256").update(`${pinSalt}:${cleanPin}`, "utf8").digest("hex");
   const now = new Date().toISOString();
 
   const supabase = await getServiceSupabase();
-  const { error } = await supabase
+  let { error } = await supabase
     .from("integration_service_links")
     .upsert(
       {
         church_id: params.churchId,
         token_hash: tokenHash,
+        share_token: token,
         pin_salt: pinSalt,
         pin_hash: pinHash,
         created_by: perm.user.id,
@@ -3057,6 +3272,25 @@ export async function createServiceShareLinkAction(params: {
       },
       { onConflict: "church_id" }
     );
+
+  if (error && isMissingShareTokenColumnError(error)) {
+    const retry = await supabase
+      .from("integration_service_links")
+      .upsert(
+        {
+          church_id: params.churchId,
+          token_hash: tokenHash,
+          pin_salt: pinSalt,
+          pin_hash: pinHash,
+          created_by: perm.user.id,
+          created_at: now,
+          revoked_at: null,
+          last_used_at: null,
+        },
+        { onConflict: "church_id" }
+      );
+    error = retry.error;
+  }
 
   if (error) {
     const missingTable = error.code === "42P01" || error.code === "PGRST205" || /integration_service_links|pin_hash|pin_salt|schema cache/i.test(error.message || "");
@@ -3072,7 +3306,87 @@ export async function createServiceShareLinkAction(params: {
     success: true as const,
     token,
     pinCode: cleanPin,
+    active: true,
+    hasPin: true,
     createdAt: now,
+    updatedPinOnly: false,
+  };
+}
+
+export async function updateServiceSharePinAction(params: {
+  churchId: string;
+  pinCode: string;
+  accessToken?: string;
+  knownToken?: string;
+}) {
+  const cleanPin = (params.pinCode || "").replace(/\D/g, "").slice(0, 4);
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { success: false as const, error: "Saisissez un code PIN à 4 chiffres (ex. 4829)." };
+  }
+
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok || !perm.user) {
+    return { success: false as const, error: perm.error || "Accès insuffisant." };
+  }
+
+  const supabase = await getServiceSupabase();
+  const { data: existing, error: fetchError, hasShareTokenColumn } = await fetchLatestServiceLinkRow(supabase, params.churchId);
+
+  if (fetchError) {
+    const missingTable = fetchError.code === "42P01" || fetchError.code === "PGRST205" || /integration_service_links|pin_hash|schema cache/i.test(fetchError.message || "");
+    return {
+      success: false as const,
+      error: missingTable
+        ? "Exécutez la migration SQL 202612220001_planning_positionnement_and_service_portal.sql dans Supabase."
+        : fetchError.message || "Impossible de mettre à jour le code PIN.",
+    };
+  }
+
+  if (!existing) {
+    return createServiceShareLinkAction({
+      churchId: params.churchId,
+      pinCode: cleanPin,
+      accessToken: params.accessToken,
+    });
+  }
+
+  const pinSalt = randomBytes(16).toString("hex");
+  const pinHash = createHash("sha256").update(`${pinSalt}:${cleanPin}`, "utf8").digest("hex");
+
+  let resolvedToken: string | null = typeof existing.share_token === "string" && existing.share_token.trim() ? existing.share_token.trim() : null;
+  const cleanKnown = typeof params.knownToken === "string" ? params.knownToken.trim() : "";
+  const patch: Record<string, unknown> = {
+    pin_salt: pinSalt,
+    pin_hash: pinHash,
+  };
+
+  if (!resolvedToken && cleanKnown && existing.token_hash && hashServiceShareToken(cleanKnown) === existing.token_hash) {
+    resolvedToken = cleanKnown;
+    if (hasShareTokenColumn) {
+      patch.share_token = cleanKnown;
+    }
+  }
+
+  const { error: updateError } = await supabase
+    .from("integration_service_links")
+    .update(patch)
+    .eq("church_id", params.churchId);
+
+  if (updateError) {
+    return {
+      success: false as const,
+      error: `Impossible de modifier le code PIN : ${updateError.message}`,
+    };
+  }
+
+  return {
+    success: true as const,
+    token: resolvedToken,
+    pinCode: cleanPin,
+    active: existing.revoked_at === null,
+    hasPin: true,
+    createdAt: existing.created_at,
+    updatedPinOnly: true,
   };
 }
 
@@ -3087,18 +3401,32 @@ export async function setServiceShareLinkAccessAction(params: {
   const supabase = await getServiceSupabase();
   const nextRevokedAt = params.enabled ? null : new Date().toISOString();
 
-  const { data, error } = await supabase
+  const primary = await supabase
     .from("integration_service_links")
     .update({ revoked_at: nextRevokedAt })
     .eq("church_id", params.churchId)
-    .select("id, created_at, revoked_at, last_used_at, pin_hash")
+    .select("id, created_at, revoked_at, last_used_at, pin_hash, share_token")
     .maybeSingle();
+
+  let data: { id: string; created_at: string; revoked_at: string | null; last_used_at: string | null; pin_hash?: string | null; share_token?: string | null } | null = primary.data;
+  let error = primary.error;
+
+  if (error && isMissingShareTokenColumnError(error)) {
+    const retry = await supabase
+      .from("integration_service_links")
+      .update({ revoked_at: nextRevokedAt })
+      .eq("church_id", params.churchId)
+      .select("id, created_at, revoked_at, last_used_at, pin_hash")
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return { success: false as const, error: error.message || "Impossible de modifier l’accès au lien." };
   }
   if (!data) {
-    return { success: true as const, exists: false, active: false, hasPin: false, revokedAt: null, lastUsedAt: null };
+    return { success: true as const, exists: false, active: false, hasPin: false, token: null as string | null, revokedAt: null, lastUsedAt: null };
   }
 
   return {
@@ -3106,9 +3434,126 @@ export async function setServiceShareLinkAccessAction(params: {
     exists: true,
     active: data.revoked_at === null,
     hasPin: typeof data.pin_hash === "string" && /^[0-9a-f]{64}$/.test(data.pin_hash),
+    token: typeof data.share_token === "string" && data.share_token.trim() ? data.share_token.trim() : null,
     createdAt: data.created_at,
     revokedAt: data.revoked_at,
     lastUsedAt: data.last_used_at,
+  };
+}
+
+export async function getUsefulLinksHubDataAction(churchId: string, accessToken?: string) {
+  if (!isUuid(churchId)) return { success: false as const, error: "Église invalide." };
+
+  const manageCheck = await assertCanManageFollowupLink(churchId, accessToken);
+  let canManage = manageCheck.ok;
+  if (!canManage) {
+    const readCheck = await assertCanReadIntegrationTeam(churchId, accessToken);
+    if (!readCheck.ok) {
+      return { success: false as const, error: readCheck.error || "Accès insuffisant." };
+    }
+  }
+
+  const supabase = await getServiceSupabase();
+
+  const [churchRes, customRes, followupRes, serviceRes] = await Promise.all([
+    supabase.from("churches").select("name").eq("id", churchId).maybeSingle(),
+    supabase.from("church_useful_links").select("items, updated_at").eq("church_id", churchId).maybeSingle(),
+    fetchLatestFollowupLinkRow(supabase, churchId),
+    fetchLatestServiceLinkRow(supabase, churchId),
+  ]);
+
+  const missingCustomTable = Boolean(
+    customRes.error &&
+      (customRes.error.code === "42P01" ||
+        customRes.error.code === "PGRST205" ||
+        /church_useful_links|schema cache/i.test(customRes.error.message || ""))
+  );
+
+  const hasSavedCustom = !customRes.error && Boolean(customRes.data);
+  const savedItems = hasSavedCustom ? sanitizeCustomUsefulLinks(customRes.data?.items) : [];
+  const customLinks: CustomUsefulLinkItem[] = hasSavedCustom
+    ? savedItems
+    : DEFAULT_CHURCH_USEFUL_LINKS.map(item => ({ ...item }));
+
+  const followupRow = followupRes.error ? null : followupRes.data;
+  const followupActive = Boolean(followupRow && followupRow.revoked_at === null);
+  const followupTokenRaw = typeof followupRow?.share_token === "string" && followupRow.share_token.trim()
+    ? followupRow.share_token.trim()
+    : null;
+
+  const serviceRow = serviceRes.error ? null : serviceRes.data;
+  const serviceActive = Boolean(serviceRow && serviceRow.revoked_at === null);
+  const serviceHasPin = typeof serviceRow?.pin_hash === "string" && /^[0-9a-f]{64}$/.test(serviceRow.pin_hash);
+  const serviceTokenRaw = typeof serviceRow?.share_token === "string" && serviceRow.share_token.trim()
+    ? serviceRow.share_token.trim()
+    : null;
+
+  return {
+    success: true as const,
+    canManage,
+    churchName: typeof churchRes.data?.name === "string" ? churchRes.data.name : "",
+    customLinks,
+    customized: hasSavedCustom,
+    missingUsefulLinksMigration: missingCustomTable || !followupRes.hasShareTokenColumn || !serviceRes.hasShareTokenColumn,
+    followupLink: {
+      exists: Boolean(followupRow),
+      active: followupActive,
+      token: canManage || followupActive ? followupTokenRaw : null,
+      lastUsedAt: followupRow?.last_used_at ?? null,
+      revokedAt: followupRow?.revoked_at ?? null,
+    },
+    serviceLink: {
+      exists: Boolean(serviceRow),
+      active: serviceActive,
+      hasPin: serviceHasPin,
+      token: canManage || (serviceActive && serviceHasPin) ? serviceTokenRaw : null,
+      lastUsedAt: serviceRow?.last_used_at ?? null,
+      revokedAt: serviceRow?.revoked_at ?? null,
+    },
+  };
+}
+
+export async function saveChurchUsefulLinksAction(params: {
+  churchId: string;
+  items: CustomUsefulLinkItem[];
+  accessToken?: string;
+}) {
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok || !perm.user) {
+    return { success: false as const, error: perm.error || "Accès insuffisant." };
+  }
+
+  const cleaned = sanitizeCustomUsefulLinks(params.items);
+  const supabase = await getServiceSupabase();
+  const now = new Date().toISOString();
+
+  const { error } = await supabase
+    .from("church_useful_links")
+    .upsert(
+      {
+        church_id: params.churchId,
+        items: cleaned,
+        updated_by: perm.user.id,
+        updated_at: now,
+      },
+      { onConflict: "church_id" }
+    );
+
+  if (error) {
+    const missingTable = error.code === "42P01" || error.code === "PGRST205" || /church_useful_links|schema cache/i.test(error.message || "");
+    return {
+      success: false as const,
+      missingMigration: missingTable,
+      error: missingTable
+        ? "Exécutez la migration SQL 202612220002_permanent_links_and_useful_links.sql dans Supabase pour synchroniser vos liens utiles."
+        : `Impossible d’enregistrer les liens utiles : ${error.message}`,
+    };
+  }
+
+  return {
+    success: true as const,
+    items: cleaned,
+    updatedAt: now,
   };
 }
 

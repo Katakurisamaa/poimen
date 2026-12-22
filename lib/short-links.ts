@@ -84,6 +84,11 @@ export function shortServicePortalUrl(
   return `${base}/p${q}#${token.trim()}`;
 }
 
+/** Counselor follow-up portal: /s#<token> */
+export function shortFollowupPortalUrl(token: string, origin = ""): string {
+  return `${cleanOrigin(origin)}/s#${token.trim()}`;
+}
+
 /** Direct guest follow-up link for WhatsApp reminders: /g or /g/<22-char-id> */
 export function shortGuestFollowupUrl(guestId?: string, origin = ""): string {
   const base = cleanOrigin(origin);

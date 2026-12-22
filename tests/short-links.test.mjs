@@ -54,6 +54,7 @@ test("all Poimen share link builders produce minimal 1-letter paths", () => {
   assert.equal(sl.shortServicePortalUrl("tok", "planning", origin), "https://poimen.app/p#tok");
   assert.equal(sl.shortServicePortalUrl("tok", "positionnement", origin), "https://poimen.app/p?pos#tok");
   assert.equal(sl.shortServicePortalUrl("tok", "cr_culte", origin), "https://poimen.app/p?cr#tok");
+  assert.equal(sl.shortFollowupPortalUrl("tok", origin), "https://poimen.app/s#tok");
   assert.equal(sl.shortGuestFollowupUrl(uuid, origin), `https://poimen.app/g/${shortUuid}`);
   assert.equal(sl.shortGuestFollowupUrl(undefined, origin), "https://poimen.app/g");
   assert.equal(sl.shortVisioUrl("salle-icc", { origin }), "https://poimen.app/v/salle-icc");

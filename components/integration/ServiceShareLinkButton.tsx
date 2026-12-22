@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import {
+  ArrowRight,
   Check,
   Copy,
   ExternalLink,
@@ -11,7 +13,6 @@ import {
   Loader2,
   Lock,
   MessageCircle,
-  RotateCcw,
   Share2,
   Unlock,
   X,
@@ -24,6 +25,7 @@ import {
   createServiceShareLinkAction,
   getServiceShareLinkStatusAction,
   setServiceShareLinkAccessAction,
+  updateServiceSharePinAction,
 } from "@/app/actions/auth";
 import { shortServicePortalUrl } from "@/lib/short-links";
 import styles from "./ServiceShareLinkButton.module.css";
@@ -83,13 +85,13 @@ export default function ServiceShareLinkButton({
 
   const storageKey = churchId ? `poimen_service_share_v2_${churchId}` : "";
 
-  const loadStatus = useCallback(async () => {
+  const loadStatus = useCallback(async (localKnownToken?: string) => {
     if (!churchId || churchId === "default") return;
     setLoadingStatus(true);
     setError("");
     try {
       const accessToken = await getFreshAccessToken();
-      const res = await getServiceShareLinkStatusAction(churchId, accessToken || undefined);
+      const res = await getServiceShareLinkStatusAction(churchId, accessToken || undefined, localKnownToken || undefined);
       if (!res.success) {
         setError(res.error || "Impossible de lire le statut du lien.");
         return;
@@ -101,21 +103,35 @@ export default function ServiceShareLinkButton({
         revokedAt: res.revokedAt,
         lastUsedAt: res.lastUsedAt,
       });
+      if (res.token) {
+        setSavedToken(res.token);
+        if (storageKey) {
+          try {
+            const prevRaw = localStorage.getItem(storageKey);
+            const prev = prevRaw ? JSON.parse(prevRaw) : {};
+            localStorage.setItem(storageKey, JSON.stringify({ ...prev, token: res.token }));
+          } catch {
+            // Ignore storage errors.
+          }
+        }
+      }
     } catch {
       setError("Impossible de charger le statut du lien.");
     } finally {
       setLoadingStatus(false);
     }
-  }, [churchId]);
+  }, [churchId, storageKey]);
 
   useEffect(() => {
     if (!isOpen) return;
+    let localToken = "";
     if (storageKey) {
       try {
         const raw = localStorage.getItem(storageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          setSavedToken(typeof parsed?.token === "string" ? parsed.token : "");
+          localToken = typeof parsed?.token === "string" ? parsed.token : "";
+          setSavedToken(localToken);
           setSavedPin(typeof parsed?.pin === "string" ? parsed.pin : "");
         } else {
           setSavedToken("");
@@ -126,7 +142,7 @@ export default function ServiceShareLinkButton({
         setSavedPin("");
       }
     }
-    void loadStatus();
+    void loadStatus(localToken);
   }, [isOpen, loadStatus, storageKey]);
 
   useEffect(() => {
@@ -144,7 +160,7 @@ export default function ServiceShareLinkButton({
     ? shortServicePortalUrl(savedToken, defaultTab, window.location.origin)
     : "";
 
-  const handleCreateOrRotate = async () => {
+  const handleSavePinOrInit = async (forceInitPermanent = false) => {
     if (!churchId || creating) return;
     const cleanPin = pinDraft.replace(/\D/g, "").slice(0, 4);
     if (!/^\d{4}$/.test(cleanPin)) {
@@ -155,29 +171,48 @@ export default function ServiceShareLinkButton({
     setError("");
     try {
       const accessToken = await getFreshAccessToken();
-      const res = await createServiceShareLinkAction({
-        churchId,
-        pinCode: cleanPin,
-        accessToken: accessToken || undefined,
-      });
+      const shouldCreate = forceInitPermanent || !status?.exists;
+      const res = shouldCreate
+        ? await createServiceShareLinkAction({
+            churchId,
+            pinCode: cleanPin,
+            accessToken: accessToken || undefined,
+          })
+        : await updateServiceSharePinAction({
+            churchId,
+            pinCode: cleanPin,
+            accessToken: accessToken || undefined,
+            knownToken: savedToken || undefined,
+          });
       if (!res.success) {
-        setError(res.error || "Impossible de créer le lien.");
+        setError(res.error || "Impossible d’enregistrer le code PIN.");
         return;
       }
-      setSavedToken(res.token);
+      const nextToken = res.token || savedToken;
+      if (nextToken) setSavedToken(nextToken);
       setSavedPin(res.pinCode);
       setPinDraft(randomPin4());
       if (storageKey) {
         try {
-          localStorage.setItem(storageKey, JSON.stringify({ token: res.token, pin: res.pinCode }));
+          localStorage.setItem(storageKey, JSON.stringify({ token: nextToken, pin: res.pinCode }));
         } catch {
           // Ignore storage errors.
         }
       }
-      setStatus({ exists: true, active: true, hasPin: true, revokedAt: null, lastUsedAt: null });
-      notify("Lien Service & Culte créé avec code PIN.");
+      setStatus(prev => ({
+        exists: true,
+        active: res.active,
+        hasPin: true,
+        revokedAt: res.active ? null : (prev?.revokedAt ?? null),
+        lastUsedAt: prev?.lastUsedAt ?? null,
+      }));
+      notify(
+        res.updatedPinOnly
+          ? `Code PIN mis à jour (${res.pinCode}). Le lien reste identique.`
+          : `Lien permanent Service & Culte créé (PIN : ${res.pinCode}).`
+      );
     } catch {
-      setError("Erreur lors de la création du lien.");
+      setError("Erreur lors de la mise à jour du lien.");
     } finally {
       setCreating(false);
     }
@@ -272,7 +307,7 @@ export default function ServiceShareLinkButton({
 
             <div className={styles.body}>
               <p className={styles.description}>
-                Un seul lien protégé par code PIN à 4 chiffres : l’équipe peut consulter, remplir et télécharger le planning du mois, le positionnement au culte et le CR du culte.
+                Lien permanent protégé par code PIN à 4 chiffres : l’adresse reste toujours la même, vous changez uniquement le code ou coupez l’accès quand vous voulez.
               </p>
 
               <div className={styles.statusRow}>
@@ -281,7 +316,7 @@ export default function ServiceShareLinkButton({
                     <Loader2 size={13} className="animate-spin" /> Vérification…
                   </span>
                 ) : !status?.exists ? (
-                  <span className={`${styles.statusBadge} ${styles.statusNone}`}>Aucun lien créé</span>
+                  <span className={`${styles.statusBadge} ${styles.statusNone}`}>Aucun lien activé</span>
                 ) : status.active && status.hasPin ? (
                   <span className={`${styles.statusBadge} ${styles.statusActive}`}>
                     <Check size={13} aria-hidden="true" /> Accès actif · PIN requis
@@ -302,10 +337,10 @@ export default function ServiceShareLinkButton({
 
               {error && <div className={styles.errorBox} role="alert">{error}</div>}
 
-              {!loadingStatus && status?.exists && status.hasPin && shareUrl && (
+              {!loadingStatus && status?.exists && shareUrl && (
                 <div className={styles.urlBox}>
                   <span className={styles.urlBoxLabel}>
-                    Lien actif · {defaultTab === "positionnement" ? "Positionnement" : defaultTab === "cr_culte" ? "CR Culte" : "Planning"}
+                    Lien permanent · {defaultTab === "positionnement" ? "Positionnement" : defaultTab === "cr_culte" ? "CR Culte" : "Planning"}
                   </span>
                   <div className={styles.urlText}>{shareUrl}</div>
                   {savedPin && (
@@ -338,18 +373,27 @@ export default function ServiceShareLinkButton({
                 </div>
               )}
 
-              {!loadingStatus && status?.exists && (!shareUrl || !status.hasPin) && (
-                <p className={styles.noteHint}>
-                  {!status.hasPin
-                    ? "L’ancien lien n’avait pas encore de code PIN. Choisissez un PIN à 4 chiffres ci-dessous puis régénérez le lien."
-                    : "Un lien est déjà actif sur un autre appareil. Pour sécurité, le lien et son code PIN ne sont pas réaffichés ici : choisissez un nouveau code PIN ci-dessous pour régénérer."}
-                </p>
+              {!loadingStatus && status?.exists && !shareUrl && (
+                <div className={styles.actionsRow} style={{ flexDirection: "column", alignItems: "stretch" }}>
+                  <p className={styles.noteHint}>
+                    Ce lien a été créé avant la synchronisation permanente : initialisez-le une seule fois pour qu’il reste visible sur tous vos appareils.
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    disabled={creating || toggling || !/^\d{4}$/.test(pinDraft)}
+                    onClick={() => void handleSavePinOrInit(true)}
+                  >
+                    <Link2 size={14} aria-hidden="true" />
+                    <span>Initialiser le lien permanent avec le PIN ci-dessous</span>
+                  </button>
+                </div>
               )}
 
               {!loadingStatus && (
                 <div className={styles.pinField}>
                   <label htmlFor="service-share-pin">
-                    {status?.exists ? "Nouveau code PIN (pour régénérer)" : "Code PIN à 4 chiffres"}
+                    {status?.exists ? "Changer le code PIN" : "Code PIN à 4 chiffres"}
                   </label>
                   <div className={styles.pinInputRow}>
                     <input
@@ -369,10 +413,10 @@ export default function ServiceShareLinkButton({
                       type="button"
                       className={status?.exists ? styles.secondaryBtn : styles.primaryBtn}
                       disabled={creating || toggling || !/^\d{4}$/.test(pinDraft)}
-                      onClick={() => void handleCreateOrRotate()}
+                      onClick={() => void handleSavePinOrInit(false)}
                     >
-                      {creating ? <Loader2 size={14} className="animate-spin" /> : status?.exists ? <RotateCcw size={14} aria-hidden="true" /> : <Link2 size={14} aria-hidden="true" />}
-                      <span>{creating ? "En cours…" : status?.exists ? "Régénérer lien + PIN" : "Créer le lien"}</span>
+                      {creating ? <Loader2 size={14} className="animate-spin" /> : status?.exists ? <KeyRound size={14} aria-hidden="true" /> : <Link2 size={14} aria-hidden="true" />}
+                      <span>{creating ? "En cours…" : status?.exists ? "Changer le code PIN" : "Activer le lien"}</span>
                     </button>
                   </div>
                 </div>
@@ -404,9 +448,17 @@ export default function ServiceShareLinkButton({
                 </div>
               )}
 
-              <p className={styles.noteHint}>
-                Couper l’accès bloque immédiatement la consultation et l’édition tout en conservant le même lien et le même PIN si vous rétablissez ensuite.
-              </p>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
+                <span className={styles.noteHint}>Besoin de partager plusieurs liens ?</span>
+                <Link
+                  href="/dashboard/liens"
+                  onClick={() => setIsOpen(false)}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 700, color: "var(--accent)", textDecoration: "none", whiteSpace: "nowrap" }}
+                >
+                  <span>Liens utiles</span>
+                  <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>,
