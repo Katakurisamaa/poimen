@@ -50,7 +50,7 @@ test('generateAssignmentNotificationMessage (Type 1) conforms exactly to single 
   assert.ok(msg.includes('Bonjour David,'));
   assert.ok(msg.includes('Une personne t\'est confiée pour un premier contact'));
   assert.ok(msg.includes('• *Jean Dupont* — culte du 01/11/2026'));
-  assert.ok(msg.includes('👉 Ouvrir la fiche : https://poimen.app/dashboard/affectation?guestId=guest-123'));
+  assert.ok(msg.includes('👉 Ouvrir la fiche : https://poimen.app/g/guest-123'));
   assert.ok(msg.includes('*Ministère de l\'Intégration*'));
 });
 
@@ -68,7 +68,7 @@ test('generateAssignmentNotificationMessage (Type 1) handles multiple guests gra
   assert.ok(msg.includes('2 personnes te sont confiées pour un premier contact'));
   assert.ok(msg.includes('• *Sarah Martin* — culte du 25/10/2026'));
   assert.ok(msg.includes('• *Paul Bernard* — culte du 25/10/2026'));
-  assert.ok(msg.includes('👉 Ouvrir les fiches : https://poimen.app/dashboard/affectation'));
+  assert.ok(msg.includes('👉 Ouvrir les fiches : https://poimen.app/g'));
   assert.ok(msg.includes('*Ministère de l\'Intégration*'));
 });
 
@@ -85,7 +85,7 @@ test('generateReminderNotificationMessage (Type 2) conforms exactly to single gu
   assert.ok(msg.includes('Bonjour David,'));
   assert.ok(msg.includes('• *Jean Dupont* (culte du 30/10/2026 — aucune tentative n\'est notée)'));
   assert.ok(msg.includes('Si le contact a été établi, merci de renseigner la fiche.'));
-  assert.ok(msg.includes('👉 Ouvrir la fiche : https://poimen.app/dashboard/affectation?guestId=guest-123'));
+  assert.ok(msg.includes('👉 Ouvrir la fiche : https://poimen.app/g/guest-123'));
   assert.ok(msg.includes('*Ministère de l\'Intégration*'));
 });
 

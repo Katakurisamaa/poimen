@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, CheckCircle2, ChevronDown, ChevronRight, HeartHandshake, Plus, Search } from "lucide-react";
 import styles from "./SoulsWorkspace.module.css";
@@ -25,6 +25,21 @@ export function FollowupDrawerNav({
   drawers: DrawerTabItem[];
   subItems: DrawerTabItem[];
 }) {
+  const drawerBarRef = useRef<HTMLElement>(null);
+  const subBarRef = useRef<HTMLElement>(null);
+  const activeDrawerId = drawers.find(d => d.active)?.id || "";
+  const activeSubId = subItems.find(s => s.active)?.id || "";
+
+  useEffect(() => {
+    const centerActive = (nav: HTMLElement | null) => {
+      if (!nav || nav.scrollWidth <= nav.clientWidth + 2) return;
+      const activeEl = nav.querySelector<HTMLElement>("[aria-current]");
+      activeEl?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+    };
+    centerActive(drawerBarRef.current);
+    centerActive(subBarRef.current);
+  }, [activeDrawerId, activeSubId]);
+
   const renderItem = (item: DrawerTabItem, className: string) => {
     const showCount = item.showZero ? typeof item.count === "number" : Boolean(item.count);
     const fullClassName = item.accent === "fidelized" ? `${className} ${styles.subTabFidelized}` : className;
@@ -64,11 +79,11 @@ export function FollowupDrawerNav({
 
   return (
     <div className={styles.drawerStack}>
-      <nav className={styles.drawerBar} aria-label="Tiroirs Invités et Suivi">
+      <nav ref={drawerBarRef} className={styles.drawerBar} aria-label="Tiroirs Invités et Suivi">
         {drawers.map(item => renderItem(item, styles.drawerTab))}
       </nav>
       {subItems.length > 1 && (
-        <nav className={styles.subBar} aria-label="Sous-vues du tiroir">
+        <nav ref={subBarRef} className={styles.subBar} aria-label="Sous-vues du tiroir">
           {subItems.map(item => renderItem(item, styles.subTab))}
         </nav>
       )}

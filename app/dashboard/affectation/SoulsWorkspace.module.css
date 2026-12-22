@@ -42,12 +42,21 @@
   font: 650 13.5px/1.25 var(--font-body), sans-serif;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.1s ease-out;
 }
 
-.drawerTab:hover {
-  background: var(--surface-soft);
-  color: var(--cream);
+.drawerTab:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .drawerTab:hover {
+    background: var(--surface-soft);
+    color: var(--cream);
+  }
 }
 
 .drawerTab[aria-current] {
@@ -83,12 +92,21 @@
   font: 600 13px/1.2 var(--font-body), sans-serif;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.1s ease-out;
 }
 
-.subTab:hover {
-  color: var(--cream);
-  border-color: color-mix(in srgb, var(--gold) 35%, var(--border));
+.subTab:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .subTab:hover {
+    color: var(--cream);
+    border-color: color-mix(in srgb, var(--gold) 35%, var(--border));
+  }
 }
 
 .subTab[aria-current] {
@@ -124,10 +142,12 @@
   color: var(--green);
 }
 
-.subTabFidelized:hover {
-  border-color: var(--green);
-  color: var(--green);
-  background: var(--green-bg);
+@media (hover: hover) and (pointer: fine) {
+  .subTabFidelized:hover {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--green-bg);
+  }
 }
 
 .subTabFidelized[aria-current] {
@@ -388,16 +408,124 @@
   .avatar { width: 40px; border-radius: 12px; font-size: 17px; }
 }
 
-@media (max-width: 640px) {
-  .drawerBar { width: 100%; }
-  .drawerTab { flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
+@media (max-width: 680px) {
+  .workspace {
+    gap: 12px;
+  }
+
+  .drawerStack {
+    gap: 8px;
+  }
+
+  .drawerBar {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 12px;
+  }
+
+  .drawerBar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .drawerTab {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 6px 10px;
+    gap: 5px;
+    font-size: 12.5px;
+    border-radius: 9px;
+    scroll-snap-align: start;
+  }
+
+  .drawerTab .count {
+    min-width: 18px;
+    padding: 1px 5px;
+    font-size: 11px;
+  }
+
+  .subBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 6px;
+    margin-inline: -14px;
+    padding: 2px 14px;
+  }
+
+  .subBar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .subTab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 34px;
+    padding: 5px 11px;
+    font-size: 12.5px;
+    scroll-snap-align: start;
+  }
+
+  .subDivider {
+    flex: 0 0 1px;
+    height: 18px;
+  }
+
+  .heading {
+    align-items: center;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+  }
+
+  .headingTitle {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .heading h1 {
+    font-size: 21px;
+    line-height: 1.15;
+  }
+
+  .headingCount {
+    font-size: 12px;
+  }
+
+  .headingActions {
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .headingActions > .control {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 420px) {
-  .heading { gap: 12px; }
-  .headingActions { gap: 6px; }
-  .control { padding-inline: 10px; font-size: 12.5px; }
-  .drawerTab { padding-inline: 8px; font-size: 12.5px; gap: 5px; }
+  .drawerTab {
+    padding-inline: 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .headingActions > .control {
+    padding-inline: 10px;
+    font-size: 12px;
+  }
 }
 
 /* En suivi modal (aligned with /s PublicFollowupShare modal) */

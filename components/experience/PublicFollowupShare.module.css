@@ -1688,8 +1688,44 @@
 }
 
 @media (max-width: 680px) {
-  .tabDivider {
+  .toolbar {
+    padding: 14px;
+  }
+
+  .statusRow {
+    min-width: 0;
+  }
+
+  .statusTabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    margin-inline: -14px;
+    padding: 2px 14px;
+    width: calc(100% + 28px);
+    min-width: 0;
+  }
+
+  .statusTabs::-webkit-scrollbar {
     display: none;
+  }
+
+  .statusTab,
+  .fidelizedTab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    scroll-snap-align: start;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .tabDivider {
+    display: block;
+    flex: 0 0 1px;
   }
 
   .modalOverlay {

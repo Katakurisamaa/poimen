@@ -2983,5 +2983,134 @@ export async function setCounselorFollowupLinkAccessAction(params: {
   };
 }
 
+export async function getServiceShareLinkStatusAction(churchId: string, accessToken?: string) {
+  const perm = await assertCanManageFollowupLink(churchId, accessToken);
+  if (!perm.ok) return { success: false as const, error: perm.error };
+
+  const supabase = await getServiceSupabase();
+  const { data, error } = await supabase
+    .from("integration_service_links")
+    .select("id, created_at, revoked_at, last_used_at, pin_hash")
+    .eq("church_id", churchId)
+    .maybeSingle();
+
+  if (error) {
+    const missingTable = error.code === "42P01" || error.code === "PGRST205" || /integration_service_links|pin_hash|schema cache/i.test(error.message || "");
+    return {
+      success: false as const,
+      missingMigration: missingTable,
+      error: missingTable
+        ? "Exécutez la migration SQL 202612220001_planning_positionnement_and_service_portal.sql dans Supabase."
+        : error.message || "Impossible de lire le statut du lien Service & Culte.",
+    };
+  }
+
+  if (!data) {
+    return { success: true as const, exists: false, active: false, hasPin: false, revokedAt: null, lastUsedAt: null };
+  }
+
+  return {
+    success: true as const,
+    exists: true,
+    active: data.revoked_at === null,
+    hasPin: typeof data.pin_hash === "string" && /^[0-9a-f]{64}$/.test(data.pin_hash),
+    createdAt: data.created_at,
+    revokedAt: data.revoked_at,
+    lastUsedAt: data.last_used_at,
+  };
+}
+
+export async function createServiceShareLinkAction(params: {
+  churchId: string;
+  pinCode: string;
+  accessToken?: string;
+}) {
+  const cleanPin = (params.pinCode || "").replace(/\D/g, "").slice(0, 4);
+  if (!/^\d{4}$/.test(cleanPin)) {
+    return { success: false as const, error: "Saisissez un code PIN à 4 chiffres (ex. 4829)." };
+  }
+
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok || !perm.user) {
+    return { success: false as const, error: perm.error || "Accès insuffisant." };
+  }
+
+  const token = randomBytes(16).toString("base64url");
+  const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+  const pinSalt = randomBytes(16).toString("hex");
+  const pinHash = createHash("sha256").update(`${pinSalt}:${cleanPin}`, "utf8").digest("hex");
+  const now = new Date().toISOString();
+
+  const supabase = await getServiceSupabase();
+  const { error } = await supabase
+    .from("integration_service_links")
+    .upsert(
+      {
+        church_id: params.churchId,
+        token_hash: tokenHash,
+        pin_salt: pinSalt,
+        pin_hash: pinHash,
+        created_by: perm.user.id,
+        created_at: now,
+        revoked_at: null,
+        last_used_at: null,
+      },
+      { onConflict: "church_id" }
+    );
+
+  if (error) {
+    const missingTable = error.code === "42P01" || error.code === "PGRST205" || /integration_service_links|pin_hash|pin_salt|schema cache/i.test(error.message || "");
+    return {
+      success: false as const,
+      error: missingTable
+        ? "Exécutez la migration SQL 202612220001_planning_positionnement_and_service_portal.sql dans Supabase."
+        : `Impossible de créer le lien Service & Culte : ${error.message}`,
+    };
+  }
+
+  return {
+    success: true as const,
+    token,
+    pinCode: cleanPin,
+    createdAt: now,
+  };
+}
+
+export async function setServiceShareLinkAccessAction(params: {
+  churchId: string;
+  enabled: boolean;
+  accessToken?: string;
+}) {
+  const perm = await assertCanManageFollowupLink(params.churchId, params.accessToken);
+  if (!perm.ok) return { success: false as const, error: perm.error };
+
+  const supabase = await getServiceSupabase();
+  const nextRevokedAt = params.enabled ? null : new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from("integration_service_links")
+    .update({ revoked_at: nextRevokedAt })
+    .eq("church_id", params.churchId)
+    .select("id, created_at, revoked_at, last_used_at, pin_hash")
+    .maybeSingle();
+
+  if (error) {
+    return { success: false as const, error: error.message || "Impossible de modifier l’accès au lien." };
+  }
+  if (!data) {
+    return { success: true as const, exists: false, active: false, hasPin: false, revokedAt: null, lastUsedAt: null };
+  }
+
+  return {
+    success: true as const,
+    exists: true,
+    active: data.revoked_at === null,
+    hasPin: typeof data.pin_hash === "string" && /^[0-9a-f]{64}$/.test(data.pin_hash),
+    createdAt: data.created_at,
+    revokedAt: data.revoked_at,
+    lastUsedAt: data.last_used_at,
+  };
+}
+
 
 

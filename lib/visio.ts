@@ -61,20 +61,17 @@ export function buildRoomName({
 }
 
 export function getPublicVisioUrl(roomName: string, participantName?: string, roomTitle?: string): string {
-  if (typeof window === "undefined") {
-    const params = new URLSearchParams({ room: roomName });
-    if (roomTitle?.trim()) params.set("title", roomTitle.trim());
-    return `/visio?${params.toString()}`;
-  }
-  const origin = window.location.origin;
-  const params = new URLSearchParams({ room: roomName });
+  const params = new URLSearchParams();
   if (participantName && participantName.trim()) {
-    params.set("name", participantName.trim());
+    params.set("n", participantName.trim());
   }
-  if (roomTitle?.trim()) {
-    params.set("title", roomTitle.trim());
+  if (roomTitle && roomTitle.trim()) {
+    params.set("t", roomTitle.trim());
   }
-  return `${origin}/visio?${params.toString()}`;
+  const qs = params.toString();
+  const path = `/v/${encodeURIComponent(roomName.trim())}${qs ? `?${qs}` : ""}`;
+  if (typeof window === "undefined") return path;
+  return `${window.location.origin}${path}`;
 }
 
 export function getVisioLinkNotice(link: string): string | null {
@@ -102,15 +99,16 @@ export function getWhatsAppShareUrl({
   origin?: string;
   roomTitle?: string;
 }): string {
-  const base = origin || (typeof window !== "undefined" ? window.location.origin : "");
-  const params = new URLSearchParams({ room: roomName });
+  const base = (origin || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "");
+  const params = new URLSearchParams();
   if (guestName && guestName.trim()) {
-    params.set("name", guestName.trim());
+    params.set("n", guestName.trim());
   }
   if (roomTitle?.trim()) {
-    params.set("title", roomTitle.trim());
+    params.set("t", roomTitle.trim());
   }
-  const link = `${base}/visio?${params.toString()}`;
+  const qs = params.toString();
+  const link = `${base}/v/${encodeURIComponent(roomName.trim())}${qs ? `?${qs}` : ""}`;
 
   const message = `Bonjour${guestName ? ` ${guestName}` : ""} !\n\nVous êtes invité(e) à participer à la réunion : *${title}*.\n\n👉 Cliquez sur le lien pour rejoindre la visioconférence (sur smartphone ou ordinateur, sans installation) :\n${link}\n\nÀ très vite !`;
 

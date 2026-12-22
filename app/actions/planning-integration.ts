@@ -55,6 +55,7 @@ export async function savePlanningIntegration(planningData: PlanningIntegrationD
       weeks: planningData.weeks,
       key_dates: planningData.key_dates,
       guidelines: planningData.guidelines,
+      global_observation_members: planningData.globalObservationMembers || [],
       updated_at: new Date().toISOString()
     };
 
@@ -63,6 +64,19 @@ export async function savePlanningIntegration(planningData: PlanningIntegrationD
       .upsert(payload, { onConflict: "church_id,month_key" })
       .select()
       .single();
+
+    if (error && /global_observation_members/i.test(error.message || "")) {
+      const { global_observation_members: _omit, ...legacyPayload } = payload;
+      const fallback = await supabase
+        .from("planning_integration")
+        .upsert(legacyPayload, { onConflict: "church_id,month_key" })
+        .select()
+        .single();
+      if (fallback.error) {
+        return { success: false, error: fallback.error.message, notConfigured: fallback.error.code === "PGRST205" };
+      }
+      return { success: true, data: fallback.data };
+    }
 
     if (error) {
       return { success: false, error: error.message, notConfigured: error.code === "PGRST205" };

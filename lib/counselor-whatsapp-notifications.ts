@@ -190,16 +190,34 @@ function personalizedGreeting(counselorName: string): string {
   return cleanName ? `Bonjour ${cleanName},` : "Bonjour,";
 }
 
+const COMPACT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function compactGuestId(id: string): string {
+  const clean = (id || "").trim();
+  if (!COMPACT_UUID_RE.test(clean)) return clean;
+  const hex = clean.replace(/-/g, "");
+  let binary = "";
+  for (let i = 0; i < 32; i += 2) {
+    binary += String.fromCharCode(Number.parseInt(hex.slice(i, i + 2), 16));
+  }
+  const b64 = typeof btoa === "function" ? btoa(binary) : Buffer.from(hex, "hex").toString("base64");
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function directGuestShortLink(baseUrl: string, guests: GuestNotificationTarget[]): string {
+  const cleanBaseUrl = baseUrl.replace(/\/+$/, "");
+  return guests.length === 1 && guests[0]?.id
+    ? `${cleanBaseUrl}/g/${encodeURIComponent(compactGuestId(guests[0].id))}`
+    : `${cleanBaseUrl}/g`;
+}
+
 export function generateAssignmentNotificationMessage(params: {
   counselorName: string;
   guests: GuestNotificationTarget[];
   baseUrl?: string;
 }): string {
   const { counselorName, guests, baseUrl = "" } = params;
-  const cleanBaseUrl = baseUrl.replace(/\/+$/, "");
-  const directLink = guests.length === 1 && guests[0]?.id
-    ? `${cleanBaseUrl}/dashboard/affectation?guestId=${encodeURIComponent(guests[0].id)}`
-    : `${cleanBaseUrl}/dashboard/affectation`;
+  const directLink = directGuestShortLink(baseUrl, guests);
   const guestList = guests.map(guest =>
     `• *${guest.name}*${guest.arrivalDate ? ` — culte du ${formatNotificationDate(guest.arrivalDate)}` : ""}`
   ).join("\n");
@@ -216,10 +234,7 @@ export function generateReminderNotificationMessage(params: {
   baseUrl?: string;
 }): string {
   const { counselorName, guests, baseUrl = "" } = params;
-  const cleanBaseUrl = baseUrl.replace(/\/+$/, "");
-  const directLink = guests.length === 1 && guests[0]?.id
-    ? `${cleanBaseUrl}/dashboard/affectation?guestId=${encodeURIComponent(guests[0].id)}`
-    : `${cleanBaseUrl}/dashboard/affectation`;
+  const directLink = directGuestShortLink(baseUrl, guests);
 
   const guestLines = guests.map(guest => {
     const eligibility = getReminderEligibility(guest);

@@ -18,6 +18,7 @@ import {
 } from "@/types/positionnement-integration";
 import PositionnementDocument from "@/components/integration/PositionnementDocument";
 import InteractiveSanctuaryMap from "@/components/integration/InteractiveSanctuaryMap";
+import ServiceShareLinkButton from "@/components/integration/ServiceShareLinkButton";
 import { getPositionnementIntegration, savePositionnementIntegration } from "@/app/actions/positionnement-integration";
 import { getIntegrationDropdownList } from "@/app/actions/auth";
 import Sidebar from "@/components/layout/Sidebar";
@@ -593,6 +594,12 @@ Bénédictions à tous pour le service ! ✨`;
 
           {/* Action buttons group */}
           <div className={styles.actionButtonGroup}>
+            <ServiceShareLinkButton
+              churchId={church?.id}
+              churchName={church?.name}
+              defaultTab="positionnement"
+            />
+
             <button
               onClick={handleCopyWhatsApp}
               className={`${styles.btnAction} ${styles.btnSecondary}`}

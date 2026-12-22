@@ -19,6 +19,7 @@ import styles from "@/app/cr-culte/CrCulte.module.css";
 import CustomSelect from "@/components/ui/CustomSelect";
 import CustomDatePicker from "@/components/ui/CustomDatePicker";
 import IntegrationSubNav from "@/components/integration/IntegrationSubNav";
+import ServiceShareLinkButton from "@/components/integration/ServiceShareLinkButton";
 import PoimenLoader from "@/components/brand/PoimenLoader";
 
 interface CRCulteData {
@@ -431,10 +432,15 @@ Bénédictions ✨❤️`;
       {(isDashboardChild || hasSession) && <IntegrationSubNav group="reports" />}
 
       {/* Page Header */}
-      <header className={styles.pageHeader}>
+      <header className={styles.pageHeader} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1 className="page-title">
           Compte rendu de culte
         </h1>
+        <ServiceShareLinkButton
+          churchId={selectedChurchId}
+          churchName={churches.find(c => c.id === selectedChurchId)?.name}
+          defaultTab="cr_culte"
+        />
       </header>
 
       {/* Tab Switcher */}

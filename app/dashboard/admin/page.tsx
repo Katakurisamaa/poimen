@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Plus, MapPin, Key, Trash2, Edit2, Globe, ShieldCheck, Users, Link as LinkIcon, Check, Copy, X, CheckCircle2, XCircle, Church } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { createChurchInvitation } from "@/app/actions/church";
+import { shortChurchSetupUrl } from "@/lib/short-links";
 import { listHouseCellAdminOptions } from "@/app/actions/cellules";
 import { useFeedback } from "@/components/experience/FeedbackProvider";
 import PoimenLoader from "@/components/brand/PoimenLoader";
@@ -104,7 +105,7 @@ function AdminContent() {
         return;
       }
       const origin = typeof window !== "undefined" ? window.location.origin : "https://poimen.org";
-      setInviteLink(`${origin}/setup-church?token=${res.token}`);
+      setInviteLink(shortChurchSetupUrl(res.token, origin));
       setIsInviting(true);
     } catch (err: any) {
       notify("Erreur : " + err.message);

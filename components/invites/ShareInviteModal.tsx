@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { X, QrCode, Copy, Check, Download, Share2, ExternalLink } from "lucide-react";
+import { shortInviteUrl } from "@/lib/short-links";
 
 interface ShareInviteModalProps {
   isOpen: boolean;
@@ -28,7 +29,7 @@ export default function ShareInviteModal({
     (typeof window !== "undefined" ? window.location.origin : "");
   const link =
     baseUrl && churchId
-      ? `${baseUrl}/public-invite?church_id=${churchId}`
+      ? shortInviteUrl(churchId, baseUrl)
       : "";
 
   useEffect(() => {

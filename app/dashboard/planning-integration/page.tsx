@@ -13,6 +13,7 @@ import {
   WeekSchedule, 
 } from "@/types/planning-integration";
 import PlanningDocument from "@/components/integration/PlanningDocument";
+import ServiceShareLinkButton from "@/components/integration/ServiceShareLinkButton";
 import { getPlanningIntegration, savePlanningIntegration } from "@/app/actions/planning-integration";
 import { getIntegrationDropdownList } from "@/app/actions/auth";
 import { getMonthWeeks, getNextWeekPeriod, parseWeekEndDate } from "@/lib/planning-dates";
@@ -228,7 +229,7 @@ export default function PlanningIntegrationPage() {
             church_id: churchId,
             month_key: monthKey,
             church_name: churchName || "ICC",
-            globalObservationMembers: res.data.globalObservationMembers || [],
+            globalObservationMembers: res.data.global_observation_members || res.data.globalObservationMembers || [],
             weeks: res.data.weeks || [],
             key_dates: res.data.key_dates || { formationDate: "", formationDetails: "", reunionMensuelleDate: "", reunionMensuelleDetails: "APRÈS LA PRIÈRE DE CLÔTURE (AVEC PRÉSENCE OBLIGATOIRE)" },
             guidelines: res.data.guidelines || { backupNotice: "", cleaningNotice: "" },
@@ -626,6 +627,12 @@ export default function PlanningIntegrationPage() {
           >
             <Save size={14} /> {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
+
+          <ServiceShareLinkButton
+            churchId={church?.id}
+            churchName={church?.name}
+            defaultTab="planning"
+          />
 
           <button
             onClick={handleDownloadPdf}

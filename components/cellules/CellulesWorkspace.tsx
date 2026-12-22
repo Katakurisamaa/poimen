@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import PoimenLoader from "@/components/brand/PoimenLoader";
+import { shortCellulesLoginUrl, shortCellulesUrl } from "@/lib/short-links";
 import {
   Archive,
   ArchiveRestore,
@@ -495,7 +496,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   const cellQr = async (cell: Row) => {
     if (!hasCellTeam(cell.id)) { notify("Nommez d’abord un pilote ou un copilote pour partager le QR code."); return; }
     setGeneralQrOpen(false);
-    await openQr(`Cellule « ${cell.name} »`, `${window.location.origin}/cellules/${cell.public_code}`, {
+    await openQr(`Cellule « ${cell.name} »`, shortCellulesUrl(window.location.origin, cell.public_code), {
       subtitle: [cell.meeting_area, cell.city].filter(Boolean).join(", ") || "Cellule de maison",
       city: cell.city,
       meetingArea: cell.meeting_area,
@@ -503,7 +504,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
   };
   const generalQr = async () => {
     setGeneralQrOpen(true);
-    await openQr("Trouver une cellule près de chez vous", `${window.location.origin}/cellules`, {
+    await openQr("Trouver une cellule près de chez vous", shortCellulesUrl(window.location.origin), {
       subtitle: "Scannez pour choisir la cellule la plus proche",
     });
   };
@@ -1338,7 +1339,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
                                 {hasCellTeam(activeCell.id) && (
                                   <button
                                     type="button"
-                                    onClick={() => void copyText(`${window.location.origin}/cellules/${activeCell.public_code}`, "Lien d’inscription copié.")}
+                                    onClick={() => void copyText(shortCellulesUrl(window.location.origin, activeCell.public_code), "Lien d’inscription copié.")}
                                   >
                                     <Copy size={16} /> Copier le lien d’inscription
                                   </button>
@@ -2316,7 +2317,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
             Copiez ces informations et envoyez-les en message privé. Par sécurité, le mot de passe ne sera plus affiché après fermeture.
           </p>
           <div className={styles.credentialsCard}>
-            <div><span>Page de connexion</span><strong>{typeof window !== "undefined" ? `${window.location.origin}/cellules/connexion` : "/cellules/connexion"}</strong></div>
+            <div><span>Page de connexion</span><strong>{typeof window !== "undefined" ? shortCellulesLoginUrl(window.location.origin) : "/c/in"}</strong></div>
             <div><span>Email</span><strong>{createdCredentials.email}</strong></div>
             <div><span>Mot de passe</span><code>{createdCredentials.password}</code></div>
           </div>
@@ -2325,7 +2326,7 @@ export default function CellulesWorkspace({ previewPayload }: { previewPayload?:
               type="button"
               className={styles.secondaryButton}
               onClick={() => {
-                const loginUrl = typeof window !== "undefined" ? `${window.location.origin}/cellules/connexion` : "/cellules/connexion";
+                const loginUrl = typeof window !== "undefined" ? shortCellulesLoginUrl(window.location.origin) : "/c/in";
                 void copyText(buildStaffCredentialsMessage({ ...createdCredentials, loginUrl }), "Message d’accès copié.");
               }}
             >

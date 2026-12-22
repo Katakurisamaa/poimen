@@ -3105,10 +3105,10 @@ function AffectationPage() {
           ) : <>
           <div className={shareStyles.audiencePicker} role="group" aria-label="Destinataires du partage">
             <button type="button" aria-pressed={shareAudience === "counselors"} onClick={() => setShareAudience("counselors")} className={`${shareStyles.audienceOption} ${shareAudience === "counselors" ? shareStyles.selectedAudience : ""}`}>
-              <UserCheck size={17} aria-hidden="true" /> Conseillers (lecture)
+              <UserCheck size={17} aria-hidden="true" /> Conseillers
             </button>
             <button type="button" aria-pressed={shareAudience === "followup"} onClick={() => setShareAudience("followup")} className={`${shareStyles.audienceOption} ${shareAudience === "followup" ? shareStyles.selectedAudience : ""}`}>
-              <KeyRound size={17} aria-hidden="true" /> Suivi terrain (édition)
+              <KeyRound size={17} aria-hidden="true" /> Suivi terrain
             </button>
             {canViewCr && <button type="button" aria-pressed={shareAudience === "family"} onClick={() => setShareAudience("family")} className={`${shareStyles.audienceOption} ${shareAudience === "family" ? shareStyles.selectedAudience : ""}`}>
               <Users size={17} aria-hidden="true" /> Famille de service
@@ -3118,7 +3118,7 @@ function AffectationPage() {
             <div className={shareStyles.shareCard} aria-label="Lien de suivi terrain protégé par code PIN">
               <header className={shareStyles.cardHeader}>
                 <div>
-                  <h2>Lien de suivi conseillers (avec code PIN)</h2>
+                  <h2>Lien de suivi conseillers</h2>
                   <p>
                     Chaque conseiller choisit son nom, retrouve toutes ses personnes en charge et met à jour le suivi, le parcours, la famille rattachée et le choix d’église locale directement dans Poimén.
                   </p>
